@@ -216,6 +216,17 @@ class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
   /// [InteractiveCanvasViewer.followFocalPoint]). Zoom has its own lock.
   late bool positionLock = stows.lastPositionLock.value;
 
+  PanMode get panMode => positionLock
+      ? .locked
+      : axisAlignedPanLock
+      ? .aligned
+      : .free;
+
+  /// Notifies when the user tries to move the view, so the HUD shows even
+  /// when the locks keep the view from moving.
+  final _hudWake = ValueNotifier(0);
+  void _wakeHud() => _hudWake.value++;
+
   void zoomIn() => widget._transformationController.value =
       setZoom(
         scaleDelta: 0.1,
@@ -630,6 +641,7 @@ class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
           onPointerUp: _listenerPointerUpEvent,
           onPointerCancel: _trackTap,
           onPointerHover: _listenerPointerHoverEvent,
+          onPointerSignal: (_) => _wakeHud(),
           child: GestureDetector(
             child: LayoutBuilder(
               builder: (BuildContext context, BoxConstraints containerBounds) {
@@ -660,7 +672,11 @@ class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
 
                   transformationController: widget._transformationController,
 
-                  isDrawGesture: widget.isDrawGesture,
+                  isDrawGesture: (details) {
+                    final draws = widget.isDrawGesture(details);
+                    if (!draws) _wakeHud();
+                    return draws;
+                  },
                   onInteractionEnd: widget.onInteractionEnd,
                   onDrawStart: widget.onDrawStart,
                   onDrawUpdate: widget.onDrawUpdate,
@@ -703,21 +719,19 @@ class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
             resetZoom: zoomLockedValue != null ? null : resetZoom,
             zoomToRealSize: zoomLockedValue != null ? null : zoomToRealSize,
             isAtRealSize: () => isAtRealSize,
-            positionLock: positionLock,
-            setPositionLock: (bool positionLock) => setState(() {
-              this.positionLock = positionLock;
-              stows.lastPositionLock.value = positionLock;
-            }),
             singleFingerPanLock: singleFingerPanLock,
             setSingleFingerPanLock: (bool singleFingerPanLock) => setState(() {
               this.singleFingerPanLock = singleFingerPanLock;
               stows.lastSingleFingerPanLock.value = singleFingerPanLock;
             }),
-            axisAlignedPanLock: axisAlignedPanLock,
-            setAxisAlignedPanLock: (bool axisAlignedPanLock) => setState(() {
-              this.axisAlignedPanLock = axisAlignedPanLock;
+            panMode: panMode,
+            setPanMode: (PanMode mode) => setState(() {
+              positionLock = mode == .locked;
+              axisAlignedPanLock = mode == .aligned;
+              stows.lastPositionLock.value = positionLock;
               stows.lastAxisAlignedPanLock.value = axisAlignedPanLock;
             }),
+            wake: _hudWake,
           ),
         ),
       ],
@@ -732,6 +746,7 @@ class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
     );
     widget._transformationController.removeListener(onTransformChanged);
     widget._transformationController.dispose();
+    _hudWake.dispose();
     _removeKeybindings();
     super.dispose();
   }

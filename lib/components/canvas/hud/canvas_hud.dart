@@ -16,35 +16,38 @@ class CanvasHud extends HookWidget {
     required this.transformationController,
     required this.zoomLock,
     required this.setZoomLock,
-    required this.positionLock,
-    required this.setPositionLock,
     required this.resetZoom,
     required this.zoomToRealSize,
     required this.isAtRealSize,
     required this.singleFingerPanLock,
     required this.setSingleFingerPanLock,
-    required this.axisAlignedPanLock,
-    required this.setAxisAlignedPanLock,
+    required this.panMode,
+    required this.setPanMode,
+    required this.wake,
   });
 
   final TransformationController transformationController;
   final bool zoomLock;
   final ValueChanged<bool> setZoomLock;
   final VoidCallback? resetZoom;
-  final bool positionLock;
-  final ValueChanged<bool> setPositionLock;
 
   /// Zooms so pages show at their physical size, or null if zoom is locked.
   final VoidCallback? zoomToRealSize;
   final bool Function() isAtRealSize;
   final bool singleFingerPanLock;
   final ValueChanged<bool> setSingleFingerPanLock;
-  final bool axisAlignedPanLock;
-  final ValueChanged<bool> setAxisAlignedPanLock;
+  final PanMode panMode;
+  final ValueChanged<PanMode> setPanMode;
+
+  /// Shows the HUD when it notifies, e.g. when the user tries to move a view
+  /// that's locked (which doesn't change [transformationController]).
+  final Listenable wake;
 
   /// Distance of the HUD from the canvas edges, and between its buttons.
   static const _margin = 5.0;
   static const _spacing = 5.0;
+
+  static const _iconDuration = Duration(milliseconds: 200);
 
   @override
   Widget build(BuildContext context) {
@@ -65,6 +68,7 @@ class CanvasHud extends HookWidget {
     }
 
     useOnListenableChange(transformationController, onTransform);
+    useOnListenableChange(wake, onTransform);
 
     return IgnorePointer(
       ignoring: opacity.value < 0.5,
@@ -89,14 +93,6 @@ class CanvasHud extends HookWidget {
                         : t.editor.hud.lockZoom,
                   ),
                   CanvasGestureLockBtn(
-                    lock: positionLock,
-                    setLock: setPositionLock,
-                    icon: positionLock ? Symbols.push_pin : Symbols.open_with,
-                    tooltip: positionLock
-                        ? t.editor.hud.unlockPosition
-                        : t.editor.hud.lockPosition,
-                  ),
-                  CanvasGestureLockBtn(
                     lock: singleFingerPanLock,
                     setLock: setSingleFingerPanLock,
                     icon: singleFingerPanLock ? Icons.pinch : Icons.swipe_up,
@@ -105,15 +101,26 @@ class CanvasHud extends HookWidget {
                         : t.editor.hud.lockSingleFingerPan,
                   ),
                   CanvasGestureLockBtn(
-                    lock: axisAlignedPanLock,
-                    setLock: setAxisAlignedPanLock,
-                    tooltip: axisAlignedPanLock
-                        ? t.editor.hud.unlockAxisAlignedPan
-                        : t.editor.hud.lockAxisAlignedPan,
-                    child: AnimatedRotation(
-                      duration: const Duration(milliseconds: 200),
-                      turns: axisAlignedPanLock ? 0 : 1 / 8,
-                      child: const Icon(Symbols.drag_pan),
+                    lock: panMode != .free,
+                    setLock: (_) => setPanMode(panMode.next),
+                    tooltip: switch (panMode) {
+                      .free => t.editor.hud.lockAxisAlignedPan,
+                      .aligned => t.editor.hud.lockPosition,
+                      .locked => t.editor.hud.unlockPosition,
+                    },
+                    child: AnimatedSwitcher(
+                      duration: _iconDuration,
+                      child: panMode == .locked
+                          ? const Icon(
+                              Symbols.push_pin,
+                              key: ValueKey(PanMode.locked),
+                            )
+                          : AnimatedRotation(
+                              key: const ValueKey(PanMode.free),
+                              duration: _iconDuration,
+                              turns: panMode == .aligned ? 0 : 1 / 8,
+                              child: const Icon(Symbols.drag_pan),
+                            ),
                     ),
                   ),
                   if (zoomToRealSize != null)
@@ -149,4 +156,19 @@ class CanvasHud extends HookWidget {
       ),
     );
   }
+}
+
+/// How the canvas can be moved; the pan button cycles through these.
+enum PanMode {
+  /// Panning in any direction.
+  free,
+
+  /// Panning only horizontally or vertically.
+  aligned,
+
+  /// No panning or scrolling; zooming stays around where the pinch started.
+  locked;
+
+  /// The mode the pan button switches to next.
+  PanMode get next => values[(index + 1) % values.length];
 }

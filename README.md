@@ -61,8 +61,10 @@
 > - **Move handle:** every selection has a handle below it to move it (handy when it's too
 >   small to grab).
 >   ([`cc86af5`](https://github.com/Delici0u-s/saber/commit/cc86af51))
-> - **Position lock:** a pin button under the zoom lock (top left of the canvas) stops scrolling
->   and panning; pinching still zooms, but around where the pinch started, so the page stays put.
+> - **Position lock:** the third state of the pan-direction button (top left of the canvas: any
+>   direction → horizontal/vertical → pinned) stops scrolling and panning; pinching still zooms,
+>   but around where the pinch started, so the page stays put. Trying to move a locked view
+>   shows the buttons, so they can be unlocked again.
 > - **Tap to select** a stroke or image with the selection tool; box selection dragged left to right
 >   takes what's completely inside, right to left everything it touches. ([`2ee6acd`](https://github.com/Delici0u-s/saber/commit/2ee6acd1), [`969c959`](https://github.com/Delici0u-s/saber/commit/969c9594))
 > - **Scribble to erase** and **double-tap to switch to the eraser**, both in the settings. ([`8a432da`](https://github.com/Delici0u-s/saber/commit/8a432dab))

@@ -1,7 +1,15 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/components/canvas/hud/canvas_hud.dart';
 import 'package:saber/components/canvas/interactive_canvas.dart';
+import 'package:saber/data/file_manager/file_manager.dart';
+import 'package:saber/data/flavor_config.dart';
+import 'package:saber/data/prefs.dart';
+import 'package:saber/i18n/strings.g.dart';
+import 'package:saber/pages/editor/editor.dart';
+
+import 'utils/test_mock_channel_handlers.dart';
 
 /// The position lock keeps the view in place: no scrolling, and pinching
 /// only zooms, around where the pinch started, even if the fingers drift.
@@ -119,4 +127,74 @@ void main() {
       });
     });
   }
+
+  test('the pan button cycles free, aligned, locked', () {
+    expect(PanMode.free.next, PanMode.aligned);
+    expect(PanMode.aligned.next, PanMode.locked);
+    expect(PanMode.locked.next, PanMode.free);
+  });
+
+  group('in the editor', () {
+    setUp(() async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      setupMockPathProvider();
+      setupMockPrinting();
+      setupMockWindowManager();
+      FlavorConfig.setup();
+      await FileManager.init();
+    });
+
+    late bool zoomLock, positionLock;
+    setUp(() {
+      zoomLock = stows.lastZoomLock.value;
+      positionLock = stows.lastPositionLock.value;
+    });
+    tearDown(() {
+      stows.lastZoomLock.value = zoomLock;
+      stows.lastPositionLock.value = positionLock;
+    });
+
+    double hudOpacity(WidgetTester tester) => tester
+        .widget<AnimatedOpacity>(
+          find
+              .descendant(
+                of: find.byType(CanvasHud),
+                matching: find.byType(AnimatedOpacity),
+              )
+              .first,
+        )
+        .opacity;
+
+    for (final size in const [Size(400, 800), Size(1600, 1000)]) {
+      testWidgets('with zoom and position locked, trying to move shows the '
+          'buttons to unlock them ($size)', (tester) async {
+        tester.view
+          ..physicalSize = size
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        stows.lastZoomLock.value = true;
+        stows.lastPositionLock.value = true;
+        await tester.pumpWidget(
+          TranslationProvider(child: MaterialApp(home: Editor())),
+        );
+        final editor = tester.state<EditorState>(find.byType(Editor));
+        addTearDown(editor.cancelAutosaveAndMarkSaved);
+        await tester.pump();
+        final viewer = find.byType(InteractiveCanvasViewer);
+        final before = controllerOf(tester, viewer).value.clone();
+        expect(hudOpacity(tester), 0);
+
+        final center = tester.getCenter(viewer);
+        await pinch(tester, center, Offset(size.width / 4, 0));
+        await tester.pump();
+
+        expect(controllerOf(tester, viewer).value, before);
+        expect(hudOpacity(tester), 1);
+        await tester.pump(const Duration(seconds: 10));
+      });
+    }
+  });
 }
+
+TransformationController controllerOf(WidgetTester tester, Finder viewer) =>
+    tester.widget<InteractiveCanvasViewer>(viewer).transformationController!;
