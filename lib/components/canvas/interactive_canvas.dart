@@ -45,6 +45,7 @@ class InteractiveCanvasViewer extends StatefulWidget {
     this.onDrawUpdate,
     this.panEnabled = true,
     this.scaleEnabled = true,
+    this.followFocalPoint = true,
     this.scaleFactor = kDefaultMouseScrollToScaleFactor,
     this.transformationController,
     this.alignment,
@@ -92,6 +93,7 @@ class InteractiveCanvasViewer extends StatefulWidget {
     this.onDrawUpdate,
     this.panEnabled = true,
     this.scaleEnabled = true,
+    this.followFocalPoint = true,
     this.scaleFactor = 200.0,
     this.transformationController,
     this.alignment,
@@ -223,6 +225,14 @@ class InteractiveCanvasViewer extends StatefulWidget {
   ///
   ///   * [panEnabled], which is similar but for panning.
   final bool scaleEnabled;
+
+  /// Whether the view follows the fingers while pinching. If false, pinching
+  /// only zooms, around the point where the pinch started, so the view never
+  /// moves sideways (together with [panEnabled] false, its position is
+  /// locked).
+  ///
+  /// Defaults to true.
+  final bool followFocalPoint;
 
   /// {@macro flutter.gestures.scale.trackpadScrollCausesScale}
   final bool trackpadScrollCausesScale;
@@ -491,6 +501,9 @@ class _InteractiveCanvasViewerState extends State<InteractiveCanvasViewer>
   Animation<Offset>? _animation;
   Animation<double>? _scaleAnimation;
   late Offset _scaleAnimationFocalPoint;
+
+  /// Where the current gesture started, in the viewer's coordinates.
+  Offset? _startLocalFocalPoint;
   late AnimationController _controller;
   late AnimationController _scaleController;
   Axis? _currentAxis; // Used with panAxis.
@@ -739,6 +752,7 @@ class _InteractiveCanvasViewerState extends State<InteractiveCanvasViewer>
     _gestureType = null;
     _currentAxis = null;
     _scaleStart = _transformer.value.getMaxScaleOnAxis();
+    _startLocalFocalPoint = details.localFocalPoint;
     _referenceFocalPoint = _transformer.toScene(details.localFocalPoint);
     _rotationStart = _currentRotation;
 
@@ -752,7 +766,11 @@ class _InteractiveCanvasViewerState extends State<InteractiveCanvasViewer>
   // handled with GestureDetector's scale gesture.
   void _onScaleUpdate(ScaleUpdateDetails details) {
     final double scale = _transformer.value.getMaxScaleOnAxis();
-    _scaleAnimationFocalPoint = details.localFocalPoint;
+    // Without following the fingers, zoom around where the pinch started.
+    final Offset localFocalPoint = widget.followFocalPoint
+        ? details.localFocalPoint
+        : _startLocalFocalPoint ?? details.localFocalPoint;
+    _scaleAnimationFocalPoint = localFocalPoint;
     final Offset focalPointScene = _transformer.toScene(
       details.localFocalPoint,
     );
@@ -785,7 +803,7 @@ class _InteractiveCanvasViewerState extends State<InteractiveCanvasViewer>
         // the scale should be on the same place in the scene before and after
         // the scale.
         final Offset focalPointSceneScaled = _transformer.toScene(
-          details.localFocalPoint,
+          localFocalPoint,
         );
         _transformer.value = _matrixTranslate(
           _transformer.value,
@@ -798,7 +816,7 @@ class _InteractiveCanvasViewerState extends State<InteractiveCanvasViewer>
         // _referenceFocalPoint so subsequent updates happen in relation to
         // the new effective focal point.
         final Offset focalPointSceneCheck = _transformer.toScene(
-          details.localFocalPoint,
+          localFocalPoint,
         );
         if (_round(_referenceFocalPoint!) != _round(focalPointSceneCheck)) {
           _referenceFocalPoint = focalPointSceneCheck;

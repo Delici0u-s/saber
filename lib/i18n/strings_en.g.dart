@@ -1733,6 +1733,12 @@ class Translations$editor$hud$en {
 	/// en: 'Lock zoom'
 	String get lockZoom => 'Lock zoom';
 
+	/// en: 'Unlock position'
+	String get unlockPosition => 'Unlock position';
+
+	/// en: 'Lock position'
+	String get lockPosition => 'Lock position';
+
 	/// en: 'Enable single-finger panning'
 	String get unlockSingleFingerPan => 'Enable single-finger panning';
 

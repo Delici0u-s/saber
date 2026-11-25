@@ -16,6 +16,8 @@ class CanvasHud extends HookWidget {
     required this.transformationController,
     required this.zoomLock,
     required this.setZoomLock,
+    required this.positionLock,
+    required this.setPositionLock,
     required this.resetZoom,
     required this.zoomToRealSize,
     required this.isAtRealSize,
@@ -29,6 +31,8 @@ class CanvasHud extends HookWidget {
   final bool zoomLock;
   final ValueChanged<bool> setZoomLock;
   final VoidCallback? resetZoom;
+  final bool positionLock;
+  final ValueChanged<bool> setPositionLock;
 
   /// Zooms so pages show at their physical size, or null if zoom is locked.
   final VoidCallback? zoomToRealSize;
@@ -83,6 +87,14 @@ class CanvasHud extends HookWidget {
                     tooltip: zoomLock
                         ? t.editor.hud.unlockZoom
                         : t.editor.hud.lockZoom,
+                  ),
+                  CanvasGestureLockBtn(
+                    lock: positionLock,
+                    setLock: setPositionLock,
+                    icon: positionLock ? Symbols.push_pin : Symbols.open_with,
+                    tooltip: positionLock
+                        ? t.editor.hud.unlockPosition
+                        : t.editor.hud.lockPosition,
                   ),
                   CanvasGestureLockBtn(
                     lock: singleFingerPanLock,

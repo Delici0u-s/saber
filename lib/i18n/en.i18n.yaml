@@ -480,6 +480,8 @@ editor:
   hud:
     unlockZoom: Unlock zoom
     lockZoom: Lock zoom
+    unlockPosition: Unlock position
+    lockPosition: Lock position
     unlockSingleFingerPan: Enable single-finger panning
     lockSingleFingerPan: Disable single-finger panning
     unlockAxisAlignedPan: Unlock panning to horizontal or vertical

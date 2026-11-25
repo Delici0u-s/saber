@@ -211,6 +211,11 @@ class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
   /// Otherwise, panning can be done in any (i.e. diagonal) direction.
   late bool axisAlignedPanLock = stows.lastAxisAlignedPanLock.value;
 
+  /// Whether the view is kept in place: no panning or scrolling, and
+  /// zooming stays around where it started (see
+  /// [InteractiveCanvasViewer.followFocalPoint]). Zoom has its own lock.
+  late bool positionLock = stows.lastPositionLock.value;
+
   void zoomIn() => widget._transformationController.value =
       setZoom(
         scaleDelta: 0.1,
@@ -636,7 +641,11 @@ class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
                 return InteractiveCanvasViewer.builder(
                   minScale: lockedScale ?? CanvasGestureDetector.kMinScale,
                   maxScale: lockedScale ?? CanvasGestureDetector.kMaxScale,
-                  panEnabled: !singleFingerPanLock && !widget.lockPosition,
+                  panEnabled:
+                      !singleFingerPanLock &&
+                      !positionLock &&
+                      !widget.lockPosition,
+                  followFocalPoint: !positionLock,
                   panAxis: axisAlignedPanLock ? PanAxis.aligned : PanAxis.free,
 
                   // Smoother scrolling fling gesture than the default
@@ -694,6 +703,11 @@ class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
             resetZoom: zoomLockedValue != null ? null : resetZoom,
             zoomToRealSize: zoomLockedValue != null ? null : zoomToRealSize,
             isAtRealSize: () => isAtRealSize,
+            positionLock: positionLock,
+            setPositionLock: (bool positionLock) => setState(() {
+              this.positionLock = positionLock;
+              stows.lastPositionLock.value = positionLock;
+            }),
             singleFingerPanLock: singleFingerPanLock,
             setSingleFingerPanLock: (bool singleFingerPanLock) => setState(() {
               this.singleFingerPanLock = singleFingerPanLock;

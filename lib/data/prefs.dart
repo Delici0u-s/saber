@@ -525,6 +525,11 @@ class Stows {
         'lastAxisAlignedPanLock',
         false,
         volatile: !_isOnMainIsolate,
+      ),
+      lastPositionLock = PlainStow(
+        'lastPositionLock',
+        false,
+        volatile: !_isOnMainIsolate,
       );
 
   final homeLayout = PlainStow(
