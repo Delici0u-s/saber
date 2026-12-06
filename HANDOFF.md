@@ -107,8 +107,10 @@ Saved format: `shape: 'path'` (`sa` anchors, `ss` smooth indices, `sc` closed, `
    - **Axes with markers and more** (your request, later): tick marks and labels on the axes,
      other axis types (e.g. both directions through the origin, 3D axes), and similar maths
      features. Plan first.
-2. **Section 16 of the plans (2026-11-15):** the Recent bug on Linux (16a, bug: straight to
-   code), undo not bringing back a deleted picture (16k, bug), scribble to erase rarely working (16j: collect real scribbles, loosen recognition and
+2. **Section 16 of the plans (2026-11-15, 2026-12-06):** the Recent bug on Linux (16a, bug: straight to
+   code), undo not bringing back a deleted picture (16k, bug), selection handles outside the page
+   (16m, bug), zooming out further than a landscape page (16n), moving pictures to another page
+   (16l), scribble to erase rarely working (16j: collect real scribbles, loosen recognition and
    what it erases), then changing selected strokes from the pen tab, colour/tool options not lingering,
    a pen outline preview, exact/offset/scaled page patterns with side padding, log paper,
    finer ruler marks when zoomed, and repeating/dividing parts (needs thinking through).
