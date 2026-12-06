@@ -159,7 +159,19 @@ class FileManager {
     final rootDir = Directory(documentsDirectory);
     await rootDir.create(recursive: true);
     if (Platform.isIOS) return;
+    String relative(String path) => path
+        .replaceAll('\\', '/')
+        // The path may or may not be relative,
+        // so remove the root directory path to make sure it's relative.
+        .replaceFirst(documentsDirectory, '');
     rootDir.watch(recursive: true).listen((event) {
+      // Moved (e.g. a file written next to it replacing it, see
+      // [_writeWhole]): gone from where it was, written where it went.
+      if (event case FileSystemMoveEvent(:final destination?)) {
+        broadcastFileWrite(.delete, relative(event.path));
+        broadcastFileWrite(.write, relative(destination));
+        return;
+      }
       final FileOperationType type = switch (event.type) {
         FileSystemEvent.delete => .delete,
         FileSystemEvent.create => .write,
@@ -172,12 +184,7 @@ class FileManager {
                 )
               : .write,
       };
-      final String path = event.path
-          .replaceAll('\\', '/')
-          // The path may or may not be relative,
-          // so remove the root directory path to make sure it's relative.
-          .replaceFirst(documentsDirectory, '');
-      broadcastFileWrite(type, path);
+      broadcastFileWrite(type, relative(event.path));
     });
   }
 
@@ -258,7 +265,7 @@ class FileManager {
     final file = getFile(filePath);
     await _createFileDirectory(filePath);
     Future writeFuture = Future.wait([
-      file.writeAsBytes(toWrite).then((file) async {
+      _writeWhole(file, toWrite).then((file) async {
         if (lastModified != null) await file.setLastModified(lastModified);
       }),
       // if we're using a new format, also delete the old file
@@ -285,6 +292,28 @@ class FileManager {
     writeFuture = writeFuture.then((_) => afterWrite());
     if (awaitWrite) await writeFuture;
   }
+
+  /// Writes [bytes] to [file] so that nothing ever reads it half written
+  /// (e.g. Recent showing a preview while it's saved, or a crash while
+  /// saving): into a hidden file next to it, which then replaces it.
+  static Future<File> _writeWhole(File file, List<int> bytes) async {
+    final temporary = File(
+      p.join(file.parent.path, '.${p.basename(file.path)}$_writingSuffix'),
+    );
+    try {
+      await temporary.writeAsBytes(bytes, flush: true);
+      return await temporary.rename(file.path);
+    } on FileSystemException catch (e) {
+      // E.g. a file system that can't replace files: write it in place.
+      log.warning('Writing ${file.path} in place: $e');
+      if (temporary.existsSync()) await temporary.delete();
+      return file.writeAsBytes(bytes);
+    }
+  }
+
+  /// Ends the name of the hidden file a file is written to before it
+  /// replaces it (see [_writeWhole]).
+  static const _writingSuffix = '.saving';
 
   static Future<void> createFolder(String folderPath) async {
     folderPath = _sanitisePath(folderPath);

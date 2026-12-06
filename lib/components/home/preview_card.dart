@@ -74,6 +74,13 @@ class _PreviewCardState extends State<PreviewCard> {
 
   StreamSubscription? fileWriteSubscription;
   void fileWriteListener(FileOperation event) {
+    // Its preview, written after the note when it's saved.
+    if (event.filePath == '${widget.filePath}${Editor.extension}.p' &&
+        event.type == .write) {
+      thumbnail.image?.evict();
+      thumbnail.markAsChanged();
+      return;
+    }
     if (event.filePath != widget.filePath) return;
     if (event.type == .delete) {
       log.info('${widget.filePath} deleted: no thumbnail');

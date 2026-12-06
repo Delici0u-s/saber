@@ -571,6 +571,16 @@ On the way: `platform_linux` 0.1.2 crashed at startup with `platform` 3.2.0 when
 detect an accent colour or theme (`UnimplementedError: Use NativePlatform.current!.environment`);
 updated to 0.1.4.
 
+**Your repro (2026-12-06):** open a note and go back home: on Linux it vanishes from Recent, on
+Android its preview is missing. **Fixed what reading the exit path found:** the preview was
+made after the note counted as saved, and closing the note disposed it mid-way (or skipped it),
+so no preview was written; Recent also refreshed previews on a 500 ms timer instead of when the
+preview was written, and files were written in place, so a preview (or note) could be read half
+written. Now closing waits for the save and its preview, the card refreshes when its preview is
+written, files are written to a hidden file that then replaces them, and the folder watcher
+reports moves as moves. `test/save_on_close_test.dart` fails without the fix. If a note still
+vanishes on Linux, the `--verbose` logs are the next step.
+
 ### 16b. ~~Changing selected strokes from the pen tab~~ (built 2026-12-06)
 
 Today a selection can be recoloured (colour bar) and thickened (slider in the selection bar).

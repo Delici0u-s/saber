@@ -2373,7 +2373,21 @@ class EditorState extends State<Editor> {
     history.markLastChangeAsSaved();
   }
 
-  Future<void> saveToFile() async {
+  /// The save in progress (see [saveToFile]), including its preview, which
+  /// closing the note waits for before letting go of the note.
+  Future<void>? _saving;
+
+  /// Saves the note and then its preview (the `.p` file Recent shows), if
+  /// it has changed.
+  Future<void> saveToFile() {
+    final saving = _saveToFile();
+    _saving = saving;
+    return saving.whenComplete(() {
+      if (identical(_saving, saving)) _saving = null;
+    });
+  }
+
+  Future<void> _saveToFile() async {
     if (coreInfo.readOnly) return;
 
     switch (savingState.value) {
@@ -2406,7 +2420,8 @@ class EditorState extends State<Editor> {
       return;
     }
 
-    if (!mounted) return;
+    // Also once the note is being closed (see [_cleanUpAsync]): the note
+    // counts as saved, so it may be closed while this is still being made.
     final page = coreInfo.pages.first;
     final previewHeight = page.previewHeight(lineHeight: coreInfo.lineHeight);
     final thumbnailSize = Size(720, 720 * previewHeight / page.size.width);
@@ -3676,6 +3691,8 @@ class EditorState extends State<Editor> {
         await _renameFileNow();
         filenameTextEditingController.dispose();
       }
+      // A save may still be making the preview (see [saveToFile]).
+      await _saving;
       await saveToFile();
     } finally {
       coreInfo.dispose();
