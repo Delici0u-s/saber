@@ -251,6 +251,11 @@ class EditorState extends State<Editor> {
 
   // used to prevent accidentally drawing when pinch zooming
   var lastSeenPointerCount = 0;
+
+  /// The last change before the current one-finger stroke started, so a
+  /// second finger (zooming) takes back only that stroke (see
+  /// [EditorHistory.removeAccidentalStroke]).
+  EditorHistoryItem? _historyBeforeStroke;
   Timer? _lastSeenPointerCountTimer;
 
   ValueNotifier<QuillStruct?> quillFocus = ValueNotifier(null);
@@ -680,6 +685,38 @@ class EditorState extends State<Editor> {
     return null;
   }
 
+  /// The page that a gesture or tap at [focalPoint] is for: the page of the
+  /// current selection if it's on one of the selection's handles (which can
+  /// stick out past the page, e.g. the move handle below it), otherwise the
+  /// page under it (see [onWhichPageIsFocalPoint]).
+  int? pageForGestureAt(Offset focalPoint) =>
+      _selectionHandlePageAt(focalPoint) ?? onWhichPageIsFocalPoint(focalPoint);
+
+  /// The page of the current selection, if [focalPoint] is on one of its
+  /// box's or shape's handles.
+  int? _selectionHandlePageAt(Offset focalPoint) {
+    final select = currentTool;
+    if (select is! Select || !select.doneSelecting) return null;
+    final result = select.selectResult;
+    if (result.owner != this) return null;
+    final pageIndex = result.pageIndex;
+    if (pageIndex < 0 || pageIndex >= coreInfo.pages.length) return null;
+    final page = coreInfo.pages[pageIndex];
+    final renderBox = page.renderBox;
+    if (renderBox == null) return null;
+    final position = renderBox.globalToLocal(focalPoint);
+    final pixel = 1 / _screenScaleOf(page);
+    final onBox = result.box?.copyWith(pixel: pixel).handleAt(position);
+    final onShape = switch (result.shape) {
+      final shape? => ShapeHandles(
+        shape: shape,
+        pixel: pixel,
+      ).handleAt(position),
+      null => null,
+    };
+    return onBox != null || onShape != null ? pageIndex : null;
+  }
+
   /// The position of the previous draw gesture event.
   /// Used to move a selection.
   Offset previousPosition = .zero;
@@ -711,7 +748,9 @@ class EditorState extends State<Editor> {
       if (lastSeenPointerCount == 1 &&
           stows.editorFingerDrawing.value &&
           (currentTool is Pen || currentTool is Eraser)) {
-        final item = history.removeAccidentalStroke();
+        final item = history.removeAccidentalStroke(
+          before: _historyBeforeStroke,
+        );
         if (item != null) undo(item);
       }
       lastSeenPointerCount = details.pointerCount;
@@ -719,9 +758,10 @@ class EditorState extends State<Editor> {
     } else {
       // is a stroke
       lastSeenPointerCount = details.pointerCount;
+      _historyBeforeStroke = history.lastChange;
     }
 
-    dragPageIndex = onWhichPageIsFocalPoint(details.focalPoint);
+    dragPageIndex = pageForGestureAt(details.focalPoint);
     if (dragPageIndex == null) return false;
 
     if (currentTool == Tool.textEditing) {
@@ -795,6 +835,7 @@ class EditorState extends State<Editor> {
     } else if (currentTool is SelectLasso || currentTool is SelectBox) {
       final Select select = currentTool as Select;
       final result = select.selectResult;
+      _moveHandleShift = .zero;
       final selectedHere =
           select.doneSelecting &&
           result.owner == this &&
@@ -823,6 +864,7 @@ class EditorState extends State<Editor> {
         );
       } else if (boxHandle == .move) {
         // drag selection in onDrawUpdate, like dragging it inside
+        _moveHandleShift = position - box!.handlePosition(.bottom);
       } else if (boxHandle case final handle?) {
         // resize or rotate in onDrawUpdate
         _selectionChange = _SelectionChange(
@@ -896,7 +938,8 @@ class EditorState extends State<Editor> {
       if (select.doneSelecting) {
         // Between -1 and 1
         int pageOffset = 0;
-        if (position.dy > page.size.height + changePageThreshold) {
+        final selectionY = (position - _moveHandleShift).dy;
+        if (selectionY > page.size.height + changePageThreshold) {
           // Selection is dragged past the bottom of the original page
           if (coreInfo.pages.length > select.selectResult.pageIndex + 1) {
             offset = Offset(
@@ -905,7 +948,7 @@ class EditorState extends State<Editor> {
             );
             pageOffset = 1;
           }
-        } else if (position.dy < -changePageThreshold) {
+        } else if (selectionY < -changePageThreshold) {
           // Selection is dragged past the top of the original page
           if (select.selectResult.pageIndex > 0) {
             offset = Offset(
@@ -929,11 +972,9 @@ class EditorState extends State<Editor> {
         if (pageOffset != 0) {
           offset = position - previousPosition;
           selectionOffsetPage(pageOffset);
-          dragPageIndex = onWhichPageIsFocalPoint(details.focalPoint);
-
-          if (dragPageIndex == null) {
-            return;
-          }
+          // The selection's new page (the finger may be off it, e.g. on
+          // the move handle below it).
+          dragPageIndex = select.selectResult.pageIndex;
           final pageNew = coreInfo.pages[dragPageIndex!];
           // Recalculate position according new drag page
           position = pageNew.renderBox!.globalToLocal(details.focalPoint);
@@ -1395,7 +1436,7 @@ class EditorState extends State<Editor> {
     // [onDrawEnd]).
     scheduleMicrotask(() {
       if (!mounted) return;
-      final pageIndex = onWhichPageIsFocalPoint(position);
+      final pageIndex = pageForGestureAt(position);
       if (pageIndex == null) return;
       final page = coreInfo.pages[pageIndex];
       if (_tapAnchor(page, position)) return;
@@ -1426,7 +1467,7 @@ class EditorState extends State<Editor> {
         .accepts(kind)) {
       return;
     }
-    if (onWhichPageIsFocalPoint(position) case final pageIndex?) {
+    if (pageForGestureAt(position) case final pageIndex?) {
       final page = coreInfo.pages[pageIndex];
       if (_tapeAt(page, page.renderBox!.globalToLocal(position)) != null) {
         return;
@@ -1457,6 +1498,11 @@ class EditorState extends State<Editor> {
   /// A resize, rotation, reshape or thickness change of the selection in
   /// progress.
   _SelectionChange? _selectionChange;
+
+  /// While a selection is dragged by its move handle, how far the finger is
+  /// from the selection's bottom edge, so dragging it to another page goes
+  /// by where the selection is, not by the handle below it.
+  Offset _moveHandleShift = .zero;
 
   /// Reshapes the selected shape by dragging [change]'s handle to
   /// [position] on [page] ([globalPosition] on screen): along the ruler

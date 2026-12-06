@@ -658,6 +658,7 @@ class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
                       !positionLock &&
                       !widget.lockPosition,
                   followFocalPoint: !positionLock,
+                  roomToZoomOut: true,
                   panAxis: axisAlignedPanLock ? PanAxis.aligned : PanAxis.free,
 
                   // Smoother scrolling fling gesture than the default

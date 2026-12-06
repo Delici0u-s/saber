@@ -46,6 +46,7 @@ class InteractiveCanvasViewer extends StatefulWidget {
     this.panEnabled = true,
     this.scaleEnabled = true,
     this.followFocalPoint = true,
+    this.roomToZoomOut = false,
     this.scaleFactor = kDefaultMouseScrollToScaleFactor,
     this.transformationController,
     this.alignment,
@@ -94,6 +95,7 @@ class InteractiveCanvasViewer extends StatefulWidget {
     this.panEnabled = true,
     this.scaleEnabled = true,
     this.followFocalPoint = true,
+    this.roomToZoomOut = false,
     this.scaleFactor = 200.0,
     this.transformationController,
     this.alignment,
@@ -233,6 +235,13 @@ class InteractiveCanvasViewer extends StatefulWidget {
   ///
   /// Defaults to true.
   final bool followFocalPoint;
+
+  /// Whether zooming out can go down to [minScale] even when the child with
+  /// [boundaryMargin] is smaller than the viewport would be then: the
+  /// boundary grows evenly around it as needed.
+  ///
+  /// Defaults to false.
+  final bool roomToZoomOut;
 
   /// {@macro flutter.gestures.scale.trackpadScrollCausesScale}
   final bool trackpadScrollCausesScale;
@@ -547,7 +556,23 @@ class _InteractiveCanvasViewerState extends State<InteractiveCanvasViewer>
               boundaryRect.bottom.isInfinite),
       'boundaryRect must either be infinite in all directions or finite in all directions.',
     );
-    return boundaryRect;
+    if (!widget.roomToZoomOut || boundaryRect.isInfinite) return boundaryRect;
+    return _withRoomToZoomOut(boundaryRect);
+  }
+
+  /// [boundaryRect] grown evenly where it's smaller than the viewport at
+  /// [InteractiveCanvasViewer.minScale], so zooming out isn't stopped when
+  /// the child (e.g. a short note) fills the viewport.
+  Rect _withRoomToZoomOut(Rect boundaryRect) {
+    final viewport = _viewport.size / widget.minScale;
+    final growX = math.max(0.0, viewport.width - boundaryRect.width) / 2;
+    final growY = math.max(0.0, viewport.height - boundaryRect.height) / 2;
+    return Rect.fromLTRB(
+      boundaryRect.left - growX,
+      boundaryRect.top - growY,
+      boundaryRect.right + growX,
+      boundaryRect.bottom + growY,
+    );
   }
 
   // The Rect representing the child's parent.

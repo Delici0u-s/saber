@@ -726,7 +726,7 @@ back on the old page.
 **Question:** only when dropped clearly on the other page (centre over it), or should it also
 follow while dragging (shown on both pages until released)?
 
-### 16m. Bug: selection handles outside the page can't be used
+### 16m. ~~Bug: selection handles outside the page can't be used~~ (fixed 2026-12-06)
 
 Your report (2026-12-06). A gesture is given to the page under the finger
 (`onWhichPageIsFocalPoint` in `editor.dart`), and outside every page nothing gets it, so a
@@ -734,17 +734,23 @@ selection's scale/rotate handles, and the move handle on its stem below the box,
 grabbed where they stick out past the page edge (or into the gap to the next page). Fix:
 before looking for the page, check the current selection's handles (in its page's
 coordinates); a hit goes to that page even if the finger is outside it. Bug: test with a
-selection at each edge of the page, straight to code.
+selection at each edge of the page, straight to code. Fixed (`pageForGestureAt`); also, dragging by
+the move handle went onto the next page as soon as the handle (not the selection) was past
+the edge. Found on the way: a pinch right after a one-finger touch that drew nothing took
+back the change before it (e.g. your last stroke), fixed too.
 
-### 16n. Zooming out further than a wide (landscape) page
+### 16n. ~~Zooming out further than a wide (landscape) page~~ (fixed 2026-12-06)
 
 Your report (2026-12-06). A page is laid out at most as wide as the window (`_PagesBuilder`),
 and zoom stops at `kMinScale` (0.3) or earlier: the canvas has no room above and below the
 pages (`boundaryMargin` vertical 0), so a short note (e.g. one landscape page) stops zooming
 out as soon as its height fills the window. Likely fix: give the canvas vertical room when the
 pages are shorter than the window (centring them), and check whether 0.3 is low enough.
-**Question:** is it a note with only one or a few landscape pages, and how far out would you
-like to go (e.g. see the whole page with room around it, or several pages side by side)?
+Fixed: the canvas grows room around the pages as needed (`roomToZoomOut`), so zooming out
+always reaches 0.3. Before, one landscape page on a phone even forced a zoom of 1.83, so its
+full width couldn't be seen. The first page's top (and the last one's bottom) still can't be
+scrolled away from the window's edge in a long note, so a rotate handle above the first page
+stays hidden under the toolbar there.
 
 ## Order
 

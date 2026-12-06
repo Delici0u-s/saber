@@ -102,20 +102,27 @@ class EditorHistory {
     return _past.lastOrNull == _lastSaved;
   }
 
+  /// The last change, or null if there's nothing to undo.
+  EditorHistoryItem? get lastChange => _past.lastOrNull;
+
   /// Removes the last history item due to a rejected stroke.
   /// This does essentially the opposite of [recordChange].
-  EditorHistoryItem? removeAccidentalStroke() {
+  ///
+  /// [before] is what [lastChange] was when the stroke started: if nothing
+  /// was recorded since (e.g. the finger didn't move far enough to draw),
+  /// nothing is removed, so an earlier change is never taken back. Neither
+  /// is anything but a single drawn stroke.
+  EditorHistoryItem? removeAccidentalStroke({
+    required EditorHistoryItem? before,
+  }) {
     _isRedoPossible = true;
-    if (_past.isEmpty) return null;
-    assert(_past.last.type == .draw, 'Accidental stroke is not a draw');
-    assert(
-      _past.last.strokes.length == 1,
-      'Accidental strokes should be single-stroke',
-    );
-    assert(
-      _past.last.images.isEmpty,
-      'Accidental strokes should not contain images',
-    );
+    final last = _past.lastOrNull;
+    if (last == null || identical(last, before)) return null;
+    if (last.type != .draw ||
+        last.strokes.length != 1 ||
+        last.images.isNotEmpty) {
+      return null;
+    }
     return _past.removeLast();
   }
 
