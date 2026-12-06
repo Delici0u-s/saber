@@ -549,7 +549,7 @@ ellipse axis, snapping); the anchor bar; undo/redo; phone and desktop sizes; man
 Built straight away that day (bug fix and requested tweak): *auto straighten lines* no longer
 pre-empts hold to shape (`7a45359`), and selections get a move handle (`cc86af5`, on every selection since).
 
-### 16a. Bug: a closed note still vanishes from Recent on Linux
+### 16a. ~~Bug: a closed note still vanishes from Recent on Linux~~ (fixed, confirmed 2026-12-07)
 
 Still seen after the 2026-11-08 fix (`4583815`), which only helps when Flutter is told that
 animations are off. On KDE, Flutter's Linux embedder may not see GTK's `enable-animations`
@@ -580,6 +580,16 @@ written. Now closing waits for the save and its preview, the card refreshes when
 written, files are written to a hidden file that then replaces them, and the folder watcher
 reports moves as moves. `test/save_on_close_test.dart` fails without the fix. If a note still
 vanishes on Linux, the `--verbose` logs are the next step.
+
+**Confirmed 2026-12-07:** no longer vanishes on Linux, and Android shows the preview. The
+reload flash on Recent after closing a note was the card reloading its thumbnail 500 ms after
+every close (and on every note write) into a not-yet-decoded image; it now reloads only when the
+preview is written, decodes it first, and cards are keyed by note so reordering keeps them.
+
+**Storing pictures and PDFs (decided 2026-12-07: A):** they stay inside the note file, written
+whole with it on every save (safe against crashes and half-synced files). Measured: a save with a
+10 MB PDF takes ~60 ms, 50 MB ~290 ms; the cost is mainly that Nextcloud uploads the whole note
+again. Side files named by content (B) stay an option if that becomes a problem.
 
 ### 16b. ~~Changing selected strokes from the pen tab~~ (built 2026-12-06)
 
@@ -719,7 +729,7 @@ Zoomed out it thins marks and labels as before.
 unit ("3 cm", "2 in", "4 pc"), or the next one if it has no room; small mm labels next to it
 make way.
 
-### 16i. Repeating patterns for dividing and adding parts (L, needs thinking through)
+### 16i. ~~Repeating patterns for dividing and adding parts~~ (built as Divide and Repeat, 2026-12-06/07)
 
 Your idea: patterns that repeat *n* times, to split a page or an area into equal parts and to
 add more parts. Questions to settle before a design:
