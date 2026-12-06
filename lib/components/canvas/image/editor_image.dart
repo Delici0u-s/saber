@@ -77,6 +77,39 @@ sealed class EditorImage extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Where a new image goes on its page (e.g. the middle of the view when
+  /// it was added): its middle, once its size is known (see [placedRect]).
+  /// Null for its top left at [dstRect]'s.
+  Offset? placeAt;
+
+  /// [dstRect] with its first [size]: around [placeAt] and within the page
+  /// (as far as it fits), or from [dstRect]'s top left without [placeAt].
+  Rect placedRect(Size size) {
+    final placeAt = this.placeAt;
+    if (placeAt == null) return dstRect.topLeft & size;
+    final rect = Rect.fromCenter(
+      center: placeAt,
+      width: size.width,
+      height: size.height,
+    );
+    final page = pageSize;
+    if (page == null) return rect;
+    return rect.shift(
+      Offset(
+        _shiftInto(rect.left, rect.right, page.width),
+        _shiftInto(rect.top, rect.bottom, page.height),
+      ),
+    );
+  }
+
+  /// How far to move something from [start] to [end] to be within 0 to
+  /// [length] (its start at 0 if it's longer).
+  static double _shiftInto(double start, double end, double length) {
+    if (start < 0 || end - start > length) return -start;
+    if (end > length) return length - end;
+    return 0;
+  }
+
   /// Defines the aspect ratio of the image.
   Size naturalSize;
 

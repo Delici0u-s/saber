@@ -2762,10 +2762,46 @@ class EditorState extends State<Editor> {
   /// Returns the number of photos picked.
   ///
   /// If [photoInfos] is provided, it will be used instead of the file picker.
+  /// The page in the middle of the view and the point of it there (on the
+  /// page, or the nearest on it), or the current page's middle.
+  (int, Offset) get _middleOfView {
+    final pageIndex = currentPageIndex;
+    final canvas =
+        _canvasGestureDetectorKey.currentContext?.findRenderObject()
+            as RenderBox?;
+    if (canvas != null && canvas.hasSize) {
+      final middle = canvas.localToGlobal(canvas.size.center(Offset.zero));
+      final index = onWhichPageIsFocalPoint(middle) ?? pageIndex;
+      if (index < coreInfo.pages.length) {
+        final page = coreInfo.pages[index];
+        if (page.renderBox case final box?) {
+          final onPage = box.globalToLocal(middle);
+          return (
+            index,
+            Offset(
+              onPage.dx.clamp(0, page.size.width),
+              onPage.dy.clamp(0, page.size.height),
+            ),
+          );
+        }
+      }
+    }
+    final size = pageIndex < coreInfo.pages.length
+        ? coreInfo.pages[pageIndex].size
+        : EditorPage.defaultSize;
+    return (pageIndex, size.center(Offset.zero));
+  }
+
+  /// Adds [photos] as [_pickPhotos] does with picked ones.
+  @visibleForTesting
+  Future<int> addPhotos(List<({Uint8List bytes, String extension})> photos) =>
+      _pickPhotos(photos);
+
   Future<int> _pickPhotos([List<_PhotoInfo>? photoInfos]) async {
     if (coreInfo.readOnly) return 0;
 
-    final currentPageIndex = this.currentPageIndex;
+    // Put in the middle of the view as it was when they were asked for.
+    final (currentPageIndex, middle) = _middleOfView;
 
     photoInfos ??= await _pickPhotosWithFilePicker();
     if (photoInfos.isEmpty) return 0;
@@ -2826,6 +2862,9 @@ class EditorState extends State<Editor> {
 
     if (images.isEmpty) {
       return 0;
+    }
+    for (final image in images) {
+      image.placeAt = middle;
     }
 
     history.recordChange(

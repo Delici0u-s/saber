@@ -132,7 +132,7 @@ class PdfEditorImage extends EditorImage {
       final dstSize = pageSize != null
           ? EditorImage.resize(naturalSize, pageSize!)
           : naturalSize;
-      dstRect = dstRect.topLeft & dstSize;
+      dstRect = placedRect(dstSize);
     }
 
     assert(id != -1, 'id must be set before firstLoad is called');
