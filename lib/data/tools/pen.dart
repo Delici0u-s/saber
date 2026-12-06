@@ -13,6 +13,7 @@ import 'package:saber/data/tools/_tool.dart';
 import 'package:saber/data/tools/highlighter.dart';
 import 'package:saber/data/tools/line_style.dart';
 import 'package:saber/data/tools/pencil.dart';
+import 'package:saber/data/tools/scribble_erase.dart';
 import 'package:saber/i18n/strings.g.dart';
 import 'package:sbn/tool_id.dart';
 import 'package:stow_plain/stow_plain.dart';
@@ -124,8 +125,38 @@ class Pen extends Tool {
   @protected
   bool get holdsToShape => true;
 
+  /// Whether scribbling over strokes with this pen erases them (see
+  /// [ScribbleErase] and [Stows.scribbleToErase]): only writing pens, not
+  /// ones that cover things up (highlighter, tape) or draw shapes.
+  bool get erasesByScribbling => true;
+
+  /// Whether the stroke being drawn is a scribble that will erase (see
+  /// [erasesByScribbling]): holding it still keeps it as ink rather than
+  /// turning it into a shape.
+  bool _isScribbling(Stroke stroke) =>
+      erasesByScribbling &&
+      stows.scribbleToErase.value &&
+      ScribbleErase.isScribble(stroke.pointVectors, stroke.options.size);
+
   /// The tool the strokes drawn are saved as, usually this one.
   ToolId get strokeToolId => toolId;
+
+  /// Whether the stroke being drawn (or the last one, once lifted) was held
+  /// still for [holdDelay] without becoming a shape: it's kept as ink, not
+  /// taken as a scribble to erase (see [ScribbleErase]).
+  static var heldStill = false;
+
+  /// Called when the pen has been [heldStill].
+  static VoidCallback? onHeldStill;
+
+  /// How long the pen is held still for [detectedShape] or [heldStill]:
+  /// [Stows.holdToShapeDelay], or its default if hold to shape is off.
+  static Duration get holdDelay {
+    final delay = stows.holdToShapeDelay.value;
+    return Duration(
+      milliseconds: delay >= 0 ? delay : stows.holdToShapeDelay.defaultValue,
+    );
+  }
 
   static Timer? _holdTimer;
 
@@ -135,8 +166,7 @@ class Pen extends Tool {
   /// Restarts the hold-to-shape timer unless the pen stayed within the stroke
   /// width of where it's held. Moving again cancels a recognized shape.
   void _watchForHold(Offset position) {
-    final delay = stows.holdToShapeDelay.value;
-    if (!holdsToShape || delay < 0) return;
+    if (heldStill) return;
 
     final holdPosition = _holdPosition;
     if (holdPosition != null &&
@@ -150,11 +180,21 @@ class Pen extends Tool {
     }
     _holdPosition = position;
     _holdTimer?.cancel();
-    _holdTimer = Timer(Duration(milliseconds: delay), () {
-      final shape = currentStroke?.detectShape();
-      if (shape?.name == null) return;
-      detectedShape = shape;
-      onDetectedShapeChanged?.call();
+    _holdTimer = Timer(holdDelay, () {
+      final stroke = currentStroke;
+      if (stroke == null) return;
+      if (holdsToShape &&
+          stows.holdToShapeDelay.value >= 0 &&
+          !_isScribbling(stroke)) {
+        final shape = stroke.detectShape();
+        if (shape?.name != null) {
+          detectedShape = shape;
+          onDetectedShapeChanged?.call();
+          return;
+        }
+      }
+      heldStill = true;
+      onHeldStill?.call();
     });
   }
 
@@ -172,6 +212,7 @@ class Pen extends Tool {
   ) {
     _stopWatchingForHold();
     detectedShape = null;
+    heldStill = false;
     currentStroke = Stroke(
       color: color.withValues(alpha: color.a * opacity),
       pressureEnabled: pressureEnabled,

@@ -30,6 +30,9 @@ class ShapePen extends Pen {
   @override
   bool get holdsToShape => false;
 
+  @override
+  bool get erasesByScribbling => false;
+
   void _detectShape() {
     Pen.detectedShape = Pen.currentStroke?.detectShape();
   }

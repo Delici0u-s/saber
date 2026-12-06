@@ -77,6 +77,8 @@
 > - **Pictures and PDFs are stored inside the note file**, not in numbered files next to it
 >   (`note.sbn2.0`, …) that could get lost; an imported PDF is copied in, not read from where it
 >   was picked. Older notes move their files in after they're next opened and saved.
+> - **Keeping a scribble:** hold the pen still before lifting and the scribble stays as ink
+>   instead of erasing; or undo once after it erased, which keeps the scribble.
 > - **Log paper:** semi-log either way or log-log, 1–6 decades per page.
 > - **Exact page patterns:** spacing in mm with decimals, where the first line and column start,
 >   margins without pattern, and a print scale for PDF exports (note menu → *Pattern layout*).

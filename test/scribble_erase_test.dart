@@ -180,7 +180,7 @@ void main() {
         center + (point - const Offset(200, 300)) / 2;
     Future<void> draw(
       List<Offset> points, {
-      void Function()? beforeLift,
+      Future<void> Function()? beforeLift,
     }) async {
       // In small moves, like a real pen.
       points = [
@@ -196,7 +196,7 @@ void main() {
         await gesture.moveTo(point);
         await tester.pump(const Duration(milliseconds: 8));
       }
-      beforeLift?.call();
+      await beforeLift?.call();
       await gesture.up();
       await tester.pump();
     }
@@ -208,7 +208,7 @@ void main() {
     final scribble = _zigzag(top: 280, step: 6);
     await draw(
       scribble,
-      beforeLift: () =>
+      beforeLift: () async =>
           expect(state.coreInfo.pages.first.strokesToBeErased, isEmpty),
     );
     expect(strokes(), hasLength(2));
@@ -230,12 +230,40 @@ void main() {
     final page = state.coreInfo.pages.first;
     await draw(
       scribble,
-      beforeLift: () => expect(page.strokesToBeErased, {line}),
+      beforeLift: () async => expect(page.strokesToBeErased, {line}),
     );
     expect(page.strokesToBeErased, isEmpty);
     expect(strokes(), isEmpty);
+    // Undo brings it back and keeps the scribble as ink; again, and the
+    // scribble goes too. Redo goes forward the same way.
     state.undo();
     await tester.pump();
-    expect(strokes(), hasLength(1));
+    expect(strokes(), hasLength(2));
+    expect(strokes(), contains(line));
+    state.undo();
+    await tester.pump();
+    expect(strokes(), [line]);
+    state.redo();
+    await tester.pump();
+    expect(strokes(), hasLength(2));
+    state.redo();
+    await tester.pump();
+    expect(strokes(), isEmpty);
+    state.undo();
+    state.undo();
+    await tester.pump();
+    expect(strokes(), [line]);
+
+    // Held still before lifting: it stops fading and is kept as ink.
+    await draw(
+      scribble,
+      beforeLift: () async {
+        expect(page.strokesToBeErased, {line});
+        await tester.pump(Pen.holdDelay);
+        expect(page.strokesToBeErased, isEmpty);
+      },
+    );
+    expect(strokes(), hasLength(2));
+    expect(strokes(), contains(line));
   });
 }

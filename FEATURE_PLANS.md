@@ -772,6 +772,11 @@ word, and dense ones over a few small marks, that erased nothing.
 - The fade while scribbling (4, you said yes): what the scribble would erase if lifted now is
   drawn at 30 % opacity, checked at most every 100 ms.
 
+**Keeping a scribble (you chose A, 2026-12-06):** holding the pen still before lifting (the
+hold-to-shape delay, or its default if that's off) keeps the scribble as ink: the faded strokes
+come back at once. A scribble held still doesn't become a shape. And one undo after a scribble
+erase brings the strokes back and keeps the scribble; a second undo takes the scribble away.
+
 ### 16k. ~~Bug: undo doesn't bring back a deleted picture~~ (fixed 2026-12-06)
 
 Your report (2026-11-15): deleting a picture (or similar) and pressing undo doesn't restore it.

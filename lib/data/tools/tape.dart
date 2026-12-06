@@ -15,6 +15,9 @@ class Tape extends Pen {
   @override
   bool get restylesStrokes => false;
 
+  @override
+  bool get erasesByScribbling => false;
+
   new()
     : super(
         name: t.editor.pens.tape,

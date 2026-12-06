@@ -205,6 +205,9 @@ class ShapePlacer extends Pen {
   @override
   bool get holdsToShape => false;
 
+  @override
+  bool get erasesByScribbling => false;
+
   /// Where the drag started.
   Offset? _start;
 

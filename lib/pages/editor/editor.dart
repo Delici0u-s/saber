@@ -283,6 +283,7 @@ class EditorState extends State<Editor> {
       _onFileDownloaded,
     );
     Pen.onDetectedShapeChanged = _setState;
+    Pen.onHeldStill = _showHeldStill;
 
     super.initState();
   }
@@ -809,6 +810,7 @@ class EditorState extends State<Editor> {
     }
     // The shape preview updates the editor being drawn in.
     Pen.onDetectedShapeChanged = _setState;
+    Pen.onHeldStill = _showHeldStill;
     final page = coreInfo.pages[dragPageIndex!];
     _rulerSnap = currentTool is Pen && !_drawingInZoomWindow
         ? ruler.snapFor(details.focalPoint)
@@ -1790,11 +1792,23 @@ class EditorState extends State<Editor> {
   /// if [Stows.scribbleToErase] is on (see [ScribbleErase]).
   List<Stroke> _scribbleErased(Pen pen, Stroke stroke, EditorPage page) {
     if (!stows.scribbleToErase.value) return const [];
-    // Only writing pens: scribbling with a highlighter or tape covers
-    // things up, and shapes (e.g. from hold to shape) aren't scribbles.
-    if (pen is Highlighter || pen is Tape || pen is ShapePen) return const [];
+    if (!pen.erasesByScribbling) return const [];
+    // Shapes (e.g. from hold to shape) aren't scribbles.
     if (StrokeShape.of(stroke) != null) return const [];
+    // Held still: kept as ink.
+    if (Pen.heldStill) return const [];
     return ScribbleErase.erasedBy(stroke, page.strokes);
+  }
+
+  /// The pen was held still (see [Pen.heldStill]): what the stroke would
+  /// have erased stops fading, as it's kept as ink.
+  void _showHeldStill() {
+    final index = dragPageIndex;
+    if (index == null || index >= coreInfo.pages.length) return;
+    final page = coreInfo.pages[index];
+    if (page.strokesToBeErased.isEmpty) return;
+    page.strokesToBeErased = const {};
+    page.redrawStrokes();
   }
 
   /// How often, at most, [_showScribbleErasing] checks the stroke being
@@ -1830,11 +1844,22 @@ class EditorState extends State<Editor> {
     }
     page.redrawStrokes();
     removeExcessPages();
+    // As if the scribble were drawn and then erased with what it covers, so
+    // one undo brings those back and keeps the scribble as ink, and another
+    // takes the scribble away.
+    history.recordChange(
+      EditorHistoryItem(
+        type: .draw,
+        pageIndex: stroke.pageIndex,
+        strokes: [stroke],
+        images: [],
+      ),
+    );
     history.recordChange(
       EditorHistoryItem(
         type: .erase,
         pageIndex: stroke.pageIndex,
-        strokes: erased,
+        strokes: [...erased, stroke],
         images: [],
       ),
     );
@@ -3665,6 +3690,7 @@ class EditorState extends State<Editor> {
     if (Pen.onDetectedShapeChanged == _setState) {
       Pen.onDetectedShapeChanged = null;
     }
+    if (Pen.onHeldStill == _showHeldStill) Pen.onHeldStill = null;
     _lastSeenPointerCountTimer?.cancel();
     ruler.dispose();
     zoomWindow.dispose();

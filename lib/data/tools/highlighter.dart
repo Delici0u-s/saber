@@ -5,6 +5,9 @@ import 'package:saber/data/tools/pen.dart';
 import 'package:saber/i18n/strings.g.dart';
 
 class Highlighter extends Pen {
+  @override
+  bool get erasesByScribbling => false;
+
   new()
     : super(
         name: t.editor.pens.highlighter,
