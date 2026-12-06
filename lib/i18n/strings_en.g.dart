@@ -1538,6 +1538,51 @@ class Translations$editor$selectionBar$en {
 
 	/// en: 'Thickness'
 	String get thickness => 'Thickness';
+
+	/// en: 'More'
+	String get more => 'More';
+
+	/// en: 'Divide…'
+	String get divide => 'Divide…';
+
+	/// en: 'Divide (select one line or box)'
+	String get divideUnavailable => 'Divide (select one line or box)';
+
+	/// en: 'Repeat…'
+	String get array => 'Repeat…';
+
+	/// en: 'Divide into equal parts'
+	String get divideTitle => 'Divide into equal parts';
+
+	/// en: 'Parts'
+	String get parts => 'Parts';
+
+	/// en: 'Columns'
+	String get columns => 'Columns';
+
+	/// en: 'Rows'
+	String get rows => 'Rows';
+
+	/// en: 'Repeat side by side'
+	String get arrayTitle => 'Repeat side by side';
+
+	/// en: 'How many in all'
+	String get count => 'How many in all';
+
+	/// en: 'Direction'
+	String get direction => 'Direction';
+
+	/// en: 'Right'
+	String get right => 'Right';
+
+	/// en: 'Down'
+	String get down => 'Down';
+
+	/// en: 'Gap'
+	String get gap => 'Gap';
+
+	/// en: 'Done'
+	String get apply => 'Done';
 }
 
 // Path: editor.shapes

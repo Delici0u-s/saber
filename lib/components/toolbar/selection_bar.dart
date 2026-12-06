@@ -4,6 +4,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/theming/adaptive_icon.dart';
 import 'package:saber/components/toolbar/size_picker.dart';
+import 'package:saber/data/editor/divide_and_array.dart';
 import 'package:saber/data/extensions/axis_extensions.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/i18n/strings.g.dart';
@@ -17,12 +18,21 @@ class SelectionBar extends StatelessWidget {
   final ValueChanged<double> changeThickness;
   final VoidCallback finishThickness;
 
+  /// Divides the selected line or box into equal parts, or null if the
+  /// selection isn't one (see [Divisible]).
+  final VoidCallback? divideSelection;
+
+  /// Repeats the selection side by side (see [arrayOffsets]).
+  final VoidCallback repeatSelection;
+
   const new({
     super.key,
     required this.duplicateSelection,
     required this.deleteSelection,
     required this.changeThickness,
     required this.finishThickness,
+    required this.divideSelection,
+    required this.repeatSelection,
   });
 
   @override
@@ -60,6 +70,30 @@ class SelectionBar extends StatelessWidget {
           axis: axis,
           change: changeThickness,
           finish: finishThickness,
+        ),
+        // Less used actions, in a menu.
+        PopupMenuButton<VoidCallback>(
+          tooltip: t.editor.selectionBar.more,
+          icon: Icon(
+            Icons.more_horiz,
+            color: ColorScheme.of(context).secondary,
+          ),
+          onSelected: (action) => action(),
+          itemBuilder: (context) => [
+            PopupMenuItem(
+              value: divideSelection,
+              enabled: divideSelection != null,
+              child: Text(
+                divideSelection != null
+                    ? t.editor.selectionBar.divide
+                    : t.editor.selectionBar.divideUnavailable,
+              ),
+            ),
+            PopupMenuItem(
+              value: repeatSelection,
+              child: Text(t.editor.selectionBar.array),
+            ),
+          ],
         ),
       ],
     );

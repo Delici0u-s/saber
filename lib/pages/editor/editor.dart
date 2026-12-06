@@ -33,9 +33,11 @@ import 'package:saber/components/theming/adaptive_icon.dart';
 import 'package:saber/components/theming/dynamic_material_app.dart';
 import 'package:saber/components/theming/saber_theme.dart';
 import 'package:saber/components/toolbar/color_bar.dart';
+import 'package:saber/components/toolbar/divide_and_array_dialogs.dart';
 import 'package:saber/components/toolbar/editor_bottom_sheet.dart';
 import 'package:saber/components/toolbar/editor_page_manager.dart';
 import 'package:saber/components/toolbar/toolbar.dart';
+import 'package:saber/data/editor/divide_and_array.dart';
 import 'package:saber/data/editor/editor_core_info.dart';
 import 'package:saber/data/editor/editor_exporter.dart';
 import 'package:saber/data/editor/editor_history.dart';
@@ -1368,6 +1370,97 @@ class EditorState extends State<Editor> {
           pageIndex: select.selectResult.pageIndex,
           strokes: duplicatedStrokes,
           images: duplicatedImages,
+        ),
+      );
+      autosaveAfterDelay();
+    });
+  }
+
+  /// What the selection can be divided as (see [Divisible]), if it can.
+  Divisible? get _divisibleSelection {
+    if (currentTool case final Select select when select.doneSelecting) {
+      return Divisible.of(
+        select.selectResult.strokes,
+        select.selectResult.images,
+      );
+    }
+    return null;
+  }
+
+  /// Divides the selected line or box into equal parts, asking how many;
+  /// the new lines join the selection.
+  Future<void> _divideSelection() async {
+    final divisible = _divisibleSelection;
+    if (divisible == null || coreInfo.readOnly) return;
+    final lines = await showDivideDialog(context, divisible);
+    if (lines == null || lines.isEmpty || !mounted) return;
+    if (_divisibleSelection?.stroke != divisible.stroke) return;
+    _addToSelection(divisible.strokesFor(lines), const []);
+  }
+
+  /// Repeats the selection side by side, asking how many times, which way
+  /// and how far apart; the copies join the selection.
+  Future<void> _repeatSelection() async {
+    if (coreInfo.readOnly) return;
+    final Select select = currentTool as Select;
+    if (!select.doneSelecting) return;
+    final selected = select.selectResult;
+    final bounds = SelectionBox.boundsOf(selected.strokes, selected.images);
+    if (bounds == null) return;
+    final array = await showArrayDialog(context);
+    if (array == null ||
+        !mounted ||
+        !identical(select.selectResult, selected)) {
+      return;
+    }
+    final offsets = arrayOffsets(
+      bounds: bounds,
+      count: array.count,
+      direction: array.direction,
+      gap: array.gap,
+    );
+    _addToSelection(
+      [
+        for (final offset in offsets)
+          for (final stroke in selected.strokes) stroke.copy()..shift(offset),
+      ],
+      [
+        for (final offset in offsets)
+          for (final image in selected.images)
+            image.copy()
+              ..id = coreInfo.nextImageId++
+              ..dstRect = image.dstRect.shift(offset),
+      ],
+    );
+  }
+
+  /// Puts [strokes] and [images] on the selection's page and in the
+  /// selection, as one step to undo.
+  void _addToSelection(List<Stroke> strokes, List<EditorImage> images) {
+    final Select select = currentTool as Select;
+    setState(() {
+      final result = select.selectResult;
+      final page = coreInfo.pages[result.pageIndex];
+      for (final stroke in strokes) {
+        stroke.pageIndex = result.pageIndex;
+        page.insertStroke(stroke);
+      }
+      for (final image in images) {
+        image.pageIndex = result.pageIndex;
+        page.images.add(image);
+      }
+      select.selectResult = result.copyWith(
+        strokes: [...result.strokes, ...strokes],
+        images: [...result.images, ...images],
+      );
+      _fitSelectionBox(select);
+      page.redrawStrokes();
+      history.recordChange(
+        EditorHistoryItem(
+          type: .draw,
+          pageIndex: result.pageIndex,
+          strokes: strokes,
+          images: images,
         ),
       );
       autosaveAfterDelay();
@@ -2961,6 +3054,10 @@ class EditorState extends State<Editor> {
           finishSelectionThickness: _finishSelectionThickness,
           duplicateSelection: () => _selectionOwner._duplicateSelection(),
           deleteSelection: () => _selectionOwner._deleteSelection(),
+          divideSelection: _selectionOwner._divisibleSelection == null
+              ? null
+              : () => _selectionOwner._divideSelection(),
+          repeatSelection: () => _selectionOwner._repeatSelection(),
           setColor: (color) {
             setState(() {
               updateColorBar(color);

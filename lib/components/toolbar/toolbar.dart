@@ -63,6 +63,8 @@ class Toolbar extends StatefulWidget {
     this.restyleSelection,
     required this.finishSelectionThickness,
     required this.deleteSelection,
+    required this.divideSelection,
+    required this.repeatSelection,
     required this.exportAsSba,
     required this.exportAsPdf,
     required this.exportAsPng,
@@ -109,6 +111,12 @@ class Toolbar extends StatefulWidget {
   final void Function(Pen pen, {required bool done})? restyleSelection;
   final VoidCallback finishSelectionThickness;
   final VoidCallback deleteSelection;
+
+  /// See [SelectionBar.divideSelection].
+  final VoidCallback? divideSelection;
+
+  /// See [SelectionBar.repeatSelection].
+  final VoidCallback repeatSelection;
 
   final Future Function(BuildContext)? exportAsSba;
   final Future Function(BuildContext)? exportAsPdf;
@@ -746,6 +754,8 @@ class _ToolbarState extends State<Toolbar> {
                   .selectMode => SelectModal(setTool: widget.setTool),
                   .select => SelectionBar(
                     duplicateSelection: widget.duplicateSelection,
+                    divideSelection: widget.divideSelection,
+                    repeatSelection: widget.repeatSelection,
                     changeThickness: widget.changeSelectionThickness,
                     finishThickness: widget.finishSelectionThickness,
                     deleteSelection: widget.deleteSelection,

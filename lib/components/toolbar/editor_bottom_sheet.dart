@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/canvas/canvas_background_preview.dart';
 import 'package:saber/components/canvas/canvas_image_dialog.dart';
 import 'package:saber/components/canvas/inner_canvas.dart';
+import 'package:saber/components/number_field.dart';
 import 'package:saber/data/editor/editor_core_info.dart';
 import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/editor/pattern_layout.dart';
@@ -473,7 +474,7 @@ class _PatternLayoutSection extends StatelessWidget {
       title: Text(strings.title),
       subtitle: Text(strings.description),
       children: [
-        _NumberField(
+        NumberField(
           label: strings.spacing,
           suffix: 'mm',
           value: mm(spacing),
@@ -484,7 +485,7 @@ class _PatternLayoutSection extends StatelessWidget {
             }
           },
         ),
-        _NumberField(
+        NumberField(
           label: strings.fromTop,
           suffix: 'mm',
           value: mm(start.dy),
@@ -492,7 +493,7 @@ class _PatternLayoutSection extends StatelessWidget {
             layout.copyWith(start: Offset(start.dx, units(value))),
           ),
         ),
-        _NumberField(
+        NumberField(
           label: strings.fromLeft,
           suffix: 'mm',
           value: mm(start.dx),
@@ -500,7 +501,7 @@ class _PatternLayoutSection extends StatelessWidget {
             layout.copyWith(start: Offset(units(value), start.dy)),
           ),
         ),
-        _NumberField(
+        NumberField(
           label: strings.marginLeftRight,
           suffix: 'mm',
           value: mm(layout.padding.width),
@@ -514,7 +515,7 @@ class _PatternLayoutSection extends StatelessWidget {
             }
           },
         ),
-        _NumberField(
+        NumberField(
           label: strings.marginTopBottom,
           suffix: 'mm',
           value: mm(layout.padding.height),
@@ -528,7 +529,7 @@ class _PatternLayoutSection extends StatelessWidget {
             }
           },
         ),
-        _NumberField(
+        NumberField(
           label: strings.printScale,
           helper: strings.printScaleDescription,
           value: layout.printScale,
@@ -562,81 +563,6 @@ class _PatternLayoutSection extends StatelessWidget {
       ],
     );
   }
-}
-
-/// A field for a decimal number, set when it's a number.
-class _NumberField extends StatefulWidget {
-  const new({
-    required this.label,
-    required this.value,
-    required this.onChanged,
-    this.suffix,
-    this.helper,
-    this.suffixIcon,
-    this.decimals = defaultDecimals,
-  });
-
-  final String label;
-  final double value;
-  final ValueChanged<double> onChanged;
-  final String? suffix, helper;
-  final Widget? suffixIcon;
-
-  /// Decimals shown.
-  final int decimals;
-
-  static const defaultDecimals = 2;
-
-  @override
-  State<_NumberField> createState() => _NumberFieldState();
-}
-
-class _NumberFieldState extends State<_NumberField> {
-  late final _controller = TextEditingController(text: _format(widget.value));
-
-  String _format(double value) => value
-      .toStringAsFixed(widget.decimals)
-      .replaceFirst(RegExp(r'\.?0+$'), '');
-
-  @override
-  void didUpdateWidget(_NumberField oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    // Changed elsewhere (not by typing here).
-    if (double.tryParse(_controller.text.replaceAll(',', '.')) !=
-        widget.value) {
-      final text = _format(widget.value);
-      if (double.tryParse(text) != double.tryParse(_controller.text)) {
-        _controller.text = text;
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const .symmetric(vertical: 4),
-    child: TextField(
-      controller: _controller,
-      keyboardType: const .numberWithOptions(decimal: true),
-      decoration: InputDecoration(
-        labelText: widget.label,
-        suffixText: widget.suffix,
-        suffixIcon: widget.suffixIcon,
-        helperText: widget.helper,
-        helperMaxLines: 3,
-      ),
-      onChanged: (text) {
-        // A comma for a decimal point too.
-        final value = double.tryParse(text.replaceAll(',', '.'));
-        if (value != null && value.isFinite) widget.onChanged(value);
-      },
-    ),
-  );
 }
 
 /// [PatternLayout.logAxes] and [PatternLayout.decades], for log paper.
@@ -734,28 +660,28 @@ class _PrintableAreaDialogState extends State<_PrintableAreaDialog> {
           crossAxisAlignment: .stretch,
           children: [
             Text(strings.description),
-            _NumberField(
+            NumberField(
               label: strings.paperWidth,
               suffix: 'mm',
               value: paper.width,
               onChanged: (value) =>
                   setState(() => paper = Size(value, paper.height)),
             ),
-            _NumberField(
+            NumberField(
               label: strings.paperHeight,
               suffix: 'mm',
               value: paper.height,
               onChanged: (value) =>
                   setState(() => paper = Size(paper.width, value)),
             ),
-            _NumberField(
+            NumberField(
               label: strings.printableWidth,
               suffix: 'mm',
               value: printable.width,
               onChanged: (value) =>
                   setState(() => printable = Size(value, printable.height)),
             ),
-            _NumberField(
+            NumberField(
               label: strings.printableHeight,
               suffix: 'mm',
               value: printable.height,
