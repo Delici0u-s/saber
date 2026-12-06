@@ -896,6 +896,29 @@ full width couldn't be seen. The first page's top (and the last one's bottom) st
 scrolled away from the window's edge in a long note, so a rotate handle above the first page
 stays hidden under the toolbar there.
 
+## 17. Requests from 2026-12-07
+
+### 17a. Printer setup as a general setting (plan, for confirmation)
+
+Your idea: the printable area isn't really about one note's pattern but about the printer, and
+printers do one of two things with their margins: **shrink** the page to fit inside them, or
+**cut off** what's in them (printing at 100 %). Either way, mm lines should come out true.
+
+- **Plan:** one *Printer* setting (Settings → Editor): the paper (A4, Letter, … or custom),
+  the four margins (− / +, or the `ipptool` values), and *Shrink to fit* / *Cut off*. The
+  calculator dialog becomes this setting's editor; the per-note *Print scale* field goes (old
+  notes' values still apply).
+- **Shrink to fit:** as now, PDF exports space the pattern 1 ÷ scale wider, with the scale
+  worked out from paper and margins, so lines print exactly the chosen spacing apart. The
+  pattern is widened about the page's middle (where printers shrink towards), so it also starts
+  where it does on screen, measured from the paper's edge.
+- **Cut off:** nothing is scaled (lines print true already); the pattern is shifted to start
+  inside the printable area, so no line is cut in half at the edge and the margins aren't
+  lost under it.
+- Only the pattern is adjusted; writing on the page prints as the printer makes it (shrunk,
+  or as is).
+
+
 ## Order
 
 1. ~~Opacity, scribble to erase~~ (built)
