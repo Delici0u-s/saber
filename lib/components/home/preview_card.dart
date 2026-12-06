@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:animations/animations.dart';
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/canvas/_stroke.dart';
 import 'package:saber/components/canvas/inner_canvas.dart';
@@ -33,6 +34,14 @@ class PreviewCard extends StatefulWidget {
 }
 
 class _PreviewCardState extends State<PreviewCard> {
+  /// Logs opening and closing notes, to look into notes missing from Recent
+  /// after closing them (with `--verbose`).
+  static final log = Logger('PreviewCard');
+
+  /// Whether the note is open (from this card), so opening is logged once
+  /// however often the editor is built.
+  var _isOpen = false;
+
   final expanded = ValueNotifier(false);
   final thumbnail = _ThumbnailState();
 
@@ -67,6 +76,7 @@ class _PreviewCardState extends State<PreviewCard> {
   void fileWriteListener(FileOperation event) {
     if (event.filePath != widget.filePath) return;
     if (event.type == .delete) {
+      log.info('${widget.filePath} deleted: no thumbnail');
       thumbnail.image = null;
     } else if (event.type == .write) {
       thumbnail.image?.evict();
@@ -220,8 +230,16 @@ class _PreviewCardState extends State<PreviewCard> {
     final routeSettings = RouteSettings(
       name: RoutePaths.editFilePath(widget.filePath),
     );
-    Widget openEditor(BuildContext context, void Function() _) =>
-        Editor(path: widget.filePath);
+    Widget openEditor(BuildContext context, void Function() _) {
+      if (!_isOpen) {
+        _isOpen = true;
+        log.info(
+          'Opening ${widget.filePath} '
+          '(animations ${disableAnimations ? 'off' : 'on'})',
+        );
+      }
+      return Editor(path: widget.filePath);
+    }
 
     return ValueListenableBuilder(
       valueListenable: expanded,
@@ -245,14 +263,20 @@ class _PreviewCardState extends State<PreviewCard> {
             shape: shape,
             child: InkWell(
               customBorder: shape,
-              onTap: () => Navigator.of(context)
-                  .push(
-                    MaterialPageRoute<void>(
-                      settings: routeSettings,
-                      builder: (context) => openEditor(context, () {}),
-                    ),
-                  )
-                  .then((_) => _refreshThumbnailAfterDelay()),
+              onTap: () {
+                Navigator.of(context)
+                    .push(
+                      MaterialPageRoute<void>(
+                        settings: routeSettings,
+                        builder: (context) => openEditor(context, () {}),
+                      ),
+                    )
+                    .then((_) {
+                      _isOpen = false;
+                      log.info('Closed ${widget.filePath}');
+                      _refreshThumbnailAfterDelay();
+                    });
+              },
               child: card,
             ),
           );
@@ -268,7 +292,11 @@ class _PreviewCardState extends State<PreviewCard> {
           openBuilder: openEditor,
           transitionDuration: const Duration(milliseconds: 300),
           routeSettings: routeSettings,
-          onClosed: (_) => _refreshThumbnailAfterDelay(),
+          onClosed: (_) {
+            _isOpen = false;
+            log.info('Closed ${widget.filePath}');
+            _refreshThumbnailAfterDelay();
+          },
         );
       },
     );
@@ -276,6 +304,7 @@ class _PreviewCardState extends State<PreviewCard> {
 
   @override
   void dispose() {
+    log.info('Card of ${widget.filePath} removed');
     _refreshThumbnailTimer?.cancel();
     fileWriteSubscription?.cancel();
     super.dispose();

@@ -562,6 +562,15 @@ could be false there and the real cause something else.
 - Note: the build installed until 2026-11-15 may not have had the fix in it (built while it was
   being written); the reinstall of 2026-11-15 does.
 
+Tried 2026-12-06 in a hidden X display (Xvfb) with a scratch home: animations on and off,
+edited and not, 2 and 30 recent notes in subfolders, reordering. The note stayed listed every
+time, so it depends on something on your machine (native Wayland on KDE, Nextcloud sync, the
+release build). Added info-level logs (`PreviewCard`, `RecentPage`): start the app with
+`saber-personalized --verbose`, reproduce, then *Settings → View logs*.
+On the way: `platform_linux` 0.1.2 crashed at startup with `platform` 3.2.0 when `yaru` can't
+detect an accent colour or theme (`UnimplementedError: Use NativePlatform.current!.environment`);
+updated to 0.1.4.
+
 ### 16b. Changing selected strokes from the pen tab (S–M)
 
 Today a selection can be recoloured (colour bar) and thickened (slider in the selection bar).

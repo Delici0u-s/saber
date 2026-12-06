@@ -94,7 +94,10 @@ class _RecentPageState extends State<RecentPage> {
     if (fromFileListener) {
       // don't refresh if we're not on the home page
       final location = GoRouterState.of(context).uri.toString();
-      if (!location.startsWith(RoutePaths.prefixOfHome)) return;
+      if (!location.startsWith(RoutePaths.prefixOfHome)) {
+        log.info('Not refreshing on a file change at $location');
+        return;
+      }
     }
 
     final children = await FileManager.getRecentlyAccessed();
@@ -106,6 +109,10 @@ class _RecentPageState extends State<RecentPage> {
       filePaths.addAll(children);
     }
 
+    log.info(
+      'Refreshed${fromFileListener ? ' on a file change' : ''}: '
+      '${filePaths.length} notes${mounted ? '' : ' (page closed)'}',
+    );
     if (mounted) setState(() {});
   }
 
