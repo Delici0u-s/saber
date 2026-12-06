@@ -9,10 +9,11 @@ import 'package:sbn/has_size.dart';
 
 /// Picks [Pen.lineStyle], showing each style as a short line.
 class LineStylePicker extends StatefulWidget {
-  const new({super.key, required this.axis, required this.pen});
+  const new({super.key, required this.axis, required this.pen, this.onChanged});
 
   final Axis axis;
   final Pen pen;
+  final PenChanged? onChanged;
 
   @override
   State<LineStylePicker> createState() => _LineStylePickerState();
@@ -42,7 +43,10 @@ class _LineStylePickerState extends State<LineStylePicker> {
     final selected = widget.pen.lineStyle == lineStyle;
     final color = selected ? colorScheme.secondary : colorScheme.onSurface;
     return IconButton(
-      onPressed: () => setState(() => widget.pen.lineStyle = lineStyle),
+      onPressed: () {
+        setState(() => widget.pen.lineStyle = lineStyle);
+        widget.onChanged?.call(done: true);
+      },
       isSelected: selected,
       style: TextButton.styleFrom(
         backgroundColor: selected

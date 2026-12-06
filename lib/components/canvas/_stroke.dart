@@ -619,6 +619,31 @@ class Stroke {
     }
   }
 
+  /// This stroke drawn as if with another tool: [toolId], with
+  /// [pressureEnabled], [options], [color] and [lineStyle], along the same
+  /// points or shape (see [StrokeShape.of]).
+  Stroke restyled({
+    required ToolId toolId,
+    required bool pressureEnabled,
+    required StrokeOptions options,
+    required Color color,
+    required LineStyle lineStyle,
+  }) {
+    final restyled = Stroke(
+      color: color,
+      pressureEnabled: pressureEnabled,
+      options: options,
+      pageIndex: pageIndex,
+      page: page,
+      toolId: toolId,
+      lineStyle: lineStyle,
+    );
+    if (StrokeShape.of(this) case final shape?) {
+      return restyled..setShape(shape);
+    }
+    return restyled..points.addAll(points);
+  }
+
   Stroke copy() =>
       Stroke(
           color: color,

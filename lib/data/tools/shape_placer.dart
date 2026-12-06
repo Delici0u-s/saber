@@ -148,6 +148,9 @@ enum ShapeSample {
 /// Places a [ShapeSample] by dragging it out, with the colour, size, line
 /// style and opacity of the pen used last ([Pen.currentPen]).
 class ShapePlacer extends Pen {
+  @override
+  bool get restylesStrokes => false;
+
   new _()
     : super(
         name: t.editor.toolbar.shapes,

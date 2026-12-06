@@ -4,10 +4,11 @@ import 'package:saber/data/tools/pen.dart';
 import 'package:saber/i18n/strings.g.dart';
 
 class SizePicker extends StatefulWidget {
-  const new({super.key, required this.axis, required this.pen});
+  const new({super.key, required this.axis, required this.pen, this.onChanged});
 
   final Axis axis;
   final Pen pen;
+  final PenChanged? onChanged;
 
   @override
   State<SizePicker> createState() => _SizePickerState();
@@ -53,6 +54,7 @@ class _SizePickerState extends State<SizePicker> {
             pen: widget.pen,
             axis: widget.axis,
             setState: setState,
+            onChanged: widget.onChanged,
           ),
         ),
       ],
@@ -61,11 +63,17 @@ class _SizePickerState extends State<SizePicker> {
 }
 
 class _SizeSlider extends StatelessWidget {
-  const new({required this.pen, required this.axis, required this.setState});
+  const new({
+    required this.pen,
+    required this.axis,
+    required this.setState,
+    required this.onChanged,
+  });
 
   final Pen pen;
   final Axis axis;
   final void Function(void Function()) setState;
+  final PenChanged? onChanged;
 
   /// [percent] is a value between 0 and 1
   /// where 0 is the start of the slider and 1 is the end.
@@ -79,6 +87,7 @@ class _SizeSlider extends StatelessWidget {
     setState(() {
       pen.options.size = newSize;
     });
+    onChanged?.call(done: false);
   }
 
   @override
@@ -100,6 +109,12 @@ class _SizeSlider extends StatelessWidget {
       onVerticalDragUpdate: axis == Axis.vertical
           ? (details) =>
                 onDrag(details.localPosition.dy / SizePicker.largeLength)
+          : null,
+      onHorizontalDragEnd: axis == Axis.horizontal
+          ? (_) => onChanged?.call(done: true)
+          : null,
+      onVerticalDragEnd: axis == Axis.vertical
+          ? (_) => onChanged?.call(done: true)
           : null,
       child: RotatedBox(
         quarterTurns: axis == Axis.horizontal ? 0 : 1,

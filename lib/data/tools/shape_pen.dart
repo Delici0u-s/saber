@@ -8,6 +8,9 @@ import 'package:saber/data/tools/pen.dart';
 import 'package:saber/i18n/strings.g.dart';
 
 class ShapePen extends Pen {
+  @override
+  bool get restylesStrokes => false;
+
   new()
     : super(
         name: t.editor.pens.shapePen,

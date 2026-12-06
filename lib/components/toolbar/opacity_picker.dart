@@ -7,10 +7,11 @@ import 'package:saber/i18n/strings.g.dart';
 /// Picks [Pen.opacity] with a slider from see-through to the pen's colour,
 /// laid out like [SizePicker].
 class OpacityPicker extends StatefulWidget {
-  const new({super.key, required this.axis, required this.pen});
+  const new({super.key, required this.axis, required this.pen, this.onChanged});
 
   final Axis axis;
   final Pen pen;
+  final PenChanged? onChanged;
 
   /// The most see-through a pen can be, so its strokes stay visible.
   static const minOpacity = 0.1;
@@ -30,7 +31,10 @@ class _OpacityPickerState extends State<OpacityPicker> {
     final opacity = min + (clampDouble(percent, 0, 1) * steps).round() * step;
     if (opacity == widget.pen.opacity) return;
     setState(() => widget.pen.opacity = opacity);
+    widget.onChanged?.call(done: false);
   }
+
+  void _onDragEnd() => widget.onChanged?.call(done: true);
 
   @override
   Widget build(BuildContext context) {
@@ -72,7 +76,10 @@ class _OpacityPickerState extends State<OpacityPicker> {
             onVerticalDragUpdate: horizontal
                 ? null
                 : (details) => _onDrag(along(details.localPosition)),
+            onHorizontalDragEnd: horizontal ? (_) => _onDragEnd() : null,
+            onVerticalDragEnd: horizontal ? null : (_) => _onDragEnd(),
             onTapDown: (details) => _onDrag(along(details.localPosition)),
+            onTapUp: (_) => _onDragEnd(),
             child: RotatedBox(
               quarterTurns: horizontal ? 0 : 1,
               child: CustomPaint(

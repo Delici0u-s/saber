@@ -74,6 +74,8 @@
 > - **Scribble to erase works more often:** zigzagging up and down across a word counts, and it
 >   erases lines that stick out of the scribble when it crosses them back and forth.
 >   While you scribble, what it will erase fades, so you know before lifting the pen.
+> - **Restyle selected strokes from the pen tabs:** with strokes selected, tap the pen, pencil or
+>   highlighter tab to make them that kind; its size, line style and opacity apply to them too.
 > - **The colour bar doesn't linger:** closing a tool's options closes it too, and so does
 >   picking a tool without colours (eraser, laser, selection with nothing selected).
 > - **Pen size preview:** hovering with a pen or mouse shows the pen's (or eraser's) size as a

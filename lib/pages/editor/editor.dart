@@ -1731,6 +1731,39 @@ class EditorState extends State<Editor> {
     });
   }
 
+  /// Makes the selected strokes look drawn with [pen] (e.g. as its size or
+  /// kind changes in its options, see [Pen.restyle]), and makes [pen] the
+  /// current one of its kind, so new strokes match. One undo step once
+  /// [done].
+  void _restyleSelection(Pen pen, {required bool done}) {
+    _rememberPen(pen);
+    final select = currentTool;
+    if (select is! Select || !select.doneSelecting) return;
+    if (select.selectResult.strokes.isEmpty) return;
+    final change = _selectionChange ??= _SelectionChange(select);
+    setState(() {
+      change.restyle(coreInfo.pages[select.selectResult.pageIndex], pen);
+    });
+    if (!done) return;
+    _selectionChange = null;
+    setState(() => _finishSelectionChange(change));
+    autosaveAfterDelay();
+  }
+
+  /// Makes [tool] the current one of its kind (e.g. [Pen.currentPen]), as
+  /// when it's picked.
+  void _rememberPen(Tool tool) {
+    if (tool is Tape || tool is ShapePlacer) {
+      // Their own, see [Tape.currentTape] and [ShapePlacer.currentPlacer].
+    } else if (tool is Highlighter) {
+      Highlighter.currentHighlighter = tool;
+    } else if (tool is Pencil) {
+      Pencil.currentPencil = tool;
+    } else if (tool is Pen) {
+      Pen.currentPen = tool;
+    }
+  }
+
   void _finishSelectionThickness() {
     final change = _selectionChange;
     if (change == null || change.handle != null) return;
@@ -2863,20 +2896,10 @@ class EditorState extends State<Editor> {
             }
 
             currentTool = tool;
-
-            if (tool is Tape || tool is ShapePlacer) {
-              // Their own, see [Tape.currentTape] and
-              // [ShapePlacer.currentPlacer].
-            } else if (tool is Highlighter) {
-              Highlighter.currentHighlighter = tool;
-            } else if (tool is Pencil) {
-              Pencil.currentPencil = tool;
-            } else if (tool is Pen) {
-              Pen.currentPen = tool;
-            }
-
+            _rememberPen(tool);
             if (mounted) setState(() {});
           },
+          restyleSelection: _restyleSelection,
           currentTool: currentTool,
           changeSelectionThickness: _changeSelectionThickness,
           finishSelectionThickness: _finishSelectionThickness,
@@ -3693,7 +3716,21 @@ class _SelectionChange {
   /// Whether the selection is as it was.
   bool get isUnchanged =>
       transform.isIdentity &&
-      (_reshaped == null || _reshaped == StrokeShape.of(strokes.single));
+      (_reshaped == null || _reshaped == StrokeShape.of(strokes.single)) &&
+      !_restyled;
+
+  /// Whether the selected strokes were restyled (see [restyle]).
+  var _restyled = false;
+
+  /// Makes the selected strokes (on [page]) look drawn with [pen] (see
+  /// [Pen.restyle]).
+  void restyle(EditorPage page, Pen pen) {
+    final restyled = [for (final stroke in strokes) pen.restyle(stroke)];
+    if (restyled.contains(null)) return;
+    _restyled = true;
+    _replaceSelected(page, restyled.cast());
+    select.selectResult.path = path;
+  }
 
   /// Changes the selected shape (on [page]) to [shape].
   void reshape(EditorPage page, StrokeShape shape) {

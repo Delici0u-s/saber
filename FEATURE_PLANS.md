@@ -571,7 +571,7 @@ On the way: `platform_linux` 0.1.2 crashed at startup with `platform` 3.2.0 when
 detect an accent colour or theme (`UnimplementedError: Use NativePlatform.current!.environment`);
 updated to 0.1.4.
 
-### 16b. Changing selected strokes from the pen tab (S–M)
+### 16b. ~~Changing selected strokes from the pen tab~~ (built 2026-12-06)
 
 Today a selection can be recoloured (colour bar) and thickened (slider in the selection bar).
 
@@ -586,6 +586,15 @@ Today a selection can be recoloured (colour bar) and thickened (slider in the se
 - **Question:** should tapping a pen tab keep the selection (and the selection tool) active?
   *Recommended:* yes while the selection exists; tapping the canvas outside it ends it and
   the pen draws again.
+
+**Built:** with strokes selected, tapping a pen tab (pen, pencil, highlighter) makes them look
+drawn with that pen right away (kind, size, line style, opacity; colour and shape kept) and opens
+its options; changing those, or the pen type in them, changes the strokes too. One undo step per
+change; the pen also keeps the setting for the next stroke. Tapping the tab again closes the
+options and draws with the pen. Differences from the plan: the tab applies the pen as soon as it's
+tapped (like picking a colour recolours), since a pencil tab has no other way to say "make these
+pencil"; and tapping the canvas outside the selection does what the selection tool does (a new
+selection) rather than switching to the pen. Tape and the shape tools don't restyle strokes.
 
 ### 16c. ~~Colour and tool options not both lingering~~ (built 2026-12-06, as recommended)
 

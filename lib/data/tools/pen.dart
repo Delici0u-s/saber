@@ -17,6 +17,10 @@ import 'package:saber/i18n/strings.g.dart';
 import 'package:sbn/tool_id.dart';
 import 'package:stow_plain/stow_plain.dart';
 
+/// Called when a pen's option is changed in its options (e.g. by
+/// [SizePicker]), [done] once the change is finished (e.g. a slider let go).
+typedef PenChanged = void Function({required bool done});
+
 class Pen extends Tool {
   @protected
   @visibleForTesting
@@ -244,6 +248,24 @@ class Pen extends Tool {
         }
         return shapeStroke(rawStroke, PathShape.polygon(polygon));
     }
+  }
+
+  /// Whether [restyle] makes strokes look drawn with this pen. Not with
+  /// tape, which covers things up, or shape tools, which draw differently.
+  bool get restylesStrokes => true;
+
+  /// [stroke] as if drawn with this pen: its kind (e.g. pencil), size, line
+  /// style and opacity, keeping its colour, points and shape. Null if this
+  /// pen doesn't restyle strokes (see [restylesStrokes]).
+  Stroke? restyle(Stroke stroke) {
+    if (!restylesStrokes) return null;
+    return stroke.restyled(
+      toolId: strokeToolId,
+      pressureEnabled: pressureEnabled,
+      options: options.copyWith(isComplete: true),
+      color: stroke.color.withValues(alpha: color.a * opacity),
+      lineStyle: lineStyle,
+    );
   }
 
   /// A stroke along [shape], like [stroke] (its colour, options, tool, line

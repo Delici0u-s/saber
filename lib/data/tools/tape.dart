@@ -12,6 +12,9 @@ import 'package:sbn/tool_id.dart';
 /// tapped, for learning (see [Stroke.isTape]). Picked in the highlighter's
 /// tab, and as wide as the highlighter.
 class Tape extends Pen {
+  @override
+  bool get restylesStrokes => false;
+
   new()
     : super(
         name: t.editor.pens.tape,

@@ -16,10 +16,19 @@ import 'package:saber/data/tools/tape.dart';
 import 'package:saber/i18n/strings.g.dart';
 
 class PenModal extends StatefulWidget {
-  const new({super.key, required this.getTool, required this.setTool});
+  const new({
+    super.key,
+    required this.getTool,
+    required this.setTool,
+    this.onChanged,
+  });
 
   final Tool Function() getTool;
   final void Function(Pen) setTool;
+
+  /// Called when the pen's size, line style or opacity changes (e.g. to
+  /// change selected strokes too).
+  final void Function(Pen pen, {required bool done})? onChanged;
 
   @override
   State<PenModal> createState() => _PenModalState();
@@ -37,18 +46,22 @@ class _PenModalState extends State<PenModal> {
       return const SizedBox();
     }
 
+    final onChanged = widget.onChanged == null
+        ? null
+        : ({required bool done}) => widget.onChanged!(currentPen, done: done);
+
     return Flex(
       direction: axis,
       mainAxisAlignment: .center,
       children: [
-        SizePicker(axis: axis, pen: currentPen),
+        SizePicker(axis: axis, pen: currentPen, onChanged: onChanged),
         if (currentPen.lineStyleStow != null) ...[
           const SizedBox.square(dimension: 8),
-          LineStylePicker(axis: axis, pen: currentPen),
+          LineStylePicker(axis: axis, pen: currentPen, onChanged: onChanged),
         ],
         if (currentPen.opacityStow != null) ...[
           const SizedBox.square(dimension: 8),
-          OpacityPicker(axis: axis, pen: currentPen),
+          OpacityPicker(axis: axis, pen: currentPen, onChanged: onChanged),
         ],
         // The highlighter's tab also draws tape.
         if (currentPen is Highlighter || currentPen is Tape) ...[

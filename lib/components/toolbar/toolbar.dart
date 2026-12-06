@@ -60,6 +60,7 @@ class Toolbar extends StatefulWidget {
     required this.paste,
     required this.duplicateSelection,
     required this.changeSelectionThickness,
+    this.restyleSelection,
     required this.finishSelectionThickness,
     required this.deleteSelection,
     required this.exportAsSba,
@@ -101,6 +102,11 @@ class Toolbar extends StatefulWidget {
 
   /// See [SelectionBar.changeThickness].
   final ValueChanged<double> changeSelectionThickness;
+
+  /// Makes the selected strokes look drawn with a pen, as its tab is opened
+  /// or its options change while strokes are selected (and makes it the
+  /// current one of its kind); one undo step once done.
+  final void Function(Pen pen, {required bool done})? restyleSelection;
   final VoidCallback finishSelectionThickness;
   final VoidCallback deleteSelection;
 
@@ -221,6 +227,39 @@ class _ToolbarState extends State<Toolbar> {
     showColorOptions.value = !showColorOptions.value;
   }
 
+  /// Picks [pen] from its tab's options (e.g. the ballpoint pen), or, while
+  /// strokes are selected, makes them look drawn with it.
+  void _setPenFromOptions(Pen pen) {
+    if (_restylesSelection) {
+      widget.restyleSelection!(pen, done: true);
+      setState(() {});
+    } else {
+      widget.setTool(pen);
+    }
+  }
+
+  /// Whether strokes are selected, so a pen tab changes them instead of
+  /// picking the pen (see [Toolbar.restyleSelection]).
+  bool get _restylesSelection =>
+      widget.restyleSelection != null &&
+      widget.currentTool is Select &&
+      (widget.currentTool as Select).doneSelecting &&
+      (widget.currentTool as Select).selectResult.strokes.isNotEmpty;
+
+  /// A pen tab ([options], for [pen]) tapped while strokes are selected:
+  /// the first tap makes them look drawn with it and opens its options,
+  /// whose changes apply to them too; tapping it again closes them and
+  /// picks the pen to draw with.
+  void _restyleWithTab(Pen pen, ToolOptions options) {
+    if (toolOptionsType.value == options) {
+      _toggleToolOptions(options);
+      widget.setTool(pen);
+    } else {
+      toolOptionsType.value = options;
+      widget.restyleSelection!(pen, done: true);
+    }
+  }
+
   /// Opens [options], or closes them if they're open, and with them the
   /// colour bar, so it doesn't linger when you're done with the tool.
   void _toggleToolOptions(ToolOptions options) {
@@ -267,7 +306,16 @@ class _ToolbarState extends State<Toolbar> {
     // Nothing to colour with this tool (e.g. the eraser): no colour bar.
     if (currentColor == null) showColorOptions.value = false;
 
-    if (widget.currentTool case final Select select) {
+    final restylingTabOpen =
+        widget.currentTool is Select &&
+        (toolOptionsType.value == .pen ||
+            toolOptionsType.value == .pencil ||
+            toolOptionsType.value == .highlighter);
+    if (restylingTabOpen && !_restylesSelection) {
+      // The selection the pen tab changed is gone.
+      toolOptionsType.value = .hide;
+    }
+    if (widget.currentTool case final Select select when !restylingTabOpen) {
       // Show the selection bar only when a selection is done,
       // without closing the selection mode modal otherwise.
       if (select.doneSelecting) {
@@ -282,7 +330,9 @@ class _ToolbarState extends State<Toolbar> {
       selected: widget.currentTool == Pen.currentPen,
       enabled: !widget.readOnly,
       onPressed: () {
-        if (widget.currentTool == Pen.currentPen) {
+        if (_restylesSelection) {
+          _restyleWithTab(Pen.currentPen, .pen);
+        } else if (widget.currentTool == Pen.currentPen) {
           _toggleToolOptions(.pen);
         } else {
           toolOptionsType.value = .hide;
@@ -297,7 +347,9 @@ class _ToolbarState extends State<Toolbar> {
       selected: widget.currentTool == Pencil.currentPencil,
       enabled: !widget.readOnly,
       onPressed: () {
-        if (widget.currentTool == Pencil.currentPencil) {
+        if (_restylesSelection) {
+          _restyleWithTab(Pencil.currentPencil, .pencil);
+        } else if (widget.currentTool == Pencil.currentPencil) {
           _toggleToolOptions(.pencil);
         } else {
           toolOptionsType.value = .hide;
@@ -312,7 +364,9 @@ class _ToolbarState extends State<Toolbar> {
       selected: widget.currentTool == Tape.highlighterTab,
       enabled: !widget.readOnly,
       onPressed: () {
-        if (widget.currentTool == Tape.highlighterTab) {
+        if (_restylesSelection) {
+          _restyleWithTab(Tape.highlighterTab, .highlighter);
+        } else if (widget.currentTool == Tape.highlighterTab) {
           _toggleToolOptions(.highlighter);
         } else {
           toolOptionsType.value = .hide;
@@ -668,15 +722,24 @@ class _ToolbarState extends State<Toolbar> {
                   ),
                   .pen => PenModal(
                     getTool: () => Pen.currentPen,
-                    setTool: widget.setTool,
+                    setTool: _setPenFromOptions,
+                    onChanged: _restylesSelection
+                        ? widget.restyleSelection
+                        : null,
                   ),
                   .highlighter => PenModal(
                     getTool: () => Tape.highlighterTab,
-                    setTool: widget.setTool,
+                    setTool: _setPenFromOptions,
+                    onChanged: _restylesSelection
+                        ? widget.restyleSelection
+                        : null,
                   ),
                   .pencil => PenModal(
                     getTool: () => Pencil.currentPencil,
-                    setTool: widget.setTool,
+                    setTool: _setPenFromOptions,
+                    onChanged: _restylesSelection
+                        ? widget.restyleSelection
+                        : null,
                   ),
                   .eraser => EraserModal(getTool: () => Eraser.currentEraser),
                   .shapes => const ShapesBar(),
