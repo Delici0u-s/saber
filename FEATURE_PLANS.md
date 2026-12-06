@@ -797,8 +797,10 @@ picture can now be dragged until its middle is a little past the top or bottom o
 (`CanvasImage.dragBounds`). Dropped there, it goes onto the page above or below, at the same
 place on screen (its middle on the page even if dropped in the gap), and stays picked up.
 Without a page there it goes back onto its page. One undo step puts it back.
-A selection (including pictures selected with a tap) already followed the finger onto the
-next page while dragged; unchanged.
+A selection (including pictures selected with a tap) follows onto the next page while dragged.
+**Fixed after testing (2026-12-06):** that used to go by where the finger was, so a tall
+picture held near its top had to be dragged much further; it now goes by the selection's
+middle, once it's past the middle of the gap between the pages.
 
 ### 16m. ~~Bug: selection handles outside the page can't be used~~ (fixed 2026-12-06)
 
