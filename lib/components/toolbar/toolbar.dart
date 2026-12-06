@@ -221,6 +221,17 @@ class _ToolbarState extends State<Toolbar> {
     showColorOptions.value = !showColorOptions.value;
   }
 
+  /// Opens [options], or closes them if they're open, and with them the
+  /// colour bar, so it doesn't linger when you're done with the tool.
+  void _toggleToolOptions(ToolOptions options) {
+    if (toolOptionsType.value == options) {
+      toolOptionsType.value = .hide;
+      showColorOptions.value = false;
+    } else {
+      toolOptionsType.value = options;
+    }
+  }
+
   void toggleExportBar() {
     widget.showExportOptions.value = !widget.showExportOptions.value;
   }
@@ -253,6 +264,9 @@ class _ToolbarState extends State<Toolbar> {
       _ => null,
     };
 
+    // Nothing to colour with this tool (e.g. the eraser): no colour bar.
+    if (currentColor == null) showColorOptions.value = false;
+
     if (widget.currentTool case final Select select) {
       // Show the selection bar only when a selection is done,
       // without closing the selection mode modal otherwise.
@@ -269,11 +283,7 @@ class _ToolbarState extends State<Toolbar> {
       enabled: !widget.readOnly,
       onPressed: () {
         if (widget.currentTool == Pen.currentPen) {
-          if (toolOptionsType.value == .pen) {
-            toolOptionsType.value = .hide;
-          } else {
-            toolOptionsType.value = .pen;
-          }
+          _toggleToolOptions(.pen);
         } else {
           toolOptionsType.value = .hide;
           widget.setTool(Pen.currentPen);
@@ -288,11 +298,7 @@ class _ToolbarState extends State<Toolbar> {
       enabled: !widget.readOnly,
       onPressed: () {
         if (widget.currentTool == Pencil.currentPencil) {
-          if (toolOptionsType.value == .pencil) {
-            toolOptionsType.value = .hide;
-          } else {
-            toolOptionsType.value = .pencil;
-          }
+          _toggleToolOptions(.pencil);
         } else {
           toolOptionsType.value = .hide;
           widget.setTool(Pencil.currentPencil);
@@ -307,11 +313,7 @@ class _ToolbarState extends State<Toolbar> {
       enabled: !widget.readOnly,
       onPressed: () {
         if (widget.currentTool == Tape.highlighterTab) {
-          if (toolOptionsType.value == .highlighter) {
-            toolOptionsType.value = .hide;
-          } else {
-            toolOptionsType.value = .highlighter;
-          }
+          _toggleToolOptions(.highlighter);
         } else {
           toolOptionsType.value = .hide;
           widget.setTool(Tape.highlighterTab);
@@ -350,9 +352,7 @@ class _ToolbarState extends State<Toolbar> {
       enabled: !widget.readOnly,
       onPressed: () {
         if (widget.currentTool is Select) {
-          toolOptionsType.value = toolOptionsType.value == .selectMode
-              ? .hide
-              : .selectMode;
+          _toggleToolOptions(.selectMode);
         } else {
           toolOptionsType.value = .hide;
           widget.setTool(Select.current);
@@ -383,11 +383,7 @@ class _ToolbarState extends State<Toolbar> {
       onPressed: () {
         // eraser modal
         if (widget.currentTool is Eraser) {
-          if (toolOptionsType.value == .eraser) {
-            toolOptionsType.value = .hide;
-          } else {
-            toolOptionsType.value = .eraser;
-          }
+          _toggleToolOptions(.eraser);
         } else {
           toolOptionsType.value = .hide;
           widget.setTool(Eraser.currentEraser);
@@ -432,9 +428,7 @@ class _ToolbarState extends State<Toolbar> {
     // Picks the shape placer and shows its options, or hides or shows them.
     void openShapes() {
       if (placingShapes) {
-        toolOptionsType.value = toolOptionsType.value == .shapes
-            ? .hide
-            : .shapes;
+        _toggleToolOptions(.shapes);
       } else {
         widget.setTool(ShapePlacer.currentPlacer);
         toolOptionsType.value = .shapes;
@@ -471,9 +465,7 @@ class _ToolbarState extends State<Toolbar> {
             widget.ruler.visible = true;
             toolOptionsType.value = .ruler;
           } else {
-            toolOptionsType.value = toolOptionsType.value == .ruler
-                ? .hide
-                : .ruler;
+            _toggleToolOptions(.ruler);
           }
         },
         padding: buttonPadding,

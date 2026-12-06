@@ -587,7 +587,7 @@ Today a selection can be recoloured (colour bar) and thickened (slider in the se
   *Recommended:* yes while the selection exists; tapping the canvas outside it ends it and
   the pen draws again.
 
-### 16c. Colour and tool options not both lingering (S)
+### 16c. ~~Colour and tool options not both lingering~~ (built 2026-12-06, as recommended)
 
 Today the colour bar and the tool options (pen tab etc.) open and close independently, so the
 colour bar stays open after you're done with the pen.

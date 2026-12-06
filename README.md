@@ -74,6 +74,8 @@
 > - **Scribble to erase works more often:** zigzagging up and down across a word counts, and it
 >   erases lines that stick out of the scribble when it crosses them back and forth.
 >   While you scribble, what it will erase fades, so you know before lifting the pen.
+> - **The colour bar doesn't linger:** closing a tool's options closes it too, and so does
+>   picking a tool without colours (eraser, laser, selection with nothing selected).
 > - **Pictures move between pages:** drag a picked-up picture until its middle is past the top
 >   or bottom of its page and drop it; it lands on the page there.
 > - **Round dots:** a tap that drifts a little is a round dot without a notch on its edge.
