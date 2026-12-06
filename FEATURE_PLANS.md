@@ -622,7 +622,7 @@ The eraser shows a dashed circle of its size while erasing.
 medium pressure (or the eraser's size), hidden while drawing and when it leaves the page. It's
 drawn on its own layer, so hovering doesn't redraw the page's strokes.
 
-### 16e. Page patterns: exact spacing, offset and scale (M)
+### 16e. ~~Page patterns: exact spacing, offset and scale~~ (built 2026-12-06)
 
 Today the spacing (`lineHeight`) is a whole number of page units (≈ 0.21 mm on A4, so 5 mm is
 5.04 mm), every pattern starts `2 × lineHeight` from the top, and lines run edge to edge.
@@ -640,6 +640,22 @@ Printing with a margin shrinks the page, and with it the lines.
   size) or also on screen? *Recommended:* only when exporting/printing.
 - Older Saber versions ignore the new fields and draw the pattern as before.
 
+**Built:** a collapsed *Pattern layout* section under the line spacing in the note menu, with
+fields in mm (decimals, comma or point): spacing, first line from the top, first column from
+the left, margin left/right, margin top/bottom, and a print scale. Stored per note as
+`PatternLayout` (keys `lx`, `po`, `pp`, `ps`, saved only when set); `lineHeight` follows the
+spacing rounded, so older Saber and typed text keep working.
+
+- The mm chips (5, 6, 7, 8, 10 mm) now set exactly that spacing; the slider still sets whole
+  units and drops an exact spacing.
+- **Differs from the plan:** no *Use as default* button. Like the pattern, spacing and
+  thickness already do, the last layout you set is used for new notes (less UI).
+- The print scale is a factor only (no printable-area W × H form yet); it widens the pattern
+  in PDF exports only.
+- Spacing is limited to 1–100 mm and the print scale to 0.5–1.5; other values are ignored
+  while typing.
+- Staff, tablature and Cornell patterns use the spacing and margins but not the start point.
+
 ### 16f. Logarithmic pattern (S–M)
 
 - **Plan:** a new pattern, *log paper*: semi-log (log x, linear y), log-log, and the other
@@ -649,7 +665,7 @@ Printing with a margin shrinks the page, and with it the lines.
   *Recommended:* all three as one pattern with a *Log axes* choice; decades per page as a
   number next to the spacing.
 
-### 16g. Pattern side padding (S)
+### 16g. ~~Pattern side padding~~ (built 2026-12-06, with 16e)
 
 - Part of 16e: a margin on the left/right (and maybe top/bottom) where no pattern is drawn,
   in mm. **Question:** same for all four sides or each separately? *Recommended:* left/right

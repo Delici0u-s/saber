@@ -445,6 +445,16 @@ editor:
     lineHeightDescription: Also controls the text size for typed notes
     lineThickness: Line thickness
     lineThicknessDescription: Background line thickness
+    patternLayout:
+      title: Pattern layout
+      description: Exact spacing, where the pattern starts and margins without it, in mm
+      spacing: Spacing
+      fromTop: First line from the top
+      fromLeft: First column from the left
+      marginLeftRight: Margin left and right
+      marginTopBottom: Margin top and bottom
+      printScale: Print scale
+      printScaleDescription: If your printer shrinks pages to fit its margins (e.g. 0.97), exported PDFs space the pattern that much wider, so it prints at its size. 1 for none.
     backgroundImageFit: Background image fit
     backgroundPattern: Background pattern
     import: Import

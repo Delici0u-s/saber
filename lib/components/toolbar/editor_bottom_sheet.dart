@@ -5,6 +5,7 @@ import 'package:saber/components/canvas/canvas_image_dialog.dart';
 import 'package:saber/components/canvas/inner_canvas.dart';
 import 'package:saber/data/editor/editor_core_info.dart';
 import 'package:saber/data/editor/page.dart';
+import 'package:saber/data/editor/pattern_layout.dart';
 import 'package:saber/data/extensions/list_extensions.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/i18n/extensions/box_fit_localized.dart';
@@ -21,6 +22,7 @@ class EditorBottomSheet extends StatefulWidget {
     required this.setBackgroundPattern,
     required this.setLineHeight,
     required this.setLineThickness,
+    required this.setPatternLayout,
     required this.removeBackgroundImage,
     required this.redrawImage,
     required this.clearPage,
@@ -41,6 +43,7 @@ class EditorBottomSheet extends StatefulWidget {
   final void Function(CanvasBackgroundPattern) setBackgroundPattern;
   final void Function(int) setLineHeight;
   final void Function(int) setLineThickness;
+  final void Function(PatternLayout) setPatternLayout;
   final VoidCallback removeBackgroundImage;
   final VoidCallback redrawImage;
   final VoidCallback clearPage;
@@ -160,6 +163,7 @@ class _EditorBottomSheetState extends State<EditorBottomSheet> {
                             overrideBoxFit: boxFit,
                             pageSize: pageSize,
                             lineHeight: widget.coreInfo.lineHeight,
+                            patternLayout: widget.coreInfo.patternLayout,
                             lineThickness: widget.coreInfo.lineThickness,
                           ),
                           Positioned(
@@ -223,6 +227,7 @@ class _EditorBottomSheetState extends State<EditorBottomSheet> {
                           backgroundImage: null, // focus on background pattern
                           pageSize: pageSize,
                           lineHeight: widget.coreInfo.lineHeight,
+                          patternLayout: widget.coreInfo.patternLayout,
                           lineThickness: widget.coreInfo.lineThickness,
                         ),
                         Positioned(
@@ -279,9 +284,22 @@ class _EditorBottomSheetState extends State<EditorBottomSheet> {
                           units <= Stows.lineHeightRange.max)
                     ChoiceChip(
                       label: Text('${mm.toStringAsFixed(0)} mm'),
-                      selected: widget.coreInfo.lineHeight == units,
+                      selected:
+                          EditorPage.mmToUnits(
+                            EditorPage.unitsToMm(
+                              widget.coreInfo.patternLayout.spacingFor(
+                                widget.coreInfo.lineHeight,
+                              ),
+                            ),
+                          ) ==
+                          units,
+                      // Exactly [mm] apart.
                       onSelected: (_) => setState(() {
-                        widget.setLineHeight(units);
+                        widget.setPatternLayout(
+                          widget.coreInfo.patternLayout.copyWith(
+                            spacing: EditorPage.mmToExactUnits(mm),
+                          ),
+                        );
                       }),
                     ),
               ],
@@ -311,6 +329,11 @@ class _EditorBottomSheetState extends State<EditorBottomSheet> {
                   ),
                 ),
               ],
+            ),
+            _PatternLayoutSection(
+              coreInfo: widget.coreInfo,
+              setPatternLayout: (layout) =>
+                  setState(() => widget.setPatternLayout(layout)),
             ),
             const SizedBox(height: 16),
             Text(
@@ -414,4 +437,165 @@ class _PermanentTooltip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The pattern's exact spacing, start, margins and print scale (see
+/// [PatternLayout]), collapsed until opened.
+class _PatternLayoutSection extends StatelessWidget {
+  const new({required this.coreInfo, required this.setPatternLayout});
+
+  final EditorCoreInfo coreInfo;
+  final ValueChanged<PatternLayout> setPatternLayout;
+
+  @override
+  Widget build(BuildContext context) {
+    final layout = coreInfo.patternLayout;
+    final strings = t.editor.menu.patternLayout;
+    final spacing = layout.spacingFor(coreInfo.lineHeight);
+    final start = layout.startFor(spacing);
+    double mm(double units) => EditorPage.unitsToMm(units);
+    double units(double mm) => EditorPage.mmToExactUnits(mm);
+    return ExpansionTile(
+      tilePadding: .zero,
+      title: Text(strings.title),
+      subtitle: Text(strings.description),
+      children: [
+        _NumberField(
+          label: strings.spacing,
+          suffix: 'mm',
+          value: mm(spacing),
+          onChanged: (value) {
+            const range = PatternLayout.spacingRangeMm;
+            if (value >= range.min && value <= range.max) {
+              setPatternLayout(layout.copyWith(spacing: units(value)));
+            }
+          },
+        ),
+        _NumberField(
+          label: strings.fromTop,
+          suffix: 'mm',
+          value: mm(start.dy),
+          onChanged: (value) => setPatternLayout(
+            layout.copyWith(start: Offset(start.dx, units(value))),
+          ),
+        ),
+        _NumberField(
+          label: strings.fromLeft,
+          suffix: 'mm',
+          value: mm(start.dx),
+          onChanged: (value) => setPatternLayout(
+            layout.copyWith(start: Offset(units(value), start.dy)),
+          ),
+        ),
+        _NumberField(
+          label: strings.marginLeftRight,
+          suffix: 'mm',
+          value: mm(layout.padding.width),
+          onChanged: (value) {
+            if (value >= 0) {
+              setPatternLayout(
+                layout.copyWith(
+                  padding: Size(units(value), layout.padding.height),
+                ),
+              );
+            }
+          },
+        ),
+        _NumberField(
+          label: strings.marginTopBottom,
+          suffix: 'mm',
+          value: mm(layout.padding.height),
+          onChanged: (value) {
+            if (value >= 0) {
+              setPatternLayout(
+                layout.copyWith(
+                  padding: Size(layout.padding.width, units(value)),
+                ),
+              );
+            }
+          },
+        ),
+        _NumberField(
+          label: strings.printScale,
+          helper: strings.printScaleDescription,
+          value: layout.printScale,
+          onChanged: (value) {
+            const range = PatternLayout.printScaleRange;
+            if (value >= range.min && value <= range.max) {
+              setPatternLayout(layout.copyWith(printScale: value));
+            }
+          },
+        ),
+      ],
+    );
+  }
+}
+
+/// A field for a decimal number, set when it's a number.
+class _NumberField extends StatefulWidget {
+  const new({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+    this.suffix,
+    this.helper,
+  });
+
+  final String label;
+  final double value;
+  final ValueChanged<double> onChanged;
+  final String? suffix, helper;
+
+  /// Decimals shown.
+  static const _decimals = 2;
+
+  @override
+  State<_NumberField> createState() => _NumberFieldState();
+}
+
+class _NumberFieldState extends State<_NumberField> {
+  late final _controller = TextEditingController(text: _format(widget.value));
+
+  static String _format(double value) => value
+      .toStringAsFixed(_NumberField._decimals)
+      .replaceFirst(RegExp(r'\.?0+$'), '');
+
+  @override
+  void didUpdateWidget(_NumberField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Changed elsewhere (not by typing here).
+    if (double.tryParse(_controller.text.replaceAll(',', '.')) !=
+        widget.value) {
+      final text = _format(widget.value);
+      if (double.tryParse(text) != double.tryParse(_controller.text)) {
+        _controller.text = text;
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const .symmetric(vertical: 4),
+    child: TextField(
+      controller: _controller,
+      keyboardType: const .numberWithOptions(decimal: true),
+      decoration: InputDecoration(
+        labelText: widget.label,
+        suffixText: widget.suffix,
+        helperText: widget.helper,
+        helperMaxLines: 3,
+      ),
+      onChanged: (text) {
+        // A comma for a decimal point too.
+        final value = double.tryParse(text.replaceAll(',', '.'));
+        if (value != null && value.isFinite) widget.onChanged(value);
+      },
+    ),
+  );
 }

@@ -40,6 +40,7 @@ import 'package:saber/data/editor/editor_core_info.dart';
 import 'package:saber/data/editor/editor_exporter.dart';
 import 'package:saber/data/editor/editor_history.dart';
 import 'package:saber/data/editor/page.dart';
+import 'package:saber/data/editor/pattern_layout.dart';
 import 'package:saber/data/editor/selection_transform.dart';
 import 'package:saber/data/editor/shape_handles.dart';
 import 'package:saber/data/extensions/change_notifier_extensions.dart';
@@ -2102,6 +2103,18 @@ class EditorState extends State<Editor> {
     image.newImage = true;
   }
 
+  /// Lays the note's pattern out by [layout], also for new notes. Keeps
+  /// [EditorCoreInfo.lineHeight] (for older versions and text) the nearest
+  /// whole unit to its spacing.
+  void _setPatternLayout(PatternLayout layout) {
+    coreInfo.patternLayout = layout;
+    stows.lastPatternLayout.value = layout.encode();
+    if (layout.spacing case final spacing?) {
+      coreInfo.lineHeight = spacing.round();
+      stows.lastLineHeight.value = coreInfo.lineHeight;
+    }
+  }
+
   void onReplaceImage(EditorImage original, EditorImage replacement) {
     replacement.id = coreInfo.nextImageId++;
     history.recordChange(
@@ -3160,6 +3173,13 @@ class EditorState extends State<Editor> {
         if (coreInfo.readOnly) return;
         coreInfo.lineHeight = lineHeight;
         stows.lastLineHeight.value = lineHeight;
+        // A whole-unit spacing replaces an exact one.
+        _setPatternLayout(coreInfo.patternLayout.withoutSpacing());
+        autosaveAfterDelay();
+      }),
+      setPatternLayout: (layout) => setState(() {
+        if (coreInfo.readOnly) return;
+        _setPatternLayout(layout);
         autosaveAfterDelay();
       }),
       setLineThickness: (lineThickness) => setState(() {

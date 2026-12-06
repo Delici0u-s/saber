@@ -74,6 +74,8 @@
 > - **Scribble to erase works more often:** zigzagging up and down across a word counts, and it
 >   erases lines that stick out of the scribble when it crosses them back and forth.
 >   While you scribble, what it will erase fades, so you know before lifting the pen.
+> - **Exact page patterns:** spacing in mm with decimals, where the first line and column start,
+>   margins without pattern, and a print scale for PDF exports (note menu → *Pattern layout*).
 > - **Finer ruler marks when zoomed in:** half and tenth millimetres (1/32 and 1/64 inch), and
 >   small mm labels between the cm labels.
 > - **Restyle selected strokes from the pen tabs:** with strokes selected, tap the pen, pencil or

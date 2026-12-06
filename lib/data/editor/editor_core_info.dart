@@ -13,6 +13,7 @@ import 'package:saber/components/canvas/_asset_cache.dart';
 import 'package:saber/components/canvas/_stroke.dart';
 import 'package:saber/components/canvas/image/editor_image.dart';
 import 'package:saber/data/editor/page.dart';
+import 'package:saber/data/editor/pattern_layout.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/flavor_config.dart';
 import 'package:saber/data/prefs.dart';
@@ -70,6 +71,9 @@ class EditorCoreInfo {
   CanvasBackgroundPattern backgroundPattern;
   int lineHeight;
   int lineThickness;
+
+  /// Exactly where the [backgroundPattern] goes (see [PatternLayout]).
+  PatternLayout patternLayout;
   List<EditorPage> pages;
 
   /// Stores the current page index so that it can be restored when the file is reloaded.
@@ -84,6 +88,7 @@ class EditorCoreInfo {
         backgroundPattern: .none,
         lineHeight: stows.lastLineHeight.value,
         lineThickness: stows.lastLineThickness.value,
+        patternLayout: .none,
         pages: [],
         initialPageIndex: null,
         assetCache: null,
@@ -104,6 +109,7 @@ class EditorCoreInfo {
       backgroundPattern = stows.lastBackgroundPattern.value,
       lineHeight = stows.lastLineHeight.value,
       lineThickness = stows.lastLineThickness.value,
+      patternLayout = PatternLayout.decode(stows.lastPatternLayout.value),
       pages = [],
       assetCache = AssetCache();
 
@@ -115,6 +121,7 @@ class EditorCoreInfo {
     required this.backgroundPattern,
     required this.lineHeight,
     required this.lineThickness,
+    required this.patternLayout,
     required this.pages,
     required this.initialPageIndex,
     required AssetCache? assetCache,
@@ -182,6 +189,8 @@ class EditorCoreInfo {
         ),
         lineHeight: json['l'] as int? ?? stows.lastLineHeight.value,
         lineThickness: json['lt'] as int? ?? stows.lastLineThickness.value,
+        // Notes saved without one were drawn the usual way.
+        patternLayout: PatternLayout.fromJson(json),
         pages: _parsePagesJson(
           json['z'] as List?,
           inlineAssets: inlineAssets,
@@ -216,6 +225,7 @@ class EditorCoreInfo {
        backgroundPattern = .none,
        lineHeight = stows.lastLineHeight.value,
        lineThickness = stows.lastLineThickness.value,
+       patternLayout = .none,
        pages = [],
        assetCache = AssetCache() {
     _migrateOldStrokesAndImages(
@@ -488,6 +498,7 @@ class EditorCoreInfo {
       'p': backgroundPattern.name,
       'l': lineHeight,
       'lt': lineThickness,
+      ...patternLayout.toJson(),
       'z': pages.map((EditorPage page) => page.toJson(assets)).toList(),
       'c': initialPageIndex,
     };
@@ -587,6 +598,7 @@ class EditorCoreInfo {
     CanvasBackgroundPattern? backgroundPattern,
     int? lineHeight,
     int? lineThickness,
+    PatternLayout? patternLayout,
     List<EditorPage>? pages,
   }) {
     return EditorCoreInfo._(
@@ -597,6 +609,7 @@ class EditorCoreInfo {
       backgroundPattern: backgroundPattern ?? this.backgroundPattern,
       lineHeight: lineHeight ?? this.lineHeight,
       lineThickness: lineThickness ?? this.lineThickness,
+      patternLayout: patternLayout ?? this.patternLayout,
       pages: pages ?? this.pages,
       initialPageIndex: initialPageIndex,
       assetCache: assetCache,

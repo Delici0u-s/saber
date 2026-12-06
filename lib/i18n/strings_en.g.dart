@@ -1637,6 +1637,8 @@ class Translations$editor$menu$en {
 	/// en: 'Background line thickness'
 	String get lineThicknessDescription => 'Background line thickness';
 
+	late final Translations$editor$menu$patternLayout$en patternLayout = Translations$editor$menu$patternLayout$en.internal(_root);
+
 	/// en: 'Background image fit'
 	String get backgroundImageFit => 'Background image fit';
 
@@ -1976,6 +1978,42 @@ class Translations$editor$penOptions$lineStyles$en {
 
 	/// en: 'Dash-dot line'
 	String get dashDot => 'Dash-dot line';
+}
+
+// Path: editor.menu.patternLayout
+class Translations$editor$menu$patternLayout$en {
+	Translations$editor$menu$patternLayout$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Pattern layout'
+	String get title => 'Pattern layout';
+
+	/// en: 'Exact spacing, where the pattern starts and margins without it, in mm'
+	String get description => 'Exact spacing, where the pattern starts and margins without it, in mm';
+
+	/// en: 'Spacing'
+	String get spacing => 'Spacing';
+
+	/// en: 'First line from the top'
+	String get fromTop => 'First line from the top';
+
+	/// en: 'First column from the left'
+	String get fromLeft => 'First column from the left';
+
+	/// en: 'Margin left and right'
+	String get marginLeftRight => 'Margin left and right';
+
+	/// en: 'Margin top and bottom'
+	String get marginTopBottom => 'Margin top and bottom';
+
+	/// en: 'Print scale'
+	String get printScale => 'Print scale';
+
+	/// en: 'If your printer shrinks pages to fit its margins (e.g. 0.97), exported PDFs space the pattern that much wider, so it prints at its size. 1 for none.'
+	String get printScaleDescription => 'If your printer shrinks pages to fit its margins (e.g. 0.97), exported PDFs space the pattern that much wider, so it prints at its size. 1 for none.';
 }
 
 // Path: editor.menu.boxFits

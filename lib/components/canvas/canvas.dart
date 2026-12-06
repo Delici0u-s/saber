@@ -190,11 +190,8 @@ class Canvas extends StatelessWidget {
 
 /// Paints [EditorPage.hoverOutline], repainting only when it changes.
 class _HoverOutlinePainter extends CustomPainter {
-  new(
-    this.outline, {
-    required this.color,
-    required this.screenScale,
-  }) : super(repaint: outline);
+  new(this.outline, {required this.color, required this.screenScale})
+    : super(repaint: outline);
 
   final ValueListenable<({Offset center, double radius})?> outline;
   final Color color;

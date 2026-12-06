@@ -46,8 +46,10 @@ class EditorPage extends ChangeNotifier implements HasSize {
   static double unitsToMm(num units) => units * defaultWidthMm / defaultWidth;
 
   /// Converts millimetres to whole page units on a default-sized page.
-  static int mmToUnits(double mm) =>
-      (mm * defaultWidth / defaultWidthMm).round();
+  static int mmToUnits(double mm) => mmToExactUnits(mm).round();
+
+  /// Converts millimetres to page units on a default-sized page.
+  static double mmToExactUnits(double mm) => mm * defaultWidth / defaultWidthMm;
 
   /// Changes when the page is turned (see [EditorState.rotatePage]).
   @override

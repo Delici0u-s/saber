@@ -1,0 +1,236 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:saber/components/canvas/_canvas_background_painter.dart';
+import 'package:saber/data/editor/editor_core_info.dart';
+import 'package:saber/data/editor/page.dart';
+import 'package:saber/data/editor/pattern_layout.dart';
+import 'package:saber/data/file_manager/file_manager.dart';
+import 'package:saber/data/flavor_config.dart';
+import 'package:saber/data/prefs.dart';
+import 'package:saber/i18n/strings.g.dart';
+import 'package:saber/pages/editor/editor.dart';
+import 'package:sbn/canvas_background_pattern.dart';
+
+import 'utils/test_mock_channel_handlers.dart';
+
+void main() {
+  FlavorConfig.setup();
+  const size = Size(1000, 1400);
+  const lineHeight = 40;
+
+  List<PatternElement> elements(
+    CanvasBackgroundPattern pattern,
+    PatternLayout layout, {
+    Size size = size,
+  }) => CanvasBackgroundPainter.getPatternElements(
+    pattern: pattern,
+    size: size,
+    lineHeight: lineHeight,
+    layout: layout,
+  ).toList();
+
+  Iterable<double> rows(List<PatternElement> elements) => elements
+      .where((e) => e.isLine && e.start.dy == e.end.dy)
+      .map((e) => e.start.dy);
+  Iterable<double> columns(List<PatternElement> elements) => elements
+      .where((e) => e.isLine && e.start.dx == e.end.dx)
+      .map((e) => e.start.dx);
+
+  group('PatternLayout', () {
+    test('no layout draws every pattern as before', () {
+      for (final pattern in CanvasBackgroundPattern.values) {
+        final before = elements(pattern, .none);
+        final explicit = elements(
+          pattern,
+          const PatternLayout(spacing: lineHeight * 1.0),
+        );
+        expect(
+          [for (final e in explicit) (e.start, e.end)],
+          [for (final e in before) (e.start, e.end)],
+          reason: '$pattern',
+        );
+      }
+      expect(rows(elements(.lined, .none)).first, lineHeight * 2);
+    });
+
+    test('exact spacing in mm', () {
+      final spacing = EditorPage.mmToExactUnits(5.5);
+      final ys = rows(elements(.lined, PatternLayout(spacing: spacing)))
+          .toList();
+      for (var i = 1; i < ys.length; i++) {
+        expect(ys[i] - ys[i - 1], moreOrLessEquals(spacing));
+      }
+      // Counted from the start, so no drift down a long page.
+      expect(ys.last, moreOrLessEquals(spacing * (ys.length + 1)));
+    });
+
+    test('start and margins move the pattern', () {
+      const layout = PatternLayout(
+        spacing: 30,
+        start: Offset(7, 11),
+        padding: Size(50, 80),
+      );
+      final grid = elements(.grid, layout);
+      final ys = rows(grid), xs = columns(grid);
+      expect(ys.first, 80 + 11);
+      expect(ys.every((y) => y >= 80 && y < size.height - 80), isTrue);
+      // A column lines up with the start, the first one inside the margin.
+      expect(xs.first, 50 + 7);
+      expect(xs.every((x) => x >= 50 && x < size.width - 50), isTrue);
+      for (final e in grid) {
+        expect(e.start.dx, greaterThanOrEqualTo(50));
+        expect(e.end.dx, lessThanOrEqualTo(size.width - 50));
+      }
+
+      for (final pattern in CanvasBackgroundPattern.values) {
+        for (final e in elements(pattern, layout)) {
+          for (final point in [e.start, e.end]) {
+            expect(point.dx, inInclusiveRange(50, size.width - 50));
+            expect(point.dy, inInclusiveRange(80, size.height - 80));
+          }
+        }
+      }
+    });
+
+    test('a start further than a spacing still lines columns up', () {
+      final xs = columns(
+        elements(.grid, const PatternLayout(spacing: 30, start: Offset(95, 0))),
+      );
+      expect(xs.first, 5);
+    });
+
+    test('extremes draw nothing rather than hang', () {
+      for (final pattern in CanvasBackgroundPattern.values) {
+        expect(elements(pattern, const PatternLayout(spacing: 0)), isEmpty);
+        expect(elements(pattern, const PatternLayout(spacing: -3)), isEmpty);
+        expect(
+          elements(pattern, const PatternLayout(padding: Size(600, 0))),
+          isEmpty,
+        );
+        expect(
+          elements(pattern, .none, size: const Size(1, 1)).length,
+          lessThanOrEqualTo(4),
+        );
+        // Tiny spacing on a big page: many lines but it finishes.
+        expect(
+          elements(pattern, const PatternLayout(spacing: 0.5)),
+          pattern == .none ? isEmpty : isNotEmpty,
+        );
+      }
+    });
+
+    test('print scale only changes the exported spacing', () {
+      const layout = PatternLayout(printScale: 0.97, start: Offset(0, 3));
+      final printed = layout.forPrinting(lineHeight);
+      expect(printed.spacing, moreOrLessEquals(lineHeight / 0.97));
+      expect(printed.printScale, 1);
+      expect(printed.start, layout.start);
+      expect(PatternLayout.none.forPrinting(lineHeight), PatternLayout.none);
+    });
+
+    test('saved in the note, and only when set', () {
+      expect(PatternLayout.none.toJson(), isEmpty);
+      const layout = PatternLayout(
+        spacing: 18.9,
+        start: Offset(2.5, 40),
+        padding: Size(10, 20),
+        printScale: 0.97,
+      );
+      expect(PatternLayout.fromJson(layout.toJson()), layout);
+      expect(PatternLayout.decode(layout.encode()), layout);
+      expect(PatternLayout.decode('not json'), PatternLayout.none);
+      expect(PatternLayout.fromJson(const {}), PatternLayout.none);
+
+      final note = EditorCoreInfo(filePath: '/pattern_layout_test')
+        ..patternLayout = layout;
+      final (json, _) = note.toJson();
+      final loaded = EditorCoreInfo.fromJson(
+        json,
+        filePath: note.filePath,
+        onlyFirstPage: false,
+      );
+      expect(loaded.patternLayout, layout);
+
+      // A note from before has no layout.
+      json.removeWhere((key, _) => layout.toJson().containsKey(key));
+      expect(
+        EditorCoreInfo.fromJson(
+          json,
+          filePath: note.filePath,
+          onlyFirstPage: false,
+        ).patternLayout,
+        PatternLayout.none,
+      );
+    });
+  });
+
+  testWidgets('typed in mm in the menu, kept for new notes', (tester) async {
+    setupMockPathProvider();
+    await tester.runAsync(
+      () => FileManager.init(shouldWatchRootDirectory: false),
+    );
+    // A tall screen, so the whole menu fits.
+    tester.view.physicalSize = const Size(1200, 6000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      TranslationProvider(child: MaterialApp(home: Editor())),
+    );
+    final state = tester.state<EditorState>(find.byType(Editor));
+    addTearDown(state.cancelAutosaveAndMarkSaved);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    final strings = t.editor.menu.patternLayout;
+    await tester.tap(find.text(strings.title));
+    await tester.pumpAndSettle();
+
+    Finder field(String label) => find.widgetWithText(TextField, label);
+    await tester.enterText(field(strings.spacing), '5,5');
+    await tester.enterText(field(strings.marginLeftRight), '12');
+    await tester.enterText(field(strings.printScale), '0.97');
+    await tester.pump();
+
+    final layout = state.coreInfo.patternLayout;
+    expect(layout.spacing, moreOrLessEquals(EditorPage.mmToExactUnits(5.5)));
+    expect(
+      layout.padding.width,
+      moreOrLessEquals(EditorPage.mmToExactUnits(12)),
+    );
+    expect(layout.printScale, 0.97);
+    // The whole-unit spacing older versions and typed text use follows.
+    expect(state.coreInfo.lineHeight, layout.spacing!.round());
+    expect(PatternLayout.decode(stows.lastPatternLayout.value), layout);
+
+    // Out of range: ignored.
+    await tester.enterText(field(strings.spacing), '0.01');
+    await tester.enterText(field(strings.printScale), '7');
+    await tester.pump();
+    expect(state.coreInfo.patternLayout, layout);
+
+    // A standard spacing: exactly that, keeping the rest.
+    final chip = find.widgetWithText(ChoiceChip, '10 mm');
+    await tester.ensureVisible(chip);
+    await tester.tap(chip);
+    await tester.pump();
+    expect(state.coreInfo.patternLayout.spacing, EditorPage.mmToExactUnits(10));
+    expect(state.coreInfo.patternLayout.padding, layout.padding);
+    expect(tester.widget<ChoiceChip>(chip).selected, isTrue);
+    expect(
+      find.descendant(of: field(strings.spacing), matching: find.text('10')),
+      findsOneWidget,
+    );
+
+    // The slider's whole units replace an exact spacing.
+    final slider = find.byType(Slider).first;
+    await tester.ensureVisible(slider);
+    await tester.tap(slider);
+    await tester.pump();
+    expect(state.coreInfo.patternLayout.spacing, isNull);
+    expect(state.coreInfo.patternLayout.padding, layout.padding);
+
+    stows.lastPatternLayout.value = PatternLayout.none.encode();
+  });
+}

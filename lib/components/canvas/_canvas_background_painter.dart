@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/data/editor/pattern_layout.dart';
 import 'package:saber/data/extensions/color_extensions.dart';
 import 'package:sbn/canvas_background_pattern.dart';
 
@@ -10,6 +11,7 @@ class CanvasBackgroundPainter extends CustomPainter {
     this.backgroundPattern = .none,
     required this.lineHeight,
     required this.lineThickness,
+    this.patternLayout = .none,
     this.primaryColor = Colors.blue,
     this.secondaryColor = Colors.red,
     this.preview = false,
@@ -24,6 +26,9 @@ class CanvasBackgroundPainter extends CustomPainter {
   /// The height between each line in the background pattern
   final int lineHeight;
   final int lineThickness;
+
+  /// Exactly where the pattern goes (see [PatternLayout]).
+  final PatternLayout patternLayout;
   final Color primaryColor, secondaryColor;
 
   /// Whether to draw the background pattern in a preview mode (more opaque).
@@ -48,6 +53,7 @@ class CanvasBackgroundPainter extends CustomPainter {
       pattern: backgroundPattern,
       size: size,
       lineHeight: lineHeight,
+      layout: patternLayout,
     )) {
       if (element.secondaryColor) {
         paint.color = secondaryColor.withValues(alpha: preview ? 0.5 : 0.2);
@@ -74,14 +80,49 @@ class CanvasBackgroundPainter extends CustomPainter {
       oldDelegate.backgroundColor != backgroundColor ||
       oldDelegate.backgroundPattern != backgroundPattern ||
       oldDelegate.lineHeight != lineHeight ||
+      oldDelegate.patternLayout != patternLayout ||
       oldDelegate.primaryColor != primaryColor ||
       oldDelegate.secondaryColor != secondaryColor;
 
+  /// The lines and dots of [pattern] on a page of [size], [lineHeight]
+  /// apart, laid out by [layout]: lined, college, grid and dot patterns
+  /// start where it says and stay inside its padding; the others use its
+  /// spacing and stay inside its padding sideways.
   static Iterable<PatternElement> getPatternElements({
     required CanvasBackgroundPattern pattern,
     required Size size,
     required int lineHeight,
+    PatternLayout layout = .none,
   }) sync* {
+    final spacing = layout.spacingFor(lineHeight);
+    if (!(spacing > 0)) return;
+    final area = Rect.fromLTRB(
+      layout.padding.width,
+      layout.padding.height,
+      size.width - layout.padding.width,
+      size.height - layout.padding.height,
+    );
+    if (area.isEmpty) return;
+    final start = area.topLeft + layout.startFor(spacing);
+
+    /// Positions from [from] to [to] (inclusive if [inclusive]), [spacing]
+    /// apart, counted from [from] so they don't drift.
+    Iterable<double> steps(
+      double from,
+      double to, {
+      bool inclusive = false,
+    }) sync* {
+      for (var i = 0; ; i++) {
+        final at = from + i * spacing;
+        if (inclusive ? at > to : at >= to) return;
+        yield at;
+      }
+    }
+
+    /// The first position at or after [min] that's [spacing] apart from
+    /// [at], so a column [at] lines up with the rest.
+    double alignedFrom(double at, double min) => min + (at - min) % spacing;
+
     switch (pattern) {
       case .none:
         return;
@@ -89,10 +130,10 @@ class CanvasBackgroundPainter extends CustomPainter {
       case .collegeRtl:
       case .lined:
         // horizontal lines
-        for (double y = lineHeight * 2; y < size.height; y += lineHeight) {
+        for (final y in steps(start.dy, area.bottom)) {
           yield PatternElement(
-            Offset(0, y),
-            Offset(size.width, y),
+            Offset(area.left, y),
+            Offset(area.right, y),
             isLine: true,
           );
         }
@@ -100,101 +141,104 @@ class CanvasBackgroundPainter extends CustomPainter {
         // vertical line
         if (pattern == .collegeLtr) {
           yield PatternElement(
-            Offset(lineHeight * 2, 0),
-            Offset(lineHeight * 2, size.height),
+            Offset(area.left + spacing * 2, area.top),
+            Offset(area.left + spacing * 2, area.bottom),
             isLine: true,
             secondaryColor: true,
           );
         } else if (pattern == .collegeRtl) {
           yield PatternElement(
-            Offset(size.width - lineHeight * 2, 0),
-            Offset(size.width - lineHeight * 2, size.height),
+            Offset(area.right - spacing * 2, area.top),
+            Offset(area.right - spacing * 2, area.bottom),
             isLine: true,
             secondaryColor: true,
           );
         }
       case .grid:
-        for (double y = lineHeight * 2; y < size.height; y += lineHeight) {
+        for (final y in steps(start.dy, area.bottom)) {
           yield PatternElement(
-            Offset(0, y),
-            Offset(size.width, y),
+            Offset(area.left, y),
+            Offset(area.right, y),
             isLine: true,
           );
         }
-        for (double x = 0; x < size.width; x += lineHeight) {
+        for (final x in steps(alignedFrom(start.dx, area.left), area.right)) {
           yield PatternElement(
-            Offset(x, lineHeight * 2),
-            Offset(x, size.height),
+            Offset(x, start.dy),
+            Offset(x, area.bottom),
             isLine: true,
           );
         }
       case .dots:
-        for (double y = lineHeight * 2; y <= size.height; y += lineHeight) {
-          for (double x = 0; x <= size.width; x += lineHeight) {
+        for (final y in steps(start.dy, area.bottom, inclusive: true)) {
+          for (final x in steps(
+            alignedFrom(start.dx, area.left),
+            area.right,
+            inclusive: true,
+          )) {
             yield PatternElement(Offset(x, y), Offset(x, y), isLine: false);
           }
         }
       case .staffs:
       case .tablature:
         final staffSpaces = pattern == .staffs ? 4 : 5;
-        final staffHeight = lineHeight * staffSpaces;
-        final staffSpacing = lineHeight * 3;
+        final staffHeight = spacing * staffSpaces;
+        final staffSpacing = spacing * 3;
+        final left = area.left + spacing, right = area.right - spacing;
 
         for (
-          double topOfStaff = staffSpacing.toDouble() - lineHeight;
-          topOfStaff + staffHeight < size.height;
+          double topOfStaff = area.top + staffSpacing - spacing;
+          topOfStaff + staffHeight < area.bottom;
           topOfStaff += staffHeight + staffSpacing
         ) {
           // horizontal lines
           for (int line = 0; line < staffSpaces + 1; line++) {
             yield PatternElement(
-              Offset(lineHeight.toDouble(), topOfStaff + lineHeight * line),
-              Offset(size.width - lineHeight, topOfStaff + lineHeight * line),
+              Offset(left, topOfStaff + spacing * line),
+              Offset(right, topOfStaff + spacing * line),
               isLine: true,
             );
           }
 
           // vertical lines on either side
           yield PatternElement(
-            Offset(lineHeight.toDouble(), topOfStaff),
-            Offset(lineHeight.toDouble(), topOfStaff + staffHeight),
+            Offset(left, topOfStaff),
+            Offset(left, topOfStaff + staffHeight),
             isLine: true,
           );
           yield PatternElement(
-            Offset(size.width - lineHeight, topOfStaff),
-            Offset(size.width - lineHeight, topOfStaff + staffHeight),
+            Offset(right, topOfStaff),
+            Offset(right, topOfStaff + staffHeight),
             isLine: true,
           );
         }
       case .cornell:
+        final left = area.left + spacing, right = area.right - spacing;
+        final middle = (area.left + area.right) / 2;
         // half-width line for name field
         yield PatternElement(
-          Offset(lineHeight.toDouble(), lineHeight * 2),
-          Offset(size.width / 2 - lineHeight / 2, lineHeight * 2),
+          Offset(left, area.top + spacing * 2),
+          Offset(middle - spacing / 2, area.top + spacing * 2),
           isLine: true,
         );
         // half-width line for date field
         yield PatternElement(
-          Offset(size.width / 2 + lineHeight / 2, lineHeight * 2),
-          Offset(size.width - lineHeight, lineHeight * 2),
+          Offset(middle + spacing / 2, area.top + spacing * 2),
+          Offset(right, area.top + spacing * 2),
           isLine: true,
         );
         // full-width line for title field
         yield PatternElement(
-          Offset(lineHeight.toDouble(), lineHeight * 3),
-          Offset(size.width - lineHeight, lineHeight * 3),
+          Offset(left, area.top + spacing * 3),
+          Offset(right, area.top + spacing * 3),
           isLine: true,
         );
 
         // lines for main notes
-        final left = size.width * 0.35; // 35% width reserved for cues column
-        final bottom = size.height * 0.7; // 30% height reserved for summary
-        for (double y = lineHeight * 5; y < bottom; y += lineHeight) {
-          yield PatternElement(
-            Offset(left, y),
-            Offset(size.width - lineHeight, y),
-            isLine: true,
-          );
+        final cues = area.left + area.width * 0.35; // 35% for the cues
+        final bottom = area.top + area.height * 0.7; // 30% for the summary
+        for (final y in steps(area.top + spacing * 5, bottom)) {
+          yield PatternElement(Offset(cues, y), Offset(right, y), isLine: true);
         }
     }
   }

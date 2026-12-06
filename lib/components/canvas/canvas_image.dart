@@ -60,7 +60,10 @@ class CanvasImage extends StatefulHookWidget {
       rect.top
           .clamp(
             min(kept - rect.height, -rect.height / 2 - kept),
-            max(pageSize.height - kept, pageSize.height - rect.height / 2 + kept),
+            max(
+              pageSize.height - kept,
+              pageSize.height - rect.height / 2 + kept,
+            ),
           )
           .toDouble(),
       rect.width,

@@ -12,6 +12,7 @@ import 'package:saber/components/home/sort_button.dart';
 import 'package:saber/components/navbar/responsive_navbar.dart';
 import 'package:saber/data/codecs/base64_codec.dart';
 import 'package:saber/data/editor/page.dart';
+import 'package:saber/data/editor/pattern_layout.dart';
 import 'package:saber/data/flavor_config.dart';
 import 'package:saber/data/quota.dart';
 import 'package:saber/data/sentry/sentry_consent.dart';
@@ -509,6 +510,14 @@ class Stows {
   final lastLineThickness = PlainStow(
     'lastLineThickness',
     defaultLineThickness,
+    volatile: !_isOnMainIsolate,
+  );
+
+  /// The [PatternLayout] of the last note whose pattern was changed, for new
+  /// notes, as [PatternLayout.encode]d.
+  final lastPatternLayout = PlainStow(
+    'lastPatternLayout',
+    PatternLayout.none.encode(),
     volatile: !_isOnMainIsolate,
   );
   final lastZoomLock = PlainStow(

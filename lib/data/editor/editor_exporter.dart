@@ -41,6 +41,11 @@ abstract class EditorExporter {
 
     final pdf = pw.Document();
 
+    // The pattern as it should print, if the printer shrinks pages.
+    coreInfo = coreInfo.copyWith(
+      patternLayout: coreInfo.patternLayout.forPrinting(coreInfo.lineHeight),
+    );
+
     // screenshot each page
     final pool = Pool((Platform.numberOfProcessors ~/ 2).clamp(1, 4));
     final pageScreenshots = await Future.wait(

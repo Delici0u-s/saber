@@ -3,6 +3,7 @@ import 'package:saber/components/canvas/_canvas_background_painter.dart';
 import 'package:saber/components/canvas/canvas_image.dart';
 import 'package:saber/components/canvas/image/editor_image.dart';
 import 'package:saber/components/canvas/inner_canvas.dart';
+import 'package:saber/data/editor/pattern_layout.dart';
 import 'package:saber/data/extensions/color_extensions.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:sbn/canvas_background_pattern.dart';
@@ -18,6 +19,7 @@ class CanvasBackgroundPreview extends StatelessWidget {
     this.overrideBoxFit,
     required this.pageSize,
     required this.lineHeight,
+    this.patternLayout = .none,
     required this.lineThickness,
   });
 
@@ -29,6 +31,9 @@ class CanvasBackgroundPreview extends StatelessWidget {
   final BoxFit? overrideBoxFit;
   final Size pageSize;
   final int lineHeight;
+
+  /// See [EditorCoreInfo.patternLayout].
+  final PatternLayout patternLayout;
   final int lineThickness;
 
   static const double fixedWidth = 150;
@@ -89,6 +94,7 @@ class CanvasBackgroundPreview extends StatelessWidget {
                     }
                   }(),
                   lineHeight: lineHeight,
+                  patternLayout: patternLayout,
                   lineThickness: lineThickness,
                   primaryColor: backgroundPrimaryColor
                       .withSaturation(selected ? 1 : 0)

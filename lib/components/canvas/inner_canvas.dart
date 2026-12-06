@@ -81,6 +81,7 @@ class InnerCanvas extends StatefulWidget {
           : coreInfo.backgroundPattern,
       lineHeight: coreInfo.lineHeight,
       lineThickness: coreInfo.lineThickness,
+      patternLayout: coreInfo.patternLayout,
       primaryColor: pageColorIn(context, colorScheme.primary),
       secondaryColor: pageColorIn(context, colorScheme.secondary),
     );
