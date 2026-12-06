@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/data/prefs.dart';
+import 'package:saber/i18n/strings.g.dart';
 
 /// The shapes a [Ruler] can take.
 ///
@@ -101,6 +102,16 @@ enum RulerUnit {
     points => _mmPerInch / 72,
     custom => stows.rulerMarkSpacingMm.value,
   };
+
+  /// What [label]s count in (e.g. "cm"), shown once next to one of them.
+  String get labelUnit {
+    final units = t.editor.rulerOptions.labelUnits;
+    return switch (this) {
+      mm || custom => units.cm,
+      inch => units.inch,
+      points => units.pica,
+    };
+  }
 
   /// The label of the [index]th mark from 0 (a multiple of [groups].last).
   String label(int index) => switch (this) {
@@ -1027,7 +1038,7 @@ class _RulerPainter extends CustomPainter {
     final labelStep = _lcm(groups.last, markStep);
     final labelSpacing = widestLabel.width + _labelGap * widestLabel.height;
     final labelEvery =
-        labelStep * max(1, (labelSpacing / (labelStep * markGap)).ceil());
+        labelStep * max<int>(1, (labelSpacing / (labelStep * markGap)).ceil());
 
     // Between labels every [groups].last marks, small labels on the marks
     // in between, as often as they fit (every mark, or every 5th...).
@@ -1049,6 +1060,32 @@ class _RulerPainter extends CustomPainter {
       markLabelEvery = null;
     }
 
+    // The first label past the middle (the ring) also says what it counts
+    // in, or the next one if that one has no room for it.
+    ({int index, TextPainter label, Offset center})? unitLabel;
+    if (scale.labeled) {
+      final middle = _dot(-scale.origin, scale.direction);
+      for (
+        var i = ((middle / markGap) / labelEvery).floor() * labelEvery;
+        i * markGap <= to;
+        i += labelEvery
+      ) {
+        if (i * markGap <= max(middle, from)) continue;
+        final label = _layOutText(
+          '${unit.label(i)} ${unit.labelUnit}',
+          textStyle,
+        );
+        final center =
+            scale.origin +
+            scale.direction * (i * markGap) +
+            scale.inward * _labelDepth(scale, label);
+        if (_hasRoomForLabel(center, label, index)) {
+          unitLabel = (index: i, label: label, center: center);
+          break;
+        }
+      }
+    }
+
     final paint = _markPaint;
     for (var j = first; j <= last; j += step) {
       final point = scale.origin + scale.direction * (j * gap);
@@ -1060,11 +1097,25 @@ class _RulerPainter extends CustomPainter {
       final TextPainter label;
       final double depth;
       if (i % labelEvery == 0) {
+        if (unitLabel case (:final label, :final center, index: final at)
+            when at == i) {
+          label.paint(
+            canvas,
+            center - Offset(label.width / 2, label.height / 2),
+          );
+          continue;
+        }
         label = _layOutText(unit.label(i), textStyle);
         depth = _labelDepth(scale, label);
       } else if (markLabelEvery != null && i % markLabelEvery == 0) {
         label = _layOutText(unit.markLabel(i), markLabelStyle);
         depth = length + _extent(label, scale.inward);
+        // Not where the label with the unit reaches.
+        if (unitLabel case (label: final wide, index: final at, center: _)
+            when ((i - at) * markGap).abs() <
+                (wide.width + label.width) / 2 + _labelGap * label.height) {
+          continue;
+        }
       } else {
         continue;
       }

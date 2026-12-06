@@ -707,6 +707,10 @@ half points) once they're at least 6 px apart, with the longer marks staying on 
 cm. Between the cm labels, small mm labels ("5", then every mm) appear when they fit.
 Zoomed out it thins marks and labels as before.
 
+**After testing (you chose A, 2026-12-06):** the first label past the ring also shows its
+unit ("3 cm", "2 in", "4 pc"), or the next one if it has no room; small mm labels next to it
+make way.
+
 ### 16i. Repeating patterns for dividing and adding parts (L, needs thinking through)
 
 Your idea: patterns that repeat *n* times, to split a page or an area into equal parts and to

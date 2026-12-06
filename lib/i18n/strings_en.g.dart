@@ -1341,6 +1341,7 @@ class Translations$editor$rulerOptions$en {
 	String get unit => 'Unit';
 
 	late final Translations$editor$rulerOptions$units$en units = Translations$editor$rulerOptions$units$en.internal(_root);
+	late final Translations$editor$rulerOptions$labelUnits$en labelUnits = Translations$editor$rulerOptions$labelUnits$en.internal(_root);
 
 	/// en: 'Angle unit'
 	String get angleUnit => 'Angle unit';
@@ -1942,6 +1943,24 @@ class Translations$editor$rulerOptions$units$en {
 
 	/// en: 'Custom'
 	String get custom => 'Custom';
+}
+
+// Path: editor.rulerOptions.labelUnits
+class Translations$editor$rulerOptions$labelUnits$en {
+	Translations$editor$rulerOptions$labelUnits$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'cm'
+	String get cm => 'cm';
+
+	/// en: 'in'
+	String get inch => 'in';
+
+	/// en: 'pc'
+	String get pica => 'pc';
 }
 
 // Path: editor.rulerOptions.angleUnits

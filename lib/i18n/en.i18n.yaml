@@ -356,6 +356,10 @@ editor:
       inch: inch
       points: pt / pica
       custom: Custom
+    labelUnits:
+      cm: cm
+      inch: in
+      pica: pc
     angleUnit: Angle unit
     angleUnits:
       degrees: Degrees (°)

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/canvas/ruler.dart';
 import 'package:saber/data/flavor_config.dart';
 import 'package:saber/data/prefs.dart';
+import 'package:saber/i18n/strings.g.dart';
 
 /// Twice the area of [corners], positive if they run clockwise on screen.
 double _clockwiseArea(List<Offset> corners) {
@@ -360,6 +361,14 @@ void main() {
         4,
         for (final g in RulerUnit.inch.groups) g * 4,
       ]);
+    });
+
+    test('labels say what they count in', () {
+      final units = t.editor.rulerOptions.labelUnits;
+      expect(RulerUnit.mm.labelUnit, units.cm);
+      expect(RulerUnit.custom.labelUnit, units.cm);
+      expect(RulerUnit.inch.labelUnit, units.inch);
+      expect(RulerUnit.points.labelUnit, units.pica);
     });
 
     test('mm labels only where they are useful', () {
