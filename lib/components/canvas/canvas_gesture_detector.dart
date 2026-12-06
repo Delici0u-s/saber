@@ -147,12 +147,45 @@ class CanvasGestureDetector extends StatefulWidget {
       /// is the minimum of the page width and the screen width.
       final pageWidthFitted = min(pageSize.width, screenWidth);
 
-      top += 16;
+      top += Editor.gapBetweenPages;
       top += pageSize.height * (pageWidthFitted / pageSize.width);
     }
 
     return top;
   }
+
+  /// How tall the pages are laid out (see [_PagesBuilder]) in a container
+  /// [containerWidth] wide, with the gaps around and between them.
+  static double heightOfPages({
+    required List<EditorPage> pages,
+    required double containerWidth,
+  }) {
+    // Two gaps above the first page and one below each page, plus one.
+    var height = Editor.gapBetweenPages * 3;
+    for (final page in pages) {
+      final width = min(page.size.width, containerWidth);
+      height += width / page.size.width * page.size.height;
+      height += Editor.gapBetweenPages;
+    }
+    return height;
+  }
+
+  /// How far past the edges of the pages the view may go, as a fraction of
+  /// the view: enough to bring any edge to the middle of the screen. Above
+  /// and below the pages at any zoom; to the sides only when zoomed in (see
+  /// [sidewaysOverscrollAt]).
+  static const overscrollFraction = 0.5;
+
+  /// The zoom from which the view may go [overscrollFraction] past the
+  /// sides of the pages.
+  static const overscrollFullAt = 2.0;
+
+  /// How far past the sides of the pages the view may go at [scale]:
+  /// [overscrollFraction], growing from none at 1× so scrolling down a note
+  /// at 1× doesn't drift sideways.
+  static double sidewaysOverscrollAt(double scale) =>
+      overscrollFraction *
+      ((scale - 1) / (overscrollFullAt - 1)).clamp(0.0, 1.0);
 
   static void scrollToPage({
     required int pageIndex,
@@ -189,7 +222,7 @@ class CanvasGestureDetector extends StatefulWidget {
       /// is the minimum of the page width and the screen width.
       final pageWidthFitted = min(pageSize.width, screenWidth);
 
-      top += 16;
+      top += Editor.gapBetweenPages;
       top += pageSize.height * (pageWidthFitted / pageSize.width);
 
       if (top > scrollY) return i;
@@ -418,15 +451,13 @@ class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
 
   Timer? _snapZoomTimer;
 
-  /// Corrects the transform if it's out of bounds.
-  /// If the scale is less than 1, centers the pages horizontally.
-  /// Otherwise, prevents the user from scrolling past the edges.
+  /// Corrects the transform if it's out of bounds: while they fit across,
+  /// the pages are centred; otherwise they may go past the sides of the view
+  /// by [CanvasGestureDetector.sidewaysOverscrollAt] of it. Above and below
+  /// the pages, by [CanvasGestureDetector.overscrollFraction] of it.
   void onTransformChanged() {
     final scale = widget._transformationController.value.approxScale;
     final translation = widget._transformationController.value.getTranslation();
-
-    double adjustmentX = 0;
-    double adjustmentY = 0;
 
     // snap to 1.0x zoom
     _snapZoomTimer?.cancel();
@@ -434,24 +465,56 @@ class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
     if (diffFrom1 < 0.05 && diffFrom1 > _scaleEpsilon && !isAtRealSize)
       _snapZoomTimer = Timer(const Duration(milliseconds: 200), resetZoom);
 
-    if (scale < 1) {
-      // horizontally center pages if zoomed out
-      final center = containerBounds.maxWidth * (1 - scale) / 2;
-      adjustmentX = center - translation.x;
-    } else {
-      // if zoomed in, don't allow scrolling past the edges
-      late final minX = containerBounds.maxWidth * (1 - scale);
-      if (translation.x > 0) {
-        adjustmentX = -translation.x;
-      } else if (translation.x < minX) {
-        adjustmentX = minX - translation.x;
-      }
+    final view = containerBounds.biggest;
+    if (!view.isFinite) return;
+    final roomX =
+        view.width * CanvasGestureDetector.sidewaysOverscrollAt(scale);
+    final roomY = view.height * CanvasGestureDetector.overscrollFraction;
 
-      if (translation.y > 0) {
-        adjustmentY = -translation.y;
-      }
-    }
+    /// [value] within the range between [a] and [b] (either way round).
+    double clampBetween(double value, double a, double b) =>
+        value.clamp(min(a, b), max(a, b));
 
+    // The widest page, centred in the pages' column (as wide as the view).
+    final pageWidth =
+        widget.pages
+            .map((page) => min(page.size.width, view.width))
+            .fold(0.0, max) *
+        scale;
+    final pageInColumn = (view.width * scale - pageWidth) / 2;
+    final x = pageWidth <= view.width
+        // centred across while the pages fit (e.g. zoomed out)
+        ? view.width * (1 - scale) / 2
+        // their left edge no further right than [roomX] into the view, their
+        // right edge no further left than [roomX] from its right
+        : clampBetween(
+                translation.x + pageInColumn,
+                roomX,
+                view.width - roomX - pageWidth,
+              ) -
+              pageInColumn;
+    // The first page's top and the last one's bottom, under the gaps
+    // around them (see [_PagesBuilder]).
+    final gaps = 2 * Editor.gapBetweenPages * scale;
+    final pagesHeight =
+        CanvasGestureDetector.heightOfPages(
+              pages: widget.pages,
+              containerWidth: view.width,
+            ) *
+            scale -
+        2 * gaps;
+    // The top no lower than [roomY] down the view, the bottom no higher
+    // than [roomY] up from its bottom (for short notes: anywhere in it).
+    final y =
+        clampBetween(
+          translation.y + gaps,
+          roomY,
+          view.height - roomY - pagesHeight,
+        ) -
+        gaps;
+
+    final adjustmentX = x - translation.x;
+    final adjustmentY = y - translation.y;
     if (adjustmentX.abs() > 0.1 || adjustmentY.abs() > 0.1) {
       widget._transformationController.value.leftTranslateByDouble(
         adjustmentX,
@@ -629,8 +692,6 @@ class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
 
   @override
   Widget build(BuildContext context) {
-    final screenSize = MediaQuery.sizeOf(context);
-
     return Stack(
       children: [
         MouseRegion(
@@ -663,7 +724,6 @@ class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
                             !positionLock &&
                             !widget.lockPosition,
                         followFocalPoint: !positionLock,
-                        roomToZoomOut: true,
                         panAxis: axisAlignedPanLock
                             ? PanAxis.aligned
                             : PanAxis.free,
@@ -671,12 +731,8 @@ class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
                         // Smoother scrolling fling gesture than the default
                         interactionEndFrictionCoefficient: 0.1,
 
-                        // we need a non-zero boundary margin so we can zoom out
-                        // past the size of the page (for minScale < 1)
-                        boundaryMargin: .symmetric(
-                          vertical: 0,
-                          horizontal: screenSize.width * 2,
-                        ),
+                        // Kept within bounds by [onTransformChanged].
+                        boundaryMargin: const .all(double.infinity),
 
                         transformationController:
                             widget._transformationController,
