@@ -553,7 +553,23 @@ class CanvasPainter extends CustomPainter {
   void _drawEraserOutline(Canvas canvas) {
     final outline = page.eraserOutline;
     if (outline == null) return;
+    paintToolOutline(
+      canvas,
+      outline,
+      color: primaryColor,
+      screenScale: screenScale,
+    );
+  }
 
+  /// A dashed circle showing a tool's size (e.g. the eraser's while
+  /// erasing, or a pen's where it hovers), equally thin at any zoom
+  /// ([screenScale], see [CanvasPainter.screenScale]).
+  static void paintToolOutline(
+    Canvas canvas,
+    ({Offset center, double radius}) outline, {
+    required Color color,
+    required double screenScale,
+  }) {
     final dash = _outlineDash / screenScale;
     canvas.drawPath(
       dashPath(
@@ -563,7 +579,7 @@ class CanvasPainter extends CustomPainter {
         dashArray: CircularIntervalList([dash, dash]),
       ),
       Paint()
-        ..color = primaryColor
+        ..color = color
         ..strokeWidth = _outlineWidth / screenScale
         ..style = .stroke,
     );

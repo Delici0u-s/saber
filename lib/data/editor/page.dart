@@ -57,6 +57,11 @@ class EditorPage extends ChangeNotifier implements HasSize {
   /// so the canvas can outline it. Null when not erasing.
   ({Offset center, double radius})? eraserOutline;
 
+  /// The size of the tool where the pen or mouse hovers over this page, so
+  /// the canvas can outline it (on its own layer, without redrawing the
+  /// page). Null when not hovering here.
+  final hoverOutline = ValueNotifier<({Offset center, double radius})?>(null);
+
   /// The key of this page's canvas, see [takeOverCanvasOf].
   CanvasKey get innerCanvasKey => _innerCanvasKey;
   var _innerCanvasKey = CanvasKey();
@@ -329,6 +334,7 @@ class EditorPage extends ChangeNotifier implements HasSize {
 
   @override
   void dispose() {
+    hoverOutline.dispose();
     quill.dispose();
     _pencilShader?.dispose();
     isRendered = false;

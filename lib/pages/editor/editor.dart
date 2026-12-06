@@ -799,6 +799,7 @@ class EditorState extends State<Editor> {
 
   void onDrawStart(ScaleStartDetails details) {
     _shortcutTarget = this;
+    _showHoverOutline(null);
     if (details.sourceTimeStamp case final time?) {
       _recentDrawStarts.add((time: time, historyLength: history.length));
       if (_recentDrawStarts.length > _recentDrawStartsKept) {
@@ -1936,6 +1937,38 @@ class EditorState extends State<Editor> {
     currentPressure = pressure;
   }
 
+  /// The page [EditorPage.hoverOutline] is shown on, if any.
+  EditorPage? _hoverOutlinePage;
+
+  /// Outlines the size of the current tool (a pen, at medium pressure, or
+  /// the eraser) where the pen or mouse hovers at [globalPosition], or
+  /// hides the outline if null.
+  void _showHoverOutline(Offset? globalPosition) {
+    final radius = switch (currentTool) {
+      _ when coreInfo.readOnly || globalPosition == null => null,
+      final Pen pen => pen.options.size / 2,
+      final Eraser eraser => eraser.size,
+      _ => null,
+    };
+    final pageIndex = radius == null
+        ? null
+        : onWhichPageIsFocalPoint(globalPosition!);
+    final page = pageIndex == null ? null : coreInfo.pages[pageIndex];
+    if (!identical(page, _hoverOutlinePage)) {
+      // Unless that page was deleted (and disposed) since.
+      if (_hoverOutlinePage case final old?
+          when coreInfo.pages.any((page) => identical(page, old))) {
+        old.hoverOutline.value = null;
+      }
+      _hoverOutlinePage = page;
+    }
+    if (page == null) return;
+    page.hoverOutline.value = (
+      center: page.renderBox!.globalToLocal(globalPosition!),
+      radius: radius!,
+    );
+  }
+
   void onHovering() {
     isHovering = true;
   }
@@ -2765,6 +2798,7 @@ class EditorState extends State<Editor> {
       onDrawEnd: onDrawEnd,
       onHovering: onHovering,
       onHoveringEnd: onHoveringEnd,
+      onHoverAt: _showHoverOutline,
       onStylusButtonChanged: onStylusButtonChanged,
       updatePointerData: updatePointerData,
       undo: undo,

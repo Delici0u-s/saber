@@ -76,6 +76,8 @@
 >   While you scribble, what it will erase fades, so you know before lifting the pen.
 > - **The colour bar doesn't linger:** closing a tool's options closes it too, and so does
 >   picking a tool without colours (eraser, laser, selection with nothing selected).
+> - **Pen size preview:** hovering with a pen or mouse shows the pen's (or eraser's) size as a
+>   dashed circle.
 > - **Pictures move between pages:** drag a picked-up picture until its middle is past the top
 >   or bottom of its page and drop it; it lands on the page there.
 > - **Round dots:** a tap that drifts a little is a round dot without a notch on its edge.

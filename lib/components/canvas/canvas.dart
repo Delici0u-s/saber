@@ -1,8 +1,11 @@
 import 'dart:math';
+import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:one_dollar_unistroke_recognizer/one_dollar_unistroke_recognizer.dart';
 import 'package:onyxsdk_pen/onyxsdk_pen.dart';
+import 'package:saber/components/canvas/_canvas_painter.dart';
 import 'package:saber/components/canvas/_stroke.dart';
 import 'package:saber/components/canvas/image/editor_image.dart';
 import 'package:saber/components/canvas/inner_canvas.dart';
@@ -157,6 +160,22 @@ class Canvas extends StatelessWidget {
                           currentScale: currentScale,
                           screenScale: screenScale,
                         ),
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: RepaintBoundary(
+                              child: CustomPaint(
+                                painter: _HoverOutlinePainter(
+                                  page.hoverOutline,
+                                  color: InnerCanvas.pageColorIn(
+                                    context,
+                                    ColorScheme.of(context).primary,
+                                  ),
+                                  screenScale: screenScale,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                         ?overlay?.call(screenScale),
                       ],
                     ),
@@ -167,4 +186,35 @@ class Canvas extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Paints [EditorPage.hoverOutline], repainting only when it changes.
+class _HoverOutlinePainter extends CustomPainter {
+  new(
+    this.outline, {
+    required this.color,
+    required this.screenScale,
+  }) : super(repaint: outline);
+
+  final ValueListenable<({Offset center, double radius})?> outline;
+  final Color color;
+  final double screenScale;
+
+  @override
+  void paint(ui.Canvas canvas, Size size) {
+    final outline = this.outline.value;
+    if (outline == null) return;
+    CanvasPainter.paintToolOutline(
+      canvas,
+      outline,
+      color: color,
+      screenScale: screenScale,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_HoverOutlinePainter oldDelegate) =>
+      outline != oldDelegate.outline ||
+      color != oldDelegate.color ||
+      screenScale != oldDelegate.screenScale;
 }

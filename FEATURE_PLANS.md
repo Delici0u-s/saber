@@ -598,7 +598,7 @@ colour bar stays open after you're done with the pen.
 - **Question:** should picking a colour also close the colour bar? *Recommended:* no, you often
   pick a few in a row; it closes with the tool options instead.
 
-### 16d. Pen outline preview (S)
+### 16d. ~~Pen outline preview~~ (built 2026-12-06, as recommended: hover only, no setting)
 
 The eraser shows a dashed circle of its size while erasing.
 
@@ -608,6 +608,10 @@ The eraser shows a dashed circle of its size while erasing.
 - **Question:** also while drawing (showing the tip under the pen)? *Recommended:* no, the
   stroke itself shows that; hover only.
 - **Question:** a setting to turn it off? *Recommended:* no setting unless it annoys you.
+
+**Built:** where a pen or mouse hovers over a page, a dashed circle shows the pen's size at
+medium pressure (or the eraser's size), hidden while drawing and when it leaves the page. It's
+drawn on its own layer, so hovering doesn't redraw the page's strokes.
 
 ### 16e. Page patterns: exact spacing, offset and scale (M)
 

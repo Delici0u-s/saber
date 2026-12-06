@@ -31,6 +31,7 @@ class CanvasGestureDetector extends StatefulWidget {
     required this.updatePointerData,
     required this.onHovering,
     required this.onHoveringEnd,
+    this.onHoverAt,
     required this.onStylusButtonChanged,
     required this.undo,
     required this.redo,
@@ -61,6 +62,10 @@ class CanvasGestureDetector extends StatefulWidget {
   updatePointerData;
   final VoidCallback onHovering;
   final VoidCallback onHoveringEnd;
+
+  /// Where (in global coordinates) a pen or mouse hovers over the canvas,
+  /// without touching it; null when it stops (touching, or leaving).
+  final ValueChanged<Offset?>? onHoverAt;
   final ValueChanged<bool> onStylusButtonChanged;
 
   final VoidCallback undo;
@@ -598,6 +603,11 @@ class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
   var stylusButtonWasPressed = false;
 
   void _listenerPointerHoverEvent(PointerEvent event) {
+    if (event.kind == .mouse ||
+        event.kind == .stylus ||
+        event.kind == .invertedStylus) {
+      widget.onHoverAt?.call(event.synthesized ? null : event.position);
+    }
     if (event.kind != .stylus && event.kind != .invertedStylus) return;
 
     // Apparently flutter synthesizes a hover event on pointer down,
@@ -635,65 +645,77 @@ class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
 
     return Stack(
       children: [
-        Listener(
-          onPointerDown: _listenerPointerEvent,
-          onPointerMove: _listenerPointerEvent,
-          onPointerUp: _listenerPointerUpEvent,
-          onPointerCancel: _trackTap,
-          onPointerHover: _listenerPointerHoverEvent,
-          onPointerSignal: (_) => _wakeHud(),
-          child: GestureDetector(
-            child: LayoutBuilder(
-              builder: (BuildContext context, BoxConstraints containerBounds) {
-                this.containerBounds = containerBounds;
+        MouseRegion(
+          opaque: false,
+          // A pen or mouse that leaves the canvas stops hovering over it.
+          onExit: (_) => widget.onHoverAt?.call(null),
+          child: Listener(
+            onPointerDown: _listenerPointerEvent,
+            onPointerMove: _listenerPointerEvent,
+            onPointerUp: _listenerPointerUpEvent,
+            onPointerCancel: _trackTap,
+            onPointerHover: _listenerPointerHoverEvent,
+            onPointerSignal: (_) => _wakeHud(),
+            child: GestureDetector(
+              child: LayoutBuilder(
+                builder:
+                    (BuildContext context, BoxConstraints containerBounds) {
+                      this.containerBounds = containerBounds;
 
-                final lockedScale = widget.lockPosition
-                    ? widget._transformationController.value.approxScale
-                    : zoomLockedValue;
-                return InteractiveCanvasViewer.builder(
-                  minScale: lockedScale ?? CanvasGestureDetector.kMinScale,
-                  maxScale: lockedScale ?? CanvasGestureDetector.kMaxScale,
-                  panEnabled:
-                      !singleFingerPanLock &&
-                      !positionLock &&
-                      !widget.lockPosition,
-                  followFocalPoint: !positionLock,
-                  roomToZoomOut: true,
-                  panAxis: axisAlignedPanLock ? PanAxis.aligned : PanAxis.free,
+                      final lockedScale = widget.lockPosition
+                          ? widget._transformationController.value.approxScale
+                          : zoomLockedValue;
+                      return InteractiveCanvasViewer.builder(
+                        minScale:
+                            lockedScale ?? CanvasGestureDetector.kMinScale,
+                        maxScale:
+                            lockedScale ?? CanvasGestureDetector.kMaxScale,
+                        panEnabled:
+                            !singleFingerPanLock &&
+                            !positionLock &&
+                            !widget.lockPosition,
+                        followFocalPoint: !positionLock,
+                        roomToZoomOut: true,
+                        panAxis: axisAlignedPanLock
+                            ? PanAxis.aligned
+                            : PanAxis.free,
 
-                  // Smoother scrolling fling gesture than the default
-                  interactionEndFrictionCoefficient: 0.1,
+                        // Smoother scrolling fling gesture than the default
+                        interactionEndFrictionCoefficient: 0.1,
 
-                  // we need a non-zero boundary margin so we can zoom out
-                  // past the size of the page (for minScale < 1)
-                  boundaryMargin: .symmetric(
-                    vertical: 0,
-                    horizontal: screenSize.width * 2,
-                  ),
+                        // we need a non-zero boundary margin so we can zoom out
+                        // past the size of the page (for minScale < 1)
+                        boundaryMargin: .symmetric(
+                          vertical: 0,
+                          horizontal: screenSize.width * 2,
+                        ),
 
-                  transformationController: widget._transformationController,
+                        transformationController:
+                            widget._transformationController,
 
-                  isDrawGesture: (details) {
-                    final draws = widget.isDrawGesture(details);
-                    if (!draws) _wakeHud();
-                    return draws;
-                  },
-                  onInteractionEnd: widget.onInteractionEnd,
-                  onDrawStart: widget.onDrawStart,
-                  onDrawUpdate: widget.onDrawUpdate,
-                  onDrawEnd: widget.onDrawEnd,
+                        isDrawGesture: (details) {
+                          final draws = widget.isDrawGesture(details);
+                          if (!draws) _wakeHud();
+                          return draws;
+                        },
+                        onInteractionEnd: widget.onInteractionEnd,
+                        onDrawStart: widget.onDrawStart,
+                        onDrawUpdate: widget.onDrawUpdate,
+                        onDrawEnd: widget.onDrawEnd,
 
-                  builder: (BuildContext context, Quad viewport) {
-                    return _PagesBuilder(
-                      pages: widget.pages,
-                      pageBuilder: widget.pageBuilder,
-                      placeholderPageBuilder: widget.placeholderPageBuilder,
-                      boundingBox: _axisAlignedBoundingBox(viewport),
-                      containerWidth: containerBounds.maxWidth,
-                    );
-                  },
-                );
-              },
+                        builder: (BuildContext context, Quad viewport) {
+                          return _PagesBuilder(
+                            pages: widget.pages,
+                            pageBuilder: widget.pageBuilder,
+                            placeholderPageBuilder:
+                                widget.placeholderPageBuilder,
+                            boundingBox: _axisAlignedBoundingBox(viewport),
+                            containerWidth: containerBounds.maxWidth,
+                          );
+                        },
+                      );
+                    },
+              ),
             ),
           ),
         ),
