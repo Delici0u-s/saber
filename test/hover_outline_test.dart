@@ -67,8 +67,17 @@ void main() {
       await hover(at);
       expect(page.hoverOutline.value, isNull);
 
-      // Drawing hides it.
+      // Gone once hovering stops, even if the pen isn't reported as gone
+      // (as some tablet drivers do); back as it moves again.
       state.currentTool = Pen.currentPen;
+      await hover(at);
+      expect(page.hoverOutline.value, isNotNull);
+      await tester.pump(const Duration(seconds: 1));
+      expect(page.hoverOutline.value, isNull);
+      await hover(there);
+      expect(page.hoverOutline.value, isNotNull);
+
+      // Drawing hides it.
       await hover(at);
       expect(page.hoverOutline.value, isNotNull);
       await tester.sendEventToBinding(pointer.removePointer());

@@ -2193,6 +2193,13 @@ class EditorState extends State<Editor> {
   /// The page [EditorPage.hoverOutline] is shown on, if any.
   EditorPage? _hoverOutlinePage;
 
+  /// Hides the hover outline when no hover has come for
+  /// [_hoverOutlineTimeout]: a pen lifted out of range isn't always
+  /// reported (e.g. by some tablet drivers), and a hovering one keeps
+  /// sending its position.
+  Timer? _hoverOutlineTimer;
+  static const _hoverOutlineTimeout = Duration(milliseconds: 750);
+
   /// Outlines the size of the current tool (a pen, at medium pressure, or
   /// the eraser) where the pen or mouse hovers at [globalPosition], or
   /// hides the outline if null.
@@ -2215,7 +2222,12 @@ class EditorState extends State<Editor> {
       }
       _hoverOutlinePage = page;
     }
+    _hoverOutlineTimer?.cancel();
     if (page == null) return;
+    _hoverOutlineTimer = Timer(
+      _hoverOutlineTimeout,
+      () => _showHoverOutline(null),
+    );
     page.hoverOutline.value = (
       center: page.renderBox!.globalToLocal(globalPosition!),
       radius: radius!,
@@ -3961,6 +3973,7 @@ class EditorState extends State<Editor> {
 
     _delayedSaveTimer?.cancel();
     _watchServerTimer?.cancel();
+    _hoverOutlineTimer?.cancel();
     unawaited(_noteDownloadSubscription?.cancel());
     if (Pen.onDetectedShapeChanged == _setState) {
       Pen.onDetectedShapeChanged = null;
