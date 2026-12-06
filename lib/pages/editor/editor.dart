@@ -2665,6 +2665,11 @@ class EditorState extends State<Editor> {
     final pageNumbers = await choosePdfPages(context, pdfDocument);
     if (pageNumbers == null || !mounted) return false;
 
+    // Kept in the note, not read from where it was picked (which may be
+    // moved or cleaned up while the note is open), and shared by its pages.
+    final pdfBytes = await File(path).readAsBytes();
+    if (!mounted) return false;
+
     final emptyPage = coreInfo.pages.removeLast();
     assert(emptyPage.isEmpty);
 
@@ -2682,8 +2687,8 @@ class EditorState extends State<Editor> {
         size: pageSize,
         backgroundImage: PdfEditorImage(
           id: coreInfo.nextImageId++,
-          pdfBytes: null,
-          pdfFile: File(path),
+          pdfBytes: pdfBytes,
+          pdfFile: null,
           pdfPage: pdfPage.pageNumber - 1,
           pageIndex: coreInfo.pages.length,
           pageSize: pageSize,

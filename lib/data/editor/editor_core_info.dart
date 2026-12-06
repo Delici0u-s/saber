@@ -16,6 +16,7 @@ import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/editor/pattern_layout.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/flavor_config.dart';
+import 'package:saber/data/list_eq.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/data/tools/stroke_properties.dart';
 import 'package:saber/pages/editor/editor.dart';
@@ -536,37 +537,70 @@ class EditorCoreInfo {
     return ZipEncoder().encode(archive);
   }
 
-  /// Writes the note to its file ([filePath]) and its assets to the
-  /// numbered files next to it.
+  /// Writes the note to its file ([filePath]), with its pictures and PDFs
+  /// inside it (in `a`, which every Saber version reads), so they can't be
+  /// lost or mixed up apart from the note.
+  ///
+  /// Notes used to keep them in numbered files next to the note (e.g.
+  /// `note.sbn2.0`). Once the note no longer reads any of those (after it's
+  /// opened again, see [AssetCache.noteAssetNumbers]), they're removed, but
+  /// only after checking the note just written holds every asset.
   ///
   /// If [currentPageIndex] isn't null,
   /// [initialPageIndex] will be updated to it before saving.
   Future<void> saveToFile({required int? currentPageIndex}) async {
     final filePath = this.filePath + Editor.extension;
-    final Uint8List bson;
+    final Map<String, dynamic> json;
     final OrderedAssetCache assets;
     assetCache.allowRemovingAssets = false;
     try {
-      (bson, assets) = saveToBinary(
-        currentPageIndex: currentPageIndex,
-        keepAssetNumbers: true,
-      );
+      initialPageIndex = currentPageIndex ?? initialPageIndex;
+      (json, assets) = toJson();
     } finally {
       assetCache.allowRemovingAssets = true;
     }
-    // Read everything before writing anything, in case an asset comes from a
-    // file that is about to be written.
-    final changed = assets.changedIndices.toList();
-    final changedBytes = await Future.wait(changed.map(assets.getBytes));
+    final assetBytes = await Future.wait([
+      for (var i = 0; i < assets.length; i++) assets.getBytes(i),
+    ]);
+    json['a'] = [for (final bytes in assetBytes) BsonBinary.from(bytes)];
+    final bson = BsonCodec.serialize(json).byteList;
+    await FileManager.writeFile(filePath, bson, awaitWrite: true);
+
+    if (assetCache.noteAssetNumbers.isEmpty) {
+      await _removeOldAssetFiles(filePath, assetBytes);
+    }
+  }
+
+  /// Removes the numbered asset files next to [filePath] (see [saveToFile]),
+  /// if the note there holds [assetBytes].
+  static Future<void> _removeOldAssetFiles(
+    String filePath,
+    List<List<int>> assetBytes,
+  ) async {
+    final oldFiles = FileManager.assetPathsOf(filePath, includePreview: false);
+    if (oldFiles.isEmpty) return;
+
+    final written = await FileManager.readFile(filePath);
+    final inline = written == null
+        ? null
+        : BsonCodec.deserialize(BsonBinary.from(written))['a'];
+    final holdsEverything =
+        inline is List &&
+        inline.length == assetBytes.length &&
+        [
+          for (final (i, asset) in inline.indexed)
+            asset is BsonBinary && listEq(asset.byteList, assetBytes[i]),
+        ].every((same) => same);
+    if (!holdsEverything) {
+      log.severe(
+        'Kept the asset files of $filePath: the note written doesn\'t hold '
+        'all its assets.',
+      );
+      return;
+    }
     await Future.wait([
-      FileManager.writeFile(filePath, bson, awaitWrite: true),
-      for (final (i, index) in changed.indexed)
-        FileManager.writeFile(
-          '$filePath.$index',
-          changedBytes[i],
-          awaitWrite: true,
-        ),
-      FileManager.removeUnusedAssets(filePath, numAssets: assets.length),
+      for (final path in oldFiles)
+        FileManager.deleteFile(path, alsoDeleteAssets: false),
     ]);
   }
 

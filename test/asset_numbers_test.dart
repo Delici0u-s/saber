@@ -1,4 +1,7 @@
 import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:bson/bson.dart';
 
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,12 +15,11 @@ import 'package:saber/pages/editor/editor.dart';
 
 import 'utils/test_mock_channel_handlers.dart';
 
-/// A note's images and PDFs are saved in numbered files (`note.sbn2.0`, ...).
-/// Images loaded from those files keep reading them (when shown again, and
-/// when saving), so saving must never put other content into a file an image
-/// was loaded from. It used to renumber the files by where each asset first
-/// appears, so adding an asset before others (or reordering pages) shifted
-/// every file by one on each save until all held the same content.
+/// A note's images and PDFs are saved inside it. They used to be saved in
+/// numbered files next to it (`note.sbn2.0`, ...), which notes saved before
+/// still have: images loaded from those keep reading them while the note is
+/// open, so they must stay as they are until the note is opened again (and
+/// saving used to renumber them, mixing up their contents).
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setupMockPathProvider();
@@ -41,14 +43,31 @@ void main() {
     onMiscChange: null,
   );
 
-  /// A note with one page per entry of [contents], each with an image.
+  /// A note with one page per entry of [contents], each with an image,
+  /// saved the old way: the images in numbered files next to it.
   Future<void> saveNewNote(List<String> contents) async {
     final note = EditorCoreInfo(filePath: notePath);
     for (final content in contents) {
       note.pages.add(EditorPage(images: [svg(note, content)]));
     }
-    await note.saveToFile(currentPageIndex: null);
+    final (bson, assets) = note.saveToBinary(currentPageIndex: null);
+    final path = notePath + Editor.extension;
+    await FileManager.writeFile(path, bson, awaitWrite: true);
+    for (var i = 0; i < assets.length; i++) {
+      await FileManager.writeFile(
+        '$path.$i',
+        await assets.getBytes(i),
+        awaitWrite: true,
+      );
+    }
     note.dispose();
+  }
+
+  /// How many assets the note file itself holds.
+  Future<int> inlineAssetCount() async {
+    final bytes = await FileManager.readFile(notePath + Editor.extension);
+    final json = BsonCodec.deserialize(BsonBinary.from(bytes!));
+    return (json['a'] as List?)?.length ?? 0;
   }
 
   /// What each page's image shows when read from the file it uses.
@@ -65,14 +84,10 @@ void main() {
   Future<List<String>> contentsOnDisk() async =>
       pageContents(await EditorCoreInfo.loadFromFilePath(notePath));
 
-  int assetFileCount() {
-    var count = 0;
-    while (FileManager.getFile('$notePath${Editor.extension}.$count')
-        .existsSync()) {
-      count++;
-    }
-    return count;
-  }
+  int assetFileCount() => FileManager.assetPathsOf(
+    notePath + Editor.extension,
+    includePreview: false,
+  ).length;
 
   test('adding an image before the others keeps them intact', () async {
     await saveNewNote(['<svg>a</svg>', '<svg>b</svg>', '<svg>c</svg>']);
@@ -139,20 +154,32 @@ void main() {
     note.dispose();
   });
 
-  test('assets nothing uses any more are removed', () async {
+  test('saved inside the note; old files go once nothing reads them', () async {
     await saveNewNote(['<svg>a</svg>', '<svg>b</svg>', '<svg>c</svg>']);
     expect(assetFileCount(), 3);
 
-    // The next time the note is opened, nothing refers to the deleted asset.
+    // While open, its images read the old files: they stay.
     var note = await EditorCoreInfo.loadFromFilePath(notePath);
     note.pages.removeAt(2);
     await note.saveToFile(currentPageIndex: null);
+    expect(assetFileCount(), 3);
+    expect(await inlineAssetCount(), 2);
     note.dispose();
+
+    // Opened again, it reads only itself: the old files are removed.
     note = await EditorCoreInfo.loadFromFilePath(notePath);
     await note.saveToFile(currentPageIndex: null);
-
+    expect(assetFileCount(), 0);
     expect(await contentsOnDisk(), ['<svg>a</svg>', '<svg>b</svg>']);
-    expect(assetFileCount(), 2);
+    note.dispose();
+  });
+
+  test('a new note never writes asset files', () async {
+    final note = EditorCoreInfo(filePath: notePath);
+    note.pages.add(EditorPage(images: [svg(note, '<svg>a</svg>')]));
+    await note.saveToFile(currentPageIndex: null);
+    expect(assetFileCount(), 0);
+    expect(await contentsOnDisk(), ['<svg>a</svg>']);
     note.dispose();
   });
 
@@ -164,9 +191,40 @@ void main() {
     await note.saveToFile(currentPageIndex: null);
 
     expect(await contentsOnDisk(), ['<svg>a</svg>', '<svg>a</svg>']);
-    expect(assetFileCount(), 1);
+    expect(await inlineAssetCount(), 1);
     note.dispose();
   });
+
+  test(
+    'old asset files with gaps move and are deleted with the note',
+    () async {
+      final path = notePath + Editor.extension;
+      await FileManager.writeFile(path, [1], awaitWrite: true);
+      for (final suffix in ['.0', '.2', '.5', '.p']) {
+        await FileManager.writeFile('$path$suffix', [2], awaitWrite: true);
+      }
+      // Another note whose name starts the same isn't touched.
+      await FileManager.writeFile('${notePath}x${Editor.extension}.0', [
+        3,
+      ], awaitWrite: true);
+      expect(FileManager.assetPathsOf(path), hasLength(4));
+
+      final movedNote = '${notePath}moved';
+      final moved = await FileManager.moveFile(
+        path,
+        movedNote + Editor.extension,
+      );
+      expect(FileManager.assetPathsOf(path), isEmpty);
+      expect(FileManager.assetPathsOf(moved), hasLength(4));
+      expect(
+        FileManager.getFile('${notePath}x${Editor.extension}.0').existsSync(),
+        isTrue,
+      );
+
+      await FileManager.deleteFile(moved);
+      expect(FileManager.assetPathsOf(moved), isEmpty);
+    },
+  );
 
   test('an archive (.sba) still numbers its assets from 0', () async {
     await saveNewNote(['<svg>a</svg>', '<svg>b</svg>']);
@@ -177,6 +235,57 @@ void main() {
     expect(assets.length, 1);
     expect(String.fromCharCodes(await assets.getBytes(0)), '<svg>b</svg>');
     note.dispose();
+  });
+
+  group('PDFs', () {
+    PdfEditorImage pdf(EditorCoreInfo note, Uint8List bytes, int page) =>
+        PdfEditorImage(
+          id: note.nextImageId++,
+          assetCache: note.assetCache,
+          pdfBytes: bytes,
+          pdfFile: null,
+          pdfPage: page,
+          pageIndex: page,
+          pageSize: const Size(100, 100),
+          onMoveImage: null,
+          onDeleteImage: null,
+          onMiscChange: null,
+          naturalSize: const Size(100, 100),
+        );
+
+    test('kept inside the note, one document for all its pages', () async {
+      final bytes = Uint8List.fromList(List.generate(1000, (i) => i % 251));
+      final other = Uint8List.fromList([1, 2, 3]);
+      var note = EditorCoreInfo(filePath: notePath);
+      for (var i = 0; i < 3; i++) {
+        note.pages.add(EditorPage(backgroundImage: pdf(note, bytes, i)));
+      }
+      note.pages.add(EditorPage(backgroundImage: pdf(note, other, 0)));
+      List<PdfEditorImage> pdfs() => [
+        // (Loading adds an empty page at the end.)
+        for (final page in note.pages)
+          if (page.backgroundImage case final PdfEditorImage image) image,
+      ];
+      String key(int page) => pdfs()[page].documentKey;
+      expect(key(1), key(0));
+      expect(key(2), key(0));
+      expect(key(3), isNot(key(0)));
+
+      await note.saveToFile(currentPageIndex: null);
+      expect(assetFileCount(), 0);
+      expect(await inlineAssetCount(), 2);
+      note.dispose();
+
+      note = await EditorCoreInfo.loadFromFilePath(notePath);
+      expect(
+        [for (final image in pdfs()) image.pdfBytes],
+        [bytes, bytes, bytes, other],
+      );
+      expect([for (final image in pdfs()) image.pdfPage], [0, 1, 2, 0]);
+      expect(key(1), key(0));
+      expect(key(3), isNot(key(0)));
+      note.dispose();
+    });
   });
 
   tearDownAll(() async {

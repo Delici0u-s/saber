@@ -418,28 +418,11 @@ class FileManager {
     broadcastFileWrite(FileOperationType.write, toPath);
 
     if (alsoMoveAssets && !assetFileRegex.hasMatch(fromPath)) {
-      final assets = <String>[];
-      for (int assetNumber = 0; true; assetNumber++) {
-        final assetFile = getFile('$fromPath.$assetNumber');
-        if (assetFile.existsSync()) {
-          assets.add('$assetNumber');
-        } else {
-          break;
-        }
-      }
-      {
-        const assetNumber = 'p';
-        final assetFile = getFile('$fromPath.$assetNumber');
-        if (assetFile.existsSync()) {
-          assets.add(assetNumber);
-        }
-      }
-
       await Future.wait([
-        for (final assetNumber in assets)
+        for (final assetPath in assetPathsOf(fromPath))
           moveFile(
-            '$fromPath.$assetNumber',
-            '$toPath.$assetNumber',
+            assetPath,
+            toPath + assetPath.substring(fromPath.length),
             replaceExistingFile: replaceExistingFile,
           ),
       ]);
@@ -465,24 +448,35 @@ class FileManager {
     broadcastFileWrite(FileOperationType.delete, filePath);
 
     if (alsoDeleteAssets && !assetFileRegex.hasMatch(filePath)) {
-      final assets = <int>[];
-      for (int assetNumber = 0; true; assetNumber++) {
-        final assetFile = getFile('$filePath.$assetNumber');
-        if (assetFile.existsSync()) {
-          assets.add(assetNumber);
-        } else {
-          break;
-        }
-      }
-
-      final previewFile = getFile('$filePath.p');
       await Future.wait([
-        for (final assetNumber in assets)
-          deleteFile('$filePath.$assetNumber', alsoDeleteAssets: false),
-        if (previewFile.existsSync())
-          deleteFile('$filePath.p', alsoDeleteAssets: false),
+        for (final assetPath in assetPathsOf(filePath))
+          deleteFile(assetPath, alsoDeleteAssets: false),
       ]);
     }
+  }
+
+  /// The files next to the note at [filePath] that belong to it: its
+  /// numbered asset files (e.g. `note.sbn2.3`), and its preview (`.p`) if
+  /// [includePreview]. Found by listing the folder, since the numbers may
+  /// have gaps.
+  static List<String> assetPathsOf(
+    String filePath, {
+    bool includePreview = true,
+  }) {
+    filePath = _sanitisePath(filePath);
+    final directory = getFile(filePath).parent;
+    if (!directory.existsSync()) return const [];
+    final name = filePath.substring(filePath.lastIndexOf('/') + 1);
+    final suffix = RegExp(includePreview ? r'^\.(\d+|p)$' : r'^\.\d+$');
+    final parent = filePath.substring(0, filePath.lastIndexOf('/') + 1);
+    return [
+      for (final entity in directory.listSync())
+        if (entity is File)
+          if (p.basename(entity.path) case final fileName
+              when fileName.startsWith(name) &&
+                  suffix.hasMatch(fileName.substring(name.length)))
+            parent + fileName,
+    ];
   }
 
   static Future removeUnusedAssets(

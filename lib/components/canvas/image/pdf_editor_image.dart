@@ -137,11 +137,21 @@ class PdfEditorImage extends EditorImage {
 
     assert(id != -1, 'id must be set before firstLoad is called');
     _pdfDocument.value ??= await assetCache.pdfDocumentCache.load(
-      pdfFile?.path ?? 'inline_pdf_$id.pdf',
+      documentKey,
       pdfBytes: pdfBytes,
     );
     await _pdfDocument.value!.pages[pdfPage].ensureLoaded();
   }
+
+  /// Names the PDF in [AssetCache.pdfDocumentCache]: its file, or for one
+  /// held in memory, the same name for every page showing it, so the
+  /// document is opened once.
+  @visibleForTesting
+  String get documentKey =>
+      pdfFile?.path ??
+      (_bytesKeys[pdfBytes!] ??= 'inline_pdf_${_nextKey++}.pdf');
+  static final _bytesKeys = Expando<String>('PdfEditorImage.documentKey');
+  static var _nextKey = 0;
 
   @override
   Future<void> loadIn() async => await super.loadIn();

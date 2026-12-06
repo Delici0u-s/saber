@@ -74,6 +74,9 @@
 > - **Scribble to erase works more often:** zigzagging up and down across a word counts, and it
 >   erases lines that stick out of the scribble when it crosses them back and forth.
 >   While you scribble, what it will erase fades, so you know before lifting the pen.
+> - **Pictures and PDFs are stored inside the note file**, not in numbered files next to it
+>   (`note.sbn2.0`, …) that could get lost; an imported PDF is copied in, not read from where it
+>   was picked. Older notes move their files in after they're next opened and saved.
 > - **Log paper:** semi-log either way or log-log, 1–6 decades per page.
 > - **Exact page patterns:** spacing in mm with decimals, where the first line and column start,
 >   margins without pattern, and a print scale for PDF exports (note menu → *Pattern layout*).
