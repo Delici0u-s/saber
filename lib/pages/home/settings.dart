@@ -624,6 +624,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   icon: FontAwesomeIcons.shapes,
                   pref: stows.holdToShapeDelay,
                   options: [
+                    const ToggleButtonsOption(250, Text('0.25s')),
                     const ToggleButtonsOption(500, Text('0.5s')),
                     const ToggleButtonsOption(1000, Text('1s')),
                     ToggleButtonsOption(
