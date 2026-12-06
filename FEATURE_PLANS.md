@@ -843,4 +843,4 @@ stays hidden under the toolbar there.
 10. ~~Rotating a page (section 15)~~ (built)
 11. Section 16 (2026-11-15, 2026-12-06): the bugs 16a (Recent), 16k (undo of deleted
     pictures), 16m (handles outside the page), 16n (zooming out) and 16j (scribble to erase)
-    first (all done; 16a waits for your `--verbose` logs); 16l built, then your choice among 16b–16i and 16l
+    first (all done; 16a waits for your `--verbose` logs); 16l built; 16b–16h built 2026-12-06; 16i waits for your choice
