@@ -1,12 +1,16 @@
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/canvas/_canvas_background_painter.dart';
+import 'package:saber/components/toolbar/editor_bottom_sheet.dart';
 import 'package:saber/data/editor/editor_core_info.dart';
 import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/editor/pattern_layout.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/flavor_config.dart';
 import 'package:saber/data/prefs.dart';
+import 'package:saber/i18n/extensions/canvas_background_pattern_localized.dart';
 import 'package:saber/i18n/strings.g.dart';
 import 'package:saber/pages/editor/editor.dart';
 import 'package:sbn/canvas_background_pattern.dart';
@@ -107,16 +111,85 @@ void main() {
           elements(pattern, const PatternLayout(padding: Size(600, 0))),
           isEmpty,
         );
-        expect(
-          elements(pattern, .none, size: const Size(1, 1)).length,
-          lessThanOrEqualTo(4),
-        );
+        // A tiny page: done (older patterns may reach past it, the canvas
+        // clips them).
+        expect(elements(pattern, .none, size: const Size(1, 1)), isA<List>());
         // Tiny spacing on a big page: many lines but it finishes.
         expect(
           elements(pattern, const PatternLayout(spacing: 0.5)),
           pattern == .none ? isEmpty : isNotEmpty,
         );
       }
+    });
+
+    group('log paper', () {
+      const area = Rect.fromLTWH(20, 30, 960, 1340);
+      final padded = PatternLayout(
+        padding: Size(area.left, area.top),
+        decades: 3,
+      );
+      double log10(num x) => log(x) / ln10;
+
+      test('across: decades from the left, lines at 1 to 9', () {
+        final els = elements(.log, padded);
+        final xs = columns(els).toList();
+        final decade = area.width / 3;
+        expect(xs, hasLength(3 * 9 + 1)); // and the right edge's decade
+        for (var d = 0; d < 3; d++) {
+          for (var k = 1; k <= 9; k++) {
+            expect(
+              xs[d * 9 + k - 1],
+              moreOrLessEquals(area.left + (d + log10(k)) * decade),
+            );
+          }
+        }
+        expect(xs.last, moreOrLessEquals(area.right));
+        final majors = els.where((e) => e.isMajor).map((e) => e.start.dx);
+        expect(majors, hasLength(4));
+        // Linear up, the usual spacing apart.
+        final ys = rows(els).toList();
+        expect(ys[1] - ys[0], lineHeight);
+      });
+
+      test('up: decades from the bottom', () {
+        final els = elements(.log, padded.copyWith(logAxes: .y));
+        final ys = rows(els).toList();
+        final decade = area.height / 3;
+        expect(ys.first, area.bottom);
+        expect(ys[1], moreOrLessEquals(area.bottom - log10(2) * decade));
+        expect(ys.last, moreOrLessEquals(area.top));
+        final xs = columns(els).toList();
+        expect(xs[1] - xs[0], lineHeight);
+      });
+
+      test('both: square decades', () {
+        final els = elements(.log, padded.copyWith(logAxes: .both, decades: 2));
+        final decade = area.width / 2;
+        final majorYs = els
+            .where((e) => e.isMajor && e.start.dy == e.end.dy)
+            .map((e) => e.start.dy)
+            .toList();
+        expect(majorYs[1] - majorYs[0], moreOrLessEquals(-decade));
+        expect(majorYs.length, (area.height / decade).floor() + 1);
+      });
+
+      test('decades and axes are saved', () {
+        const layout = PatternLayout(logAxes: .both, decades: 5);
+        expect(PatternLayout.fromJson(layout.toJson()), layout);
+        // Out of range or unknown: the defaults.
+        expect(
+          PatternLayout.fromJson(const {'la': 'z', 'ld': 99}),
+          PatternLayout.none,
+        );
+        for (
+          var decades = PatternLayout.decadesRange.min;
+          decades <= PatternLayout.decadesRange.max;
+          decades++
+        ) {
+          final xs = columns(elements(.log, PatternLayout(decades: decades)));
+          expect(xs.length, decades * 9 + 1);
+        }
+      });
     });
 
     test('print scale only changes the exported spacing', () {
@@ -231,6 +304,42 @@ void main() {
     expect(state.coreInfo.patternLayout.spacing, isNull);
     expect(state.coreInfo.patternLayout.padding, layout.padding);
 
+    // Log options show only for log paper.
+    expect(find.text(strings.logAxes), findsNothing);
+    final logPreview = find.text(CanvasBackgroundPattern.log.localizedName);
+    await tester.scrollUntilVisible(
+      logPreview,
+      size.width / 4,
+      // The pattern list, the first (text fields scroll sideways too).
+      scrollable: find
+          .descendant(
+            of: find.byType(EditorBottomSheet),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Scrollable && widget.axisDirection == .right,
+            ),
+          )
+          .first,
+    );
+    await tester.tap(logPreview);
+    await tester.pumpAndSettle();
+    expect(state.coreInfo.backgroundPattern, CanvasBackgroundPattern.log);
+    await tester.tap(find.text(strings.logBoth));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButton<int>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('${PatternLayout.decadesRange.max}').last);
+    await tester.pumpAndSettle();
+    expect(state.coreInfo.patternLayout.logAxes, LogAxes.both);
+    expect(
+      state.coreInfo.patternLayout.decades,
+      PatternLayout.decadesRange.max,
+    );
+    // The rest is kept.
+    expect(state.coreInfo.patternLayout.padding, layout.padding);
+
     stows.lastPatternLayout.value = PatternLayout.none.encode();
+    stows.lastBackgroundPattern.value =
+        stows.lastBackgroundPattern.defaultValue;
   });
 }

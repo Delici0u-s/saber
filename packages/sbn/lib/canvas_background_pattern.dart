@@ -38,7 +38,13 @@ enum CanvasBackgroundPattern(
   tablature('tablature'),
 
   /// Cornell notes
-  cornell('cornell');
+  cornell('cornell'),
+
+  /// Logarithmic paper: one or both axes logarithmic, see
+  /// `PatternLayout.logAxes` in Saber. Older versions draw no pattern.
+  ///
+  /// Last, since settings store patterns by index.
+  log('log', requiresClipping: true);
 
   static CanvasBackgroundPattern fromName(String? name) {
     return values.firstWhere(

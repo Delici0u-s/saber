@@ -454,6 +454,11 @@ editor:
       marginLeftRight: Margin left and right
       marginTopBottom: Margin top and bottom
       printScale: Print scale
+      logAxes: Log axes
+      logX: Across
+      logY: Up
+      logBoth: Both
+      decades: Decades per page
       printScaleDescription: If your printer shrinks pages to fit its margins (e.g. 0.97), exported PDFs space the pattern that much wider, so it prints at its size. 1 for none.
     backgroundImageFit: Background image fit
     backgroundPattern: Background pattern
@@ -474,6 +479,7 @@ editor:
       staffs: Staffs
       tablature: Tablature
       cornell: Cornell
+      log: Log paper
   photoPdfError:
     title: Error
     message: "PDF files cannot be added as image. Use \"@:editor.menu.import > PDF\" for that."

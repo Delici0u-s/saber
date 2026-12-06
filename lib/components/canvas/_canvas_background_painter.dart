@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/data/editor/pattern_layout.dart';
@@ -42,8 +44,6 @@ class CanvasBackgroundPainter extends CustomPainter {
     paint.color = backgroundColor.withInversion(invert);
     canvas.drawRect(canvasRect, paint);
 
-    paint.strokeWidth = lineThickness.toDouble();
-
     if (backgroundPattern.requiresClipping) {
       canvas.save();
       canvas.clipRect(canvasRect);
@@ -61,6 +61,9 @@ class CanvasBackgroundPainter extends CustomPainter {
         paint.color = primaryColor.withValues(alpha: preview ? 0.5 : 0.2);
       }
 
+      paint.strokeWidth = element.isMajor
+          ? lineThickness * PatternElement.majorWidthFactor
+          : lineThickness.toDouble();
       if (element.isLine) {
         canvas.drawLine(element.start, element.end, paint);
       } else {
@@ -240,8 +243,77 @@ class CanvasBackgroundPainter extends CustomPainter {
         for (final y in steps(area.top + spacing * 5, bottom)) {
           yield PatternElement(Offset(cues, y), Offset(right, y), isLine: true);
         }
+      case .log:
+        yield* _logElements(area, layout, spacing: spacing, start: start);
     }
   }
+
+  /// [CanvasBackgroundPattern.log] paper in [area]: logarithmic axes (see
+  /// [PatternLayout.logAxes]) with lines at 1 to 9 of each decade, the
+  /// decades [PatternElement.isMajor], counted from the left and from the
+  /// bottom; linear axes [spacing] apart from [start], like a grid.
+  static Iterable<PatternElement> _logElements(
+    Rect area,
+    PatternLayout layout, {
+    required double spacing,
+    required Offset start,
+  }) sync* {
+    final axes = layout.logAxes;
+    final decade = axes.logX
+        ? area.width / layout.decades
+        : area.height / layout.decades;
+
+    /// Positions from 0 up to [length], at log10(1..9) of each [decade],
+    /// and whether each is a decade.
+    Iterable<(double, bool)> logSteps(double length) sync* {
+      for (var d = 0; ; d++) {
+        for (var k = 1; k <= 9; k++) {
+          final at = (d + log(k) / ln10) * decade;
+          // A little slack, so the last decade's edge isn't lost to rounding.
+          if (at > length + _edgeSlack) return;
+          yield (min(at, length), k == 1);
+        }
+      }
+    }
+
+    /// Positions [spacing] apart from [from] to [to], counted from [from].
+    Iterable<(double, bool)> linearSteps(double from, double to) sync* {
+      for (var i = 0; from + i * spacing <= to; i++) {
+        yield (from + i * spacing, false);
+      }
+    }
+
+    final columns = axes.logX
+        ? [
+            for (final (x, major) in logSteps(area.width))
+              (area.left + x, major),
+          ]
+        : [...linearSteps(area.left + start.dx % spacing, area.right)];
+    final rows = axes.logY
+        ? [
+            for (final (y, major) in logSteps(area.height))
+              (area.bottom - y, major),
+          ]
+        : [...linearSteps(area.top + start.dy % spacing, area.bottom)];
+
+    for (final (x, major) in columns) {
+      yield PatternElement(
+        Offset(x, area.top),
+        Offset(x, area.bottom),
+        isMajor: major,
+      );
+    }
+    for (final (y, major) in rows) {
+      yield PatternElement(
+        Offset(area.left, y),
+        Offset(area.right, y),
+        isMajor: major,
+      );
+    }
+  }
+
+  /// How far past the edge a log line may land and still be drawn on it.
+  static const _edgeSlack = 1e-6;
 }
 
 class PatternElement {
@@ -253,10 +325,17 @@ class PatternElement {
   /// Whether this should use a secondary color
   final bool secondaryColor;
 
+  /// Whether this is a main line (e.g. a decade on log paper), drawn
+  /// [majorWidthFactor] times as thick.
+  final bool isMajor;
+
+  static const majorWidthFactor = 2.0;
+
   const new(
     this.start,
     this.end, {
     this.isLine = true,
     this.secondaryColor = false,
+    this.isMajor = false,
   });
 }

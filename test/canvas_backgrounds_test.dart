@@ -66,6 +66,10 @@ void _testPatternWithLineHeight(
       );
     }
 
+    // Log paper is spaced logarithmically and fills the page: see
+    // pattern_layout_test.dart.
+    if (pattern == .log) return;
+
     // Check we have 2 lineHeights of space at the top
     for (final element in elements) {
       if (element.secondaryColor) return; // ignore secondary elements
@@ -145,6 +149,8 @@ void _testPatternWithLineHeight(
 }
 
 void _testRtlPattern(CanvasBackgroundPattern pattern) {
+  // Log paper's lines bunch up towards each decade's end on purpose.
+  if (pattern == .log) return;
   test("'$pattern'", () {
     const size = Size(1000, 1000);
 

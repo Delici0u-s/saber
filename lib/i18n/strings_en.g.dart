@@ -2012,6 +2012,21 @@ class Translations$editor$menu$patternLayout$en {
 	/// en: 'Print scale'
 	String get printScale => 'Print scale';
 
+	/// en: 'Log axes'
+	String get logAxes => 'Log axes';
+
+	/// en: 'Across'
+	String get logX => 'Across';
+
+	/// en: 'Up'
+	String get logY => 'Up';
+
+	/// en: 'Both'
+	String get logBoth => 'Both';
+
+	/// en: 'Decades per page'
+	String get decades => 'Decades per page';
+
 	/// en: 'If your printer shrinks pages to fit its margins (e.g. 0.97), exported PDFs space the pattern that much wider, so it prints at its size. 1 for none.'
 	String get printScaleDescription => 'If your printer shrinks pages to fit its margins (e.g. 0.97), exported PDFs space the pattern that much wider, so it prints at its size. 1 for none.';
 }
@@ -2068,4 +2083,7 @@ class Translations$editor$menu$bgPatterns$en {
 
 	/// en: 'Cornell'
 	String get cornell => 'Cornell';
+
+	/// en: 'Log paper'
+	String get log => 'Log paper';
 }

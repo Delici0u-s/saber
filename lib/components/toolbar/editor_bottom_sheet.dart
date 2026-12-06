@@ -246,6 +246,12 @@ class _EditorBottomSheetState extends State<EditorBottomSheet> {
                 },
               ),
             ),
+            if (widget.coreInfo.backgroundPattern == .log)
+              _LogPatternOptions(
+                layout: widget.coreInfo.patternLayout,
+                setPatternLayout: (layout) =>
+                    setState(() => widget.setPatternLayout(layout)),
+              ),
             const SizedBox(height: 16),
             Text(
               t.editor.menu.lineHeight,
@@ -598,4 +604,55 @@ class _NumberFieldState extends State<_NumberField> {
       },
     ),
   );
+}
+
+/// [PatternLayout.logAxes] and [PatternLayout.decades], for log paper.
+class _LogPatternOptions extends StatelessWidget {
+  const new({required this.layout, required this.setPatternLayout});
+
+  final PatternLayout layout;
+  final ValueChanged<PatternLayout> setPatternLayout;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = t.editor.menu.patternLayout;
+    const range = PatternLayout.decadesRange;
+    return Padding(
+      padding: const .only(top: 8),
+      child: Wrap(
+        spacing: 16,
+        runSpacing: 8,
+        crossAxisAlignment: .center,
+        children: [
+          Text(strings.logAxes),
+          SegmentedButton<LogAxes>(
+            segments: [
+              for (final (axes, label) in [
+                (LogAxes.x, strings.logX),
+                (LogAxes.y, strings.logY),
+                (LogAxes.both, strings.logBoth),
+              ])
+                ButtonSegment(value: axes, label: Text(label)),
+            ],
+            selected: {layout.logAxes},
+            onSelectionChanged: (selected) =>
+                setPatternLayout(layout.copyWith(logAxes: selected.single)),
+          ),
+          Text(strings.decades),
+          DropdownButton<int>(
+            value: layout.decades,
+            items: [
+              for (var decades = range.min; decades <= range.max; decades++)
+                DropdownMenuItem(value: decades, child: Text('$decades')),
+            ],
+            onChanged: (decades) {
+              if (decades != null) {
+                setPatternLayout(layout.copyWith(decades: decades));
+              }
+            },
+          ),
+        ],
+      ),
+    );
+  }
 }

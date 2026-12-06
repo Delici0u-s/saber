@@ -656,7 +656,7 @@ spacing rounded, so older Saber and typed text keep working.
   while typing.
 - Staff, tablature and Cornell patterns use the spacing and margins but not the start point.
 
-### 16f. Logarithmic pattern (S–M)
+### 16f. ~~Logarithmic pattern~~ (built 2026-12-06, as recommended)
 
 - **Plan:** a new pattern, *log paper*: semi-log (log x, linear y), log-log, and the other
   semi-log (linear x, log y), with a chosen number of decades across the page (1–5) and the
@@ -664,6 +664,13 @@ spacing rounded, so older Saber and typed text keep working.
 - **Question:** which of the three do you need, and should the decade count be a setting?
   *Recommended:* all three as one pattern with a *Log axes* choice; decades per page as a
   number next to the spacing.
+
+**Built:** a *Log paper* pattern. While it's selected, the menu shows *Log axes* (across, up,
+both) and *Decades per page* (1–6). Lines are at 1–9 of each decade, with the decades twice
+as thick, counted from the left and from the bottom. With both axes, the decades up the page
+are as tall as they are wide. A linear axis uses the spacing, like a grid. The page margins
+apply. Stored in the note's pattern layout (`la`, `ld`). Older Saber shows these notes
+without a pattern.
 
 ### 16g. ~~Pattern side padding~~ (built 2026-12-06, with 16e)
 

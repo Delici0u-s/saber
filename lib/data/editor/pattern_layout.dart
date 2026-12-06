@@ -1,18 +1,37 @@
 import 'dart:convert';
 import 'dart:ui';
 
+import 'package:sbn/canvas_background_pattern.dart';
+
 /// Where a note's background pattern (see [EditorCoreInfo.backgroundPattern])
 /// is drawn, beyond its spacing ([EditorCoreInfo.lineHeight]): exactly, in
 /// page units (see [EditorPage.unitsToMm]).
 ///
 /// Saved in the note only where it differs from how older versions draw
 /// the pattern, so they draw it as before.
+/// Which axes of [CanvasBackgroundPattern.log] paper are logarithmic.
+enum LogAxes {
+  /// Logarithmic across, linear up (semi-log).
+  x,
+
+  /// Linear across, logarithmic up (semi-log).
+  y,
+
+  /// Both logarithmic (log-log).
+  both;
+
+  bool get logX => this != y;
+  bool get logY => this != x;
+}
+
 class PatternLayout {
   const new({
     this.spacing,
     this.start,
     this.padding = Size.zero,
     this.printScale = 1,
+    this.logAxes = .x,
+    this.decades = defaultDecades,
   });
 
   /// The exact spacing between lines, or null for the note's whole-unit
@@ -32,6 +51,19 @@ class PatternLayout {
   /// exported pages get a pattern this much wider apart, so it prints at
   /// its size. 1 for none.
   final double printScale;
+
+  /// For [CanvasBackgroundPattern.log] paper: which axes are logarithmic.
+  final LogAxes logAxes;
+
+  /// For [CanvasBackgroundPattern.log] paper: how many decades (see [decadesRange])
+  /// fit across the page, or up it if only that axis is logarithmic. With
+  /// both, decades up the page are as tall as they are wide.
+  final int decades;
+
+  static const defaultDecades = 3;
+
+  /// The fewest and most [decades] accepted.
+  static const decadesRange = (min: 1, max: 6);
 
   static const none = PatternLayout();
 
@@ -59,21 +91,26 @@ class PatternLayout {
     Offset? start,
     Size? padding,
     double? printScale,
+    LogAxes? logAxes,
+    int? decades,
   }) => PatternLayout(
     spacing: spacing ?? this.spacing,
     start: start ?? this.start,
     padding: padding ?? this.padding,
     printScale: printScale ?? this.printScale,
+    logAxes: logAxes ?? this.logAxes,
+    decades: decades ?? this.decades,
   );
 
   /// The same, without an exact [spacing] (e.g. when a whole-unit spacing
   /// is picked).
-  PatternLayout withoutSpacing() =>
-      PatternLayout(start: start, padding: padding, printScale: printScale);
-
-  /// The same, at the usual [start].
-  PatternLayout withoutStart() =>
-      PatternLayout(spacing: spacing, padding: padding, printScale: printScale);
+  PatternLayout withoutSpacing() => PatternLayout(
+    start: start,
+    padding: padding,
+    printScale: printScale,
+    logAxes: logAxes,
+    decades: decades,
+  );
 
   /// The note's JSON fields for this layout (none for [PatternLayout.none]).
   Map<String, Object> toJson() => {
@@ -81,6 +118,8 @@ class PatternLayout {
     if (start case final start?) 'po': [start.dx, start.dy],
     if (padding != Size.zero) 'pp': [padding.width, padding.height],
     if (printScale != 1) 'ps': printScale,
+    if (logAxes != none.logAxes) 'la': logAxes.name,
+    if (decades != none.decades) 'ld': decades,
   };
 
   /// The layout in a note's [json] (see [toJson]).
@@ -95,6 +134,13 @@ class PatternLayout {
       start: offset(json['po']),
       padding: padding == null ? Size.zero : Size(padding.dx, padding.dy),
       printScale: (json['ps'] as num?)?.toDouble() ?? 1,
+      logAxes: LogAxes.values.asNameMap()[json['la']] ?? none.logAxes,
+      decades: switch (json['ld']) {
+        final int decades
+            when decades >= decadesRange.min && decades <= decadesRange.max =>
+          decades,
+        _ => none.decades,
+      },
     );
   }
 
@@ -116,8 +162,11 @@ class PatternLayout {
       other.spacing == spacing &&
       other.start == start &&
       other.padding == padding &&
-      other.printScale == printScale;
+      other.printScale == printScale &&
+      other.logAxes == logAxes &&
+      other.decades == decades;
 
   @override
-  int get hashCode => Object.hash(spacing, start, padding, printScale);
+  int get hashCode =>
+      Object.hash(spacing, start, padding, printScale, logAxes, decades);
 }
