@@ -420,21 +420,15 @@ editor:
     delete: Delete
     duplicate: Duplicate
     thickness: Thickness
-    more: More
-    divide: Divide…
+    divide: Divide into equal parts
     divideUnavailable: Divide (select one line or box)
-    array: Repeat…
-    divideTitle: Divide into equal parts
+    array: Repeat side by side
     parts: Parts
     columns: Columns
     rows: Rows
-    arrayTitle: Repeat side by side
-    count: How many in all
+    count: In all
     direction: Direction
-    right: Right
-    down: Down
     gap: Gap
-    apply: Done
   shapes:
     corner: Corner
     smooth: Smooth

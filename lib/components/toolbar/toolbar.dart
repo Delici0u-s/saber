@@ -24,6 +24,7 @@ import 'package:saber/components/toolbar/selection_bar.dart';
 import 'package:saber/components/toolbar/shapes_bar.dart';
 import 'package:saber/components/toolbar/size_picker.dart';
 import 'package:saber/components/toolbar/toolbar_button.dart';
+import 'package:saber/data/editor/divide_and_array.dart';
 import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/extensions/color_extensions.dart';
 import 'package:saber/data/prefs.dart';
@@ -63,8 +64,7 @@ class Toolbar extends StatefulWidget {
     this.restyleSelection,
     required this.finishSelectionThickness,
     required this.deleteSelection,
-    required this.divideSelection,
-    required this.repeatSelection,
+    required this.selectionAdditions,
     required this.exportAsSba,
     required this.exportAsPdf,
     required this.exportAsPng,
@@ -112,11 +112,8 @@ class Toolbar extends StatefulWidget {
   final VoidCallback finishSelectionThickness;
   final VoidCallback deleteSelection;
 
-  /// See [SelectionBar.divideSelection].
-  final VoidCallback? divideSelection;
-
-  /// See [SelectionBar.repeatSelection].
-  final VoidCallback repeatSelection;
+  /// See [SelectionBar.additions].
+  final SelectionAdditions selectionAdditions;
 
   final Future Function(BuildContext)? exportAsSba;
   final Future Function(BuildContext)? exportAsPdf;
@@ -750,8 +747,7 @@ class _ToolbarState extends State<Toolbar> {
                   .selectMode => SelectModal(setTool: widget.setTool),
                   .select => SelectionBar(
                     duplicateSelection: widget.duplicateSelection,
-                    divideSelection: widget.divideSelection,
-                    repeatSelection: widget.repeatSelection,
+                    additions: widget.selectionAdditions,
                     changeThickness: widget.changeSelectionThickness,
                     finishThickness: widget.finishSelectionThickness,
                     deleteSelection: widget.deleteSelection,

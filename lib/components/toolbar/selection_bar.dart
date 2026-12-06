@@ -4,12 +4,14 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/theming/adaptive_icon.dart';
 import 'package:saber/components/toolbar/size_picker.dart';
+import 'package:saber/components/number_field.dart';
 import 'package:saber/data/editor/divide_and_array.dart';
+import 'package:saber/data/editor/pattern_layout.dart';
 import 'package:saber/data/extensions/axis_extensions.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/i18n/strings.g.dart';
 
-class SelectionBar extends StatelessWidget {
+class SelectionBar extends StatefulWidget {
   final VoidCallback duplicateSelection;
   final VoidCallback deleteSelection;
 
@@ -18,12 +20,8 @@ class SelectionBar extends StatelessWidget {
   final ValueChanged<double> changeThickness;
   final VoidCallback finishThickness;
 
-  /// Divides the selected line or box into equal parts, or null if the
-  /// selection isn't one (see [Divisible]).
-  final VoidCallback? divideSelection;
-
-  /// Repeats the selection side by side (see [arrayOffsets]).
-  final VoidCallback repeatSelection;
+  /// Dividing and repeating the selection.
+  final SelectionAdditions additions;
 
   const new({
     super.key,
@@ -31,73 +29,202 @@ class SelectionBar extends StatelessWidget {
     required this.deleteSelection,
     required this.changeThickness,
     required this.finishThickness,
-    required this.divideSelection,
-    required this.repeatSelection,
+    required this.additions,
   });
+
+  @override
+  State<SelectionBar> createState() => _SelectionBarState();
+}
+
+/// What the bar shows options for instead of its buttons.
+enum _Adding { divide, repeat }
+
+class _SelectionBarState extends State<SelectionBar> {
+  _Adding? _adding;
+
+  /// What's being divided, from when dividing started.
+  Divisible? _divisible;
+  var _divide = SelectionAdditions.defaultDivide;
+  var _repeat = SelectionAdditions.defaultRepeat;
+
+  void _start(_Adding adding) {
+    setState(() => _adding = adding);
+    switch (adding) {
+      case .divide:
+        _divisible = widget.additions.divisible;
+        _divide = SelectionAdditions.defaultDivide;
+        widget.additions.previewDivide(_divide);
+      case .repeat:
+        _repeat = SelectionAdditions.defaultRepeat;
+        widget.additions.previewRepeat(_repeat);
+    }
+  }
+
+  void _finish({required bool keep}) {
+    widget.additions.finish(keep: keep);
+    setState(() => _adding = null);
+  }
+
+  void _setDivide(DivideOptions divide) {
+    setState(() => _divide = divide);
+    widget.additions.previewDivide(divide);
+  }
+
+  void _setRepeat(RepeatOptions repeat) {
+    setState(() => _repeat = repeat);
+    widget.additions.previewRepeat(repeat);
+  }
+
+  @override
+  void dispose() {
+    // The selection ended: what's shown stays.
+    if (_adding != null) widget.additions.finish(keep: true);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final axis = stows.editorToolbarAlignment.value.axis.opposite;
+    final strings = t.editor.selectionBar;
     final buttonStyle = TextButton.styleFrom(
       foregroundColor: ColorScheme.of(context).secondary,
       backgroundColor: Colors.transparent,
       shape: const CircleBorder(),
     );
-    return Flex(
-      direction: axis,
-      mainAxisAlignment: .center,
-      mainAxisSize: .min,
-      children: [
+    final children = switch (_adding) {
+      null => [
         IconButton(
-          onPressed: duplicateSelection,
+          onPressed: widget.duplicateSelection,
           style: buttonStyle,
-          tooltip: t.editor.selectionBar.duplicate,
+          tooltip: strings.duplicate,
           icon: const AdaptiveIcon(
             icon: Icons.content_copy,
             cupertinoIcon: CupertinoIcons.doc_on_clipboard,
           ),
         ),
         IconButton(
-          onPressed: deleteSelection,
+          onPressed: widget.deleteSelection,
           style: buttonStyle,
-          tooltip: t.editor.selectionBar.delete,
+          tooltip: strings.delete,
           icon: const AdaptiveIcon(
             icon: Icons.delete,
             cupertinoIcon: CupertinoIcons.delete,
           ),
         ),
+        IconButton(
+          onPressed: widget.additions.divisible != null
+              ? () => _start(.divide)
+              : null,
+          style: buttonStyle,
+          tooltip: widget.additions.divisible != null
+              ? strings.divide
+              : strings.divideUnavailable,
+          icon: const Icon(Icons.calendar_view_week),
+        ),
+        IconButton(
+          onPressed: () => _start(.repeat),
+          style: buttonStyle,
+          tooltip: strings.array,
+          icon: const Icon(Icons.dynamic_feed),
+        ),
         _ThicknessSlider(
           axis: axis,
-          change: changeThickness,
-          finish: finishThickness,
-        ),
-        // Less used actions, in a menu.
-        PopupMenuButton<VoidCallback>(
-          tooltip: t.editor.selectionBar.more,
-          icon: Icon(
-            Icons.more_horiz,
-            color: ColorScheme.of(context).secondary,
-          ),
-          onSelected: (action) => action(),
-          itemBuilder: (context) => [
-            PopupMenuItem(
-              value: divideSelection,
-              enabled: divideSelection != null,
-              child: Text(
-                divideSelection != null
-                    ? t.editor.selectionBar.divide
-                    : t.editor.selectionBar.divideUnavailable,
-              ),
-            ),
-            PopupMenuItem(
-              value: repeatSelection,
-              child: Text(t.editor.selectionBar.array),
-            ),
-          ],
+          change: widget.changeThickness,
+          finish: widget.finishThickness,
         ),
       ],
+      .divide => [
+        _count(
+          _divisible is DivisibleBox ? strings.columns : strings.parts,
+          _divide.parts,
+          Divisible.partsRange,
+          (parts) => _setDivide((parts: parts, rows: _divide.rows)),
+        ),
+        if (_divisible is DivisibleBox)
+          _count(
+            strings.rows,
+            _divide.rows,
+            Divisible.partsRange,
+            (rows) => _setDivide((parts: _divide.parts, rows: rows)),
+          ),
+        ..._finishButtons,
+      ],
+      .repeat => [
+        _count(
+          strings.count,
+          _repeat.count,
+          arrayCountRange,
+          (count) => _setRepeat((
+            count: count,
+            direction: _repeat.direction,
+            gapMm: _repeat.gapMm,
+          )),
+        ),
+        IconButton(
+          tooltip: strings.direction,
+          icon: Icon(switch (_repeat.direction) {
+            .right => Icons.arrow_forward,
+            .down => Icons.arrow_downward,
+          }),
+          onPressed: () => _setRepeat((
+            count: _repeat.count,
+            direction: switch (_repeat.direction) {
+              .right => .down,
+              .down => .right,
+            },
+            gapMm: _repeat.gapMm,
+          )),
+        ),
+        NumberStepper(
+          label: strings.gap,
+          suffix: 'mm',
+          value: _repeat.gapMm,
+          step: PatternLayout.mmStep,
+          min: 0,
+          decimals: 1,
+          onChanged: (gapMm) => _setRepeat((
+            count: _repeat.count,
+            direction: _repeat.direction,
+            gapMm: gapMm,
+          )),
+        ),
+        ..._finishButtons,
+      ],
+    };
+    return Flex(
+      direction: axis,
+      mainAxisAlignment: .center,
+      mainAxisSize: .min,
+      children: children,
     );
   }
+
+  Widget _count(
+    String label,
+    int value,
+    ({int min, int max}) range,
+    ValueChanged<int> onChanged,
+  ) => NumberStepper(
+    label: label,
+    value: value.toDouble(),
+    step: 1,
+    min: range.min.toDouble(),
+    max: range.max.toDouble(),
+    onChanged: (value) => onChanged(value.round()),
+  );
+
+  List<Widget> get _finishButtons => [
+    IconButton(
+      tooltip: t.common.cancel,
+      icon: const Icon(Icons.close),
+      onPressed: () => _finish(keep: false),
+    ),
+    IconButton(
+      tooltip: t.common.done,
+      icon: const Icon(Icons.check),
+      onPressed: () => _finish(keep: true),
+    ),
+  ];
 }
 
 /// A slider from [_minFactor] to [_maxFactor] times the selection's

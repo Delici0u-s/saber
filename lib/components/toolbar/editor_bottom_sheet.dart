@@ -477,6 +477,9 @@ class _PatternLayoutSection extends StatelessWidget {
         NumberField(
           label: strings.spacing,
           suffix: 'mm',
+          step: PatternLayout.mmStep,
+          min: PatternLayout.spacingRangeMm.min,
+          max: PatternLayout.spacingRangeMm.max,
           value: mm(spacing),
           onChanged: (value) {
             const range = PatternLayout.spacingRangeMm;
@@ -488,6 +491,8 @@ class _PatternLayoutSection extends StatelessWidget {
         NumberField(
           label: strings.fromTop,
           suffix: 'mm',
+          step: PatternLayout.mmStep,
+          min: 0,
           value: mm(start.dy),
           onChanged: (value) => setPatternLayout(
             layout.copyWith(start: Offset(start.dx, units(value))),
@@ -496,6 +501,8 @@ class _PatternLayoutSection extends StatelessWidget {
         NumberField(
           label: strings.fromLeft,
           suffix: 'mm',
+          step: PatternLayout.mmStep,
+          min: 0,
           value: mm(start.dx),
           onChanged: (value) => setPatternLayout(
             layout.copyWith(start: Offset(units(value), start.dy)),
@@ -504,6 +511,8 @@ class _PatternLayoutSection extends StatelessWidget {
         NumberField(
           label: strings.marginLeftRight,
           suffix: 'mm',
+          step: PatternLayout.mmStep,
+          min: 0,
           value: mm(layout.padding.width),
           onChanged: (value) {
             if (value >= 0) {
@@ -518,6 +527,8 @@ class _PatternLayoutSection extends StatelessWidget {
         NumberField(
           label: strings.marginTopBottom,
           suffix: 'mm',
+          step: PatternLayout.mmStep,
+          min: 0,
           value: mm(layout.padding.height),
           onChanged: (value) {
             if (value >= 0) {
@@ -534,6 +545,9 @@ class _PatternLayoutSection extends StatelessWidget {
           helper: strings.printScaleDescription,
           value: layout.printScale,
           decimals: _PrintableAreaDialog.scaleDecimals,
+          step: PatternLayout.printScaleStep,
+          min: PatternLayout.printScaleRange.min,
+          max: PatternLayout.printScaleRange.max,
           suffixIcon: IconButton(
             icon: const Icon(Icons.calculate_outlined),
             tooltip: strings.printableArea.open,
@@ -673,6 +687,8 @@ class _PrintableAreaDialogState extends State<_PrintableAreaDialog> {
   ) => NumberField(
     label: label,
     suffix: 'mm',
+    step: PatternLayout.mmStep,
+    min: 0,
     value: value,
     onChanged: (value) {
       if (value >= 0) setState(() => margins = withValue(value));
@@ -695,6 +711,8 @@ class _PrintableAreaDialogState extends State<_PrintableAreaDialog> {
               NumberField(
                 label: strings.paperWidth,
                 suffix: 'mm',
+                step: PatternLayout.mmStep,
+                min: 0,
                 value: paper.width,
                 onChanged: (value) =>
                     setState(() => paper = Size(value, paper.height)),
@@ -702,6 +720,8 @@ class _PrintableAreaDialogState extends State<_PrintableAreaDialog> {
               NumberField(
                 label: strings.paperHeight,
                 suffix: 'mm',
+                step: PatternLayout.mmStep,
+                min: 0,
                 value: paper.height,
                 onChanged: (value) =>
                     setState(() => paper = Size(paper.width, value)),

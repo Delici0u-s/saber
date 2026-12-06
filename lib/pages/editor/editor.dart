@@ -33,7 +33,6 @@ import 'package:saber/components/theming/adaptive_icon.dart';
 import 'package:saber/components/theming/dynamic_material_app.dart';
 import 'package:saber/components/theming/saber_theme.dart';
 import 'package:saber/components/toolbar/color_bar.dart';
-import 'package:saber/components/toolbar/divide_and_array_dialogs.dart';
 import 'package:saber/components/toolbar/editor_bottom_sheet.dart';
 import 'package:saber/components/toolbar/editor_page_manager.dart';
 import 'package:saber/components/toolbar/toolbar.dart';
@@ -1406,85 +1405,134 @@ class EditorState extends State<Editor> {
     return null;
   }
 
-  /// Divides the selected line or box into equal parts, asking how many;
-  /// the new lines join the selection.
-  Future<void> _divideSelection() async {
-    final divisible = _divisibleSelection;
-    if (divisible == null || coreInfo.readOnly) return;
-    final lines = await showDivideDialog(context, divisible);
-    if (lines == null || lines.isEmpty || !mounted) return;
-    if (_divisibleSelection?.stroke != divisible.stroke) return;
-    _addToSelection(divisible.strokesFor(lines), const []);
+  /// The selection before dividing or repeating it, while that's shown
+  /// (see [SelectionAdditions]), and what was added for it.
+  ({
+    Select select,
+    List<Stroke> strokes,
+    List<EditorImage> images,
+    Divisible? divisible,
+  })?
+  _additionBase;
+  EditorHistoryItem? _addition;
+
+  /// The selection as it was before [_addition], which is removed (with its
+  /// undo step, if that's still the last).
+  void _removeAddition() {
+    final (base, addition) = (_additionBase, _addition);
+    _addition = null;
+    if (base == null || addition == null) return;
+    if (!identical(history.lastChange, addition)) return;
+    history.dropLast();
+    final page = coreInfo.pages[addition.pageIndex];
+    for (final stroke in addition.strokes) {
+      page.strokes.remove(stroke);
+    }
+    for (final image in addition.images) {
+      page.images.remove(image);
+    }
+    base.select.selectResult = base.select.selectResult.copyWith(
+      strokes: base.strokes,
+      images: base.images,
+    );
+    _fitSelectionBox(base.select);
+    page.redrawStrokes();
   }
 
-  /// Repeats the selection side by side, asking how many times, which way
-  /// and how far apart; the copies join the selection.
-  Future<void> _repeatSelection() async {
+  /// Shows [strokes] and [images] added to the selection as it was when
+  /// dividing or repeating started, instead of what was shown before.
+  void _showAddition(
+    List<Stroke> Function(List<Stroke> strokes, Divisible? divisible) strokes,
+    List<EditorImage> Function(List<EditorImage> images) images,
+  ) {
     if (coreInfo.readOnly) return;
     final Select select = currentTool as Select;
     if (!select.doneSelecting) return;
-    final selected = select.selectResult;
-    final bounds = SelectionBox.boundsOf(selected.strokes, selected.images);
-    if (bounds == null) return;
-    final array = await showArrayDialog(context);
-    if (array == null ||
-        !mounted ||
-        !identical(select.selectResult, selected)) {
-      return;
-    }
-    final offsets = arrayOffsets(
-      bounds: bounds,
-      count: array.count,
-      direction: array.direction,
-      gap: array.gap,
-    );
-    _addToSelection(
-      [
-        for (final offset in offsets)
-          for (final stroke in selected.strokes) stroke.copy()..shift(offset),
-      ],
-      [
-        for (final offset in offsets)
-          for (final image in selected.images)
-            image.copy()
-              ..id = coreInfo.nextImageId++
-              ..dstRect = image.dstRect.shift(offset),
-      ],
-    );
-  }
-
-  /// Puts [strokes] and [images] on the selection's page and in the
-  /// selection, as one step to undo.
-  void _addToSelection(List<Stroke> strokes, List<EditorImage> images) {
-    final Select select = currentTool as Select;
     setState(() {
+      _removeAddition();
+      final base = _additionBase ??= (
+        select: select,
+        strokes: select.selectResult.strokes,
+        images: select.selectResult.images,
+        divisible: Divisible.of(
+          select.selectResult.strokes,
+          select.selectResult.images,
+        ),
+      );
+      final newStrokes = strokes(base.strokes, base.divisible);
+      final newImages = images(base.images);
+      if (newStrokes.isEmpty && newImages.isEmpty) return;
       final result = select.selectResult;
       final page = coreInfo.pages[result.pageIndex];
-      for (final stroke in strokes) {
+      for (final stroke in newStrokes) {
         stroke.pageIndex = result.pageIndex;
         page.insertStroke(stroke);
       }
-      for (final image in images) {
+      for (final image in newImages) {
         image.pageIndex = result.pageIndex;
         page.images.add(image);
       }
       select.selectResult = result.copyWith(
-        strokes: [...result.strokes, ...strokes],
-        images: [...result.images, ...images],
+        strokes: [...base.strokes, ...newStrokes],
+        images: [...base.images, ...newImages],
       );
       _fitSelectionBox(select);
       page.redrawStrokes();
       history.recordChange(
-        EditorHistoryItem(
+        _addition = EditorHistoryItem(
           type: .draw,
           pageIndex: result.pageIndex,
-          strokes: strokes,
-          images: images,
+          strokes: newStrokes,
+          images: newImages,
         ),
       );
       autosaveAfterDelay();
     });
   }
+
+  late final _selectionAdditions = (
+    previewDivide: (DivideOptions options) => _showAddition(
+      (_, divisible) => switch (divisible) {
+        final DivisibleLine line => line.strokesFor(line.marks(options.parts)),
+        final DivisibleBox box => box.strokesFor(
+          box.lines(columns: options.parts, rows: options.rows),
+        ),
+        null => const [],
+      },
+      (_) => const [],
+    ),
+    previewRepeat: (RepeatOptions options) {
+      List<Offset> offsets(List<Stroke> strokes, List<EditorImage> images) {
+        final bounds = SelectionBox.boundsOf(strokes, images);
+        if (bounds == null) return const [];
+        return arrayOffsets(
+          bounds: bounds,
+          count: options.count,
+          direction: options.direction,
+          gap: EditorPage.mmToExactUnits(options.gapMm),
+        );
+      }
+
+      _showAddition(
+        (strokes, _) => [
+          for (final offset in offsets(strokes, _additionBase!.images))
+            for (final stroke in strokes) stroke.copy()..shift(offset),
+        ],
+        (images) => [
+          for (final offset in offsets(_additionBase!.strokes, images))
+            for (final image in images)
+              image.copy()
+                ..id = coreInfo.nextImageId++
+                ..dstRect = image.dstRect.shift(offset),
+        ],
+      );
+    },
+    finish: ({required bool keep}) {
+      if (!keep) setState(_removeAddition);
+      _additionBase = null;
+      _addition = null;
+    },
+  );
 
   void _deleteSelection() {
     final Select select = currentTool as Select;
@@ -3078,10 +3126,12 @@ class EditorState extends State<Editor> {
           finishSelectionThickness: _finishSelectionThickness,
           duplicateSelection: () => _selectionOwner._duplicateSelection(),
           deleteSelection: () => _selectionOwner._deleteSelection(),
-          divideSelection: _selectionOwner._divisibleSelection == null
-              ? null
-              : () => _selectionOwner._divideSelection(),
-          repeatSelection: () => _selectionOwner._repeatSelection(),
+          selectionAdditions: SelectionAdditions(
+            divisible: _selectionOwner._divisibleSelection,
+            previewDivide: _selectionOwner._selectionAdditions.previewDivide,
+            previewRepeat: _selectionOwner._selectionAdditions.previewRepeat,
+            finish: _selectionOwner._selectionAdditions.finish,
+          ),
           setColor: (color) {
             setState(() {
               updateColorBar(color);

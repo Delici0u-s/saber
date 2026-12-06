@@ -1,7 +1,13 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 /// A field for a decimal number (a comma works as the decimal point too),
 /// set when what's typed is a number.
+///
+/// With a [step], it can also be changed without the keyboard: with its
+/// − and + buttons, or by dragging across it sideways (a step per
+/// [NumberStepping.dragPerStep]).
 class NumberField extends StatefulWidget {
   const new({
     super.key,
@@ -12,6 +18,9 @@ class NumberField extends StatefulWidget {
     this.helper,
     this.suffixIcon,
     this.decimals = defaultDecimals,
+    this.step,
+    this.min,
+    this.max,
   });
 
   final String label;
@@ -23,6 +32,12 @@ class NumberField extends StatefulWidget {
   /// Decimals shown.
   final int decimals;
 
+  /// How much − and + (and dragging) change the value, or null for neither.
+  final double? step;
+
+  /// The range − and + (and dragging) keep to.
+  final double? min, max;
+
   static const defaultDecimals = 2;
 
   @override
@@ -30,49 +45,333 @@ class NumberField extends StatefulWidget {
 }
 
 class _NumberFieldState extends State<NumberField> {
-  late final _controller = TextEditingController(text: _format(widget.value));
-
-  String _format(double value) => value
-      .toStringAsFixed(widget.decimals)
-      .replaceFirst(RegExp(r'\.?0+$'), '');
+  late final _controller = TextEditingController(
+    text: formatNumber(widget.value, widget.decimals),
+  );
 
   @override
   void didUpdateWidget(NumberField oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Changed elsewhere (not by typing here).
-    if (double.tryParse(_controller.text.replaceAll(',', '.')) !=
-        widget.value) {
-      final text = _format(widget.value);
-      if (double.tryParse(text) != double.tryParse(_controller.text)) {
-        _controller.text = text;
-      }
+    _showValue(_controller, widget.value, widget.decimals);
+  }
+
+  final _focusNode = FocusNode();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  NumberStepping? get _stepping => switch (widget.step) {
+    final step? => NumberStepping(
+      value: widget.value,
+      step: step,
+      min: widget.min,
+      max: widget.max,
+      onChanged: widget.onChanged,
+    ),
+    null => null,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final stepping = _stepping;
+    final field = TextField(
+      controller: _controller,
+      focusNode: _focusNode,
+      // Dragging sideways changes the value instead.
+      scrollPhysics: stepping == null
+          ? null
+          : const NeverScrollableScrollPhysics(),
+      keyboardType: const .numberWithOptions(decimal: true),
+      decoration: InputDecoration(
+        labelText: widget.label,
+        suffixText: widget.suffix,
+        suffixIcon: stepping == null ? widget.suffixIcon : null,
+        helperText: widget.helper,
+        helperMaxLines: 3,
+      ),
+      onChanged: (text) {
+        final value = parseNumber(text);
+        if (value != null) widget.onChanged(value);
+      },
+    );
+    return Padding(
+      padding: const .symmetric(vertical: 4),
+      child: stepping == null
+          ? field
+          // The buttons beside the field, which ignores the pointer until
+          // tapped (see [NumberStepping.draggable]).
+          : Row(
+              children: [
+                stepping.button(context, -1),
+                Expanded(
+                  child: stepping.draggable(field, focusNode: _focusNode),
+                ),
+                stepping.button(context, 1),
+                ?widget.suffixIcon,
+              ],
+            ),
+    );
+  }
+}
+
+/// A small number with − and + either side, for a toolbar: drag across it
+/// sideways to change it too, or tap it to type.
+class NumberStepper extends StatefulWidget {
+  const new({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+    required this.step,
+    this.min,
+    this.max,
+    this.decimals = 0,
+    this.suffix,
+  });
+
+  final String label;
+  final double value;
+  final ValueChanged<double> onChanged;
+  final double step;
+  final double? min, max;
+  final int decimals;
+  final String? suffix;
+
+  @override
+  State<NumberStepper> createState() => _NumberStepperState();
+}
+
+class _NumberStepperState extends State<NumberStepper> {
+  late final _controller = TextEditingController(
+    text: formatNumber(widget.value, widget.decimals),
+  );
+
+  @override
+  void didUpdateWidget(NumberStepper oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _showValue(_controller, widget.value, widget.decimals);
+  }
+
+  final _focusNode = FocusNode();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final stepping = NumberStepping(
+      value: widget.value,
+      step: widget.step,
+      min: widget.min,
+      max: widget.max,
+      onChanged: widget.onChanged,
+    );
+    final style = TextTheme.of(context).bodyLarge!;
+    // As wide as its widest value.
+    final widest = [widget.value, ?widget.min, ?widget.max]
+        .map((value) => formatNumber(value, widget.decimals))
+        .reduce((a, b) => a.length >= b.length ? a : b);
+    final painter = TextPainter(
+      text: TextSpan(text: widest, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final colorScheme = ColorScheme.of(context);
+    return Column(
+      mainAxisSize: .min,
+      children: [
+        Text(
+          widget.label,
+          style: TextStyle(
+            color: colorScheme.onSurface.withValues(alpha: 0.8),
+            fontSize: 10,
+            height: 1,
+          ),
+        ),
+        Row(
+          mainAxisSize: .min,
+          children: [
+            stepping.button(context, -1),
+            stepping.draggable(
+              SizedBox(
+                width: painter.width + painter.height,
+                child: TextField(
+                  controller: _controller,
+                  focusNode: _focusNode,
+                  // Dragging sideways changes the value instead.
+                  scrollPhysics: const NeverScrollableScrollPhysics(),
+                  textAlign: .center,
+                  style: style,
+                  keyboardType: .numberWithOptions(
+                    decimal: widget.decimals > 0,
+                  ),
+                  decoration: InputDecoration(
+                    isCollapsed: true,
+                    border: InputBorder.none,
+                    suffixText: widget.suffix,
+                  ),
+                  onChanged: (text) {
+                    final value = parseNumber(text);
+                    if (value != null) widget.onChanged(stepping.clamp(value));
+                  },
+                ),
+              ),
+              focusNode: _focusNode,
+            ),
+            stepping.button(context, 1),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Changing [value] by [step]s, within [min] and [max]: buttons, and
+/// dragging sideways.
+class NumberStepping {
+  const new({
+    required this.value,
+    required this.step,
+    required this.onChanged,
+    this.min,
+    this.max,
+  });
+
+  final double value, step;
+  final double? min, max;
+  final ValueChanged<double> onChanged;
+
+  /// How far a drag goes for a step, in logical pixels.
+  static const dragPerStep = 12.0;
+
+  double clamp(double value) =>
+      math.min(math.max(value, min ?? value), max ?? value);
+
+  /// [value] moved by [steps], onto a whole number of steps.
+  double stepped(int steps) => clamp(((value / step).round() + steps) * step);
+
+  /// A − (for [direction] -1) or + button.
+  Widget button(BuildContext context, int direction) {
+    final next = stepped(direction);
+    return IconButton(
+      visualDensity: .compact,
+      icon: Icon(direction < 0 ? Icons.remove : Icons.add),
+      onPressed: next == value ? null : () => onChanged(next),
+    );
+  }
+
+  /// [child], a field typed in with [focusNode], changed by dragging
+  /// across it sideways. A tap starts typing.
+  Widget draggable(Widget child, {required FocusNode focusNode}) =>
+      _DragToStep(stepping: this, focusNode: focusNode, child: child);
+}
+
+class _DragToStep extends StatefulWidget {
+  const new({
+    required this.stepping,
+    required this.focusNode,
+    required this.child,
+  });
+
+  final NumberStepping stepping;
+  final FocusNode focusNode;
+  final Widget child;
+
+  @override
+  State<_DragToStep> createState() => _DragToStepState();
+}
+
+class _DragToStepState extends State<_DragToStep> {
+  /// Where the drag started and the value then.
+  ({double x, double value})? _start;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.focusNode.addListener(_focusChanged);
+  }
+
+  @override
+  void didUpdateWidget(_DragToStep oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.focusNode != widget.focusNode) {
+      oldWidget.focusNode.removeListener(_focusChanged);
+      widget.focusNode.addListener(_focusChanged);
     }
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    widget.focusNode.removeListener(_focusChanged);
     super.dispose();
   }
 
+  void _focusChanged() => setState(() {});
+
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const .symmetric(vertical: 4),
-    child: TextField(
-      controller: _controller,
-      keyboardType: const .numberWithOptions(decimal: true),
-      decoration: InputDecoration(
-        labelText: widget.label,
-        suffixText: widget.suffix,
-        suffixIcon: widget.suffixIcon,
-        helperText: widget.helper,
-        helperMaxLines: 3,
-      ),
-      onChanged: (text) {
-        // A comma for a decimal point too.
-        final value = double.tryParse(text.replaceAll(',', '.'));
-        if (value != null && value.isFinite) widget.onChanged(value);
-      },
-    ),
-  );
+  Widget build(BuildContext context) {
+    // While typing, the field has the pointer to itself. (The same widgets
+    // either way, so the field keeps its state when it's tapped.)
+    final typing = widget.focusNode.hasFocus;
+    return GestureDetector(
+      behavior: .opaque,
+      dragStartBehavior: .down,
+      onTap: typing ? null : widget.focusNode.requestFocus,
+      onHorizontalDragStart: typing
+          ? null
+          : (details) => _start = (
+              x: details.globalPosition.dx,
+              value: widget.stepping.value,
+            ),
+      onHorizontalDragUpdate: typing
+          ? null
+          : (details) {
+              final start = _start;
+              if (start == null) return;
+              final steps =
+                  ((details.globalPosition.dx - start.x) /
+                          NumberStepping.dragPerStep)
+                      .truncate();
+              final value = NumberStepping(
+                value: start.value,
+                step: widget.stepping.step,
+                min: widget.stepping.min,
+                max: widget.stepping.max,
+                onChanged: widget.stepping.onChanged,
+              ).stepped(steps);
+              if (steps != 0 && value != widget.stepping.value) {
+                widget.stepping.onChanged(value);
+              }
+            },
+      onHorizontalDragEnd: (_) => _start = null,
+      onHorizontalDragCancel: () => _start = null,
+      child: IgnorePointer(ignoring: !typing, child: widget.child),
+    );
+  }
+}
+
+/// [value] with at most [decimals] decimals, without trailing zeros.
+String formatNumber(double value, int decimals) => value
+    .toStringAsFixed(decimals)
+    .replaceFirst(RegExp(r'\.0*$|(?<=\.\d*[1-9])0+$'), '');
+
+/// The number in [text] (a comma for a decimal point too), or null.
+double? parseNumber(String text) {
+  final value = double.tryParse(text.trim().replaceAll(',', '.'));
+  return value != null && value.isFinite ? value : null;
+}
+
+/// Shows [value] in [controller] if it was changed elsewhere (not by
+/// typing there).
+void _showValue(TextEditingController controller, double value, int decimals) {
+  if (parseNumber(controller.text) == value) return;
+  controller.text = formatNumber(value, decimals);
 }

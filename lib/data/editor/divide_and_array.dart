@@ -1,14 +1,14 @@
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:saber/components/canvas/_stroke.dart';
 import 'package:saber/components/canvas/image/editor_image.dart';
 import 'package:saber/components/canvas/stroke_shape.dart';
 import 'package:saber/data/tools/pen.dart';
 
-/// A selection that can be divided into equal parts (see [DivisibleLine.marks] and
-/// [DivisibleBox.lines]): a
-/// single straight line, or a single four-cornered box (e.g. a rectangle,
-/// also turned).
+/// A selection that can be divided into equal parts (see
+/// [DivisibleLine.marks] and [DivisibleBox.lines]): a single straight line,
+/// or a single four-cornered box (e.g. a rectangle, also turned).
 sealed class Divisible {
   const new();
 
@@ -91,6 +91,40 @@ class DivisibleBox extends Divisible {
       for (var i = 1; i < rows; i++) (at(a, d, i / rows), at(b, c, i / rows)),
     ];
   }
+}
+
+/// How to divide a [Divisible]: into [parts] (a line's parts, or a box's
+/// columns) and, for a box, [rows].
+typedef DivideOptions = ({int parts, int rows});
+
+/// How to repeat a selection (see [arrayOffsets]): [count] in all,
+/// towards [direction], [gapMm] apart.
+typedef RepeatOptions = ({int count, ArrayDirection direction, double gapMm});
+
+/// Dividing or repeating the selection, shown on the page while its
+/// options change ([previewDivide], [previewRepeat]) until [finish]ed.
+class SelectionAdditions {
+  const new({
+    required this.divisible,
+    required this.previewDivide,
+    required this.previewRepeat,
+    required this.finish,
+  });
+
+  /// What the selection can be divided as, if it can.
+  final Divisible? divisible;
+  final ValueChanged<DivideOptions> previewDivide;
+  final ValueChanged<RepeatOptions> previewRepeat;
+
+  /// Keeps what's shown, or removes it if not [keep].
+  final void Function({required bool keep}) finish;
+
+  static const DivideOptions defaultDivide = (parts: 2, rows: 1);
+  static const RepeatOptions defaultRepeat = (
+    count: 2,
+    direction: ArrayDirection.right,
+    gapMm: 0,
+  );
 }
 
 /// Which way an array of copies goes (see [arrayOffsets]).

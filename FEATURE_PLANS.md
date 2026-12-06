@@ -733,12 +733,16 @@ add more parts. Questions to settle before a design:
   into n equal parts, with marks or lines) and *Array* (repeat the selection n times with a
   spacing), both one-offs; templates per part later.
 
-**Built (you chose A, 2026-12-06), both one-offs:** a *⋯* button in the selection bar with
-- *Divide…*: one selected straight line gets marks across it at n equal steps; one selected
-  four-cornered box (also turned) gets columns × rows of lines between its sides. The new lines
-  look like the stroke divided and join the selection. Greyed out for anything else.
-- *Repeat…*: copies the selection side by side, right or down, n in all, with a gap in mm.
-- One undo step each.
+**Built (you chose A, 2026-12-06), both one-offs; reworked 2026-12-07 after your testing:**
+two buttons in the selection bar (no menu):
+- *Divide into equal parts*: one selected straight line gets marks across it at n equal steps;
+  one selected four-cornered box (also turned) gets columns × rows of lines. The new lines look
+  like the stroke divided. Greyed out for anything else.
+- *Repeat side by side*: copies of the selection, right or down, n in all, with a gap in mm.
+- Either one swaps the bar for its options and shows the result on the page right away, updating
+  as they change; ✓ keeps it (one undo step), ✕ removes it, ending the selection keeps it.
+- Every number (here and in the page menu) has − and + beside it and changes when dragged
+  sideways; tapping it types.
 
 
 ### 16j. ~~Scribble to erase rarely works~~ (improved 2026-12-06, with the fade)

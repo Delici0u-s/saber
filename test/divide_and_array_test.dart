@@ -3,6 +3,7 @@ import 'package:golden_screenshot/golden_screenshot.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/canvas/_stroke.dart';
 import 'package:saber/components/canvas/stroke_shape.dart';
+import 'package:saber/components/number_field.dart';
 import 'package:saber/data/editor/divide_and_array.dart';
 import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
@@ -167,11 +168,14 @@ void main() {
     }
 
     final strings = t.editor.selectionBar;
-    Finder field(String label) => find.widgetWithText(TextField, label);
-    Future<void> menu(String item) async {
-      await tester.tap(find.byTooltip(strings.more));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(item));
+    Finder stepper(String label) => find.ancestor(
+      of: find.text(label),
+      matching: find.byType(NumberStepper),
+    );
+    Future<void> tapIn(Finder stepper, IconData icon) async {
+      await tester.tap(
+        find.descendant(of: stepper, matching: find.byIcon(icon)),
+      );
       await tester.pumpAndSettle();
     }
 
@@ -196,30 +200,65 @@ void main() {
     );
     expect(SelectBox.currentSelect.selectResult.strokes, hasLength(1));
 
-    // Divided into 3 columns and 2 rows: 3 lines more, all selected.
-    await menu(strings.divide);
-    await tester.enterText(field(strings.columns), '3');
-    await tester.enterText(field(strings.rows), '2');
-    await tester.pump();
-    await tester.tap(find.text(strings.apply));
+    // Dividing shows 2 columns at once, on the page and selected.
+    await tester.tap(find.byTooltip(strings.divide));
+    await tester.pumpAndSettle();
+    expect(strokes(), hasLength(2));
+    // + makes 3 columns; dragging across the rows makes 4 rows.
+    await tapIn(stepper(strings.columns), Icons.add);
+    expect(strokes(), hasLength(3));
+    final rows = find.descendant(
+      of: stepper(strings.rows),
+      matching: find.byType(TextField),
+    );
+    await tester.drag(
+      rows,
+      // 3 steps, past the touch slop.
+      const Offset(NumberStepping.dragPerStep * 3.5, 0),
+    );
+    await tester.pumpAndSettle();
+    // 2 columns and 3 rows of lines.
+    expect(strokes(), hasLength(6));
+    expect(SelectBox.currentSelect.selectResult.strokes, hasLength(6));
+    // Dragging doesn't start typing (no keyboard).
+    expect(
+      tester.widget<TextField>(rows).focusNode?.hasFocus ??
+          FocusManager.instance.primaryFocus?.context?.widget is EditableText,
+      isFalse,
+    );
+    // ✕ takes them away again; dividing once more and ✓ keeps them.
+    await tester.tap(find.byTooltip(t.common.cancel));
+    await tester.pumpAndSettle();
+    expect(strokes(), hasLength(1));
+    expect(SelectBox.currentSelect.selectResult.strokes, hasLength(1));
+    await tester.tap(find.byTooltip(strings.divide));
+    await tester.pumpAndSettle();
+    await tapIn(stepper(strings.columns), Icons.add);
+    await tapIn(stepper(strings.rows), Icons.add);
+    await tester.tap(find.byTooltip(t.common.done));
     await tester.pumpAndSettle();
     expect(strokes(), hasLength(4));
     expect(SelectBox.currentSelect.selectResult.strokes, hasLength(4));
 
     // Now not a single box: dividing isn't offered.
-    await tester.tap(find.byTooltip(strings.more));
-    await tester.pumpAndSettle();
-    expect(find.text(strings.divideUnavailable), findsOneWidget);
-    await tester.tapAt(Offset.zero);
-    await tester.pumpAndSettle();
+    expect(find.byTooltip(strings.divideUnavailable), findsOneWidget);
 
     // Repeated 3 times in all, downwards, 5 mm apart.
-    await menu(strings.array);
-    await tester.enterText(field(strings.count), '3');
-    await tester.tap(find.text(strings.down));
-    await tester.enterText(field(strings.gap), '5');
-    await tester.pump();
-    await tester.tap(find.text(strings.apply));
+    await tester.tap(find.byTooltip(strings.array));
+    await tester.pumpAndSettle();
+    expect(strokes(), hasLength(8));
+    await tapIn(stepper(strings.count), Icons.add);
+    await tester.tap(find.byTooltip(strings.direction));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: stepper(strings.gap),
+        matching: find.byType(TextField),
+      ),
+      '5',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(t.common.done));
     await tester.pumpAndSettle();
     expect(strokes(), hasLength(12));
     final step = box.height + 3 + EditorPage.mmToExactUnits(5);

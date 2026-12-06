@@ -73,6 +73,12 @@ class PatternLayout {
   static const spacingRangeMm = (min: 1.0, max: 100.0);
 
   /// The smallest and largest [printScale]s accepted.
+  /// How much − and + change a length in mm in the menus.
+  static const mmStep = 0.5;
+
+  /// How much − and + change [printScale].
+  static const printScaleStep = 0.001;
+
   static const printScaleRange = (min: 0.5, max: 1.5);
 
   /// The [printScale] for a printer that prints [paper] (in mm) only
