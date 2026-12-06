@@ -915,6 +915,7 @@ class EditorState extends State<Editor> {
 
     if (currentTool is Pen) {
       (currentTool as Pen).onDragUpdate(position, currentPressure);
+      _showScribbleErasing(currentTool as Pen, page);
       page.redrawStrokes();
     } else if (currentTool is Eraser) {
       for (final stroke in (currentTool as Eraser).checkForOverlappingStrokes(
@@ -1751,17 +1752,44 @@ class EditorState extends State<Editor> {
     }
   }
 
-  /// Erases the strokes that [stroke], just drawn with [pen] on [page],
-  /// scribbles over, if [Stows.scribbleToErase] is on (see [ScribbleErase]).
-  /// Returns whether it did, and so whether [stroke] is dropped.
-  bool _scribbleErase(Pen pen, Stroke stroke, EditorPage page) {
-    if (!stows.scribbleToErase.value) return false;
+  /// The strokes that [stroke], drawn with [pen] on [page], scribbles over,
+  /// if [Stows.scribbleToErase] is on (see [ScribbleErase]).
+  List<Stroke> _scribbleErased(Pen pen, Stroke stroke, EditorPage page) {
+    if (!stows.scribbleToErase.value) return const [];
     // Only writing pens: scribbling with a highlighter or tape covers
     // things up, and shapes (e.g. from hold to shape) aren't scribbles.
-    if (pen is Highlighter || pen is Tape || pen is ShapePen) return false;
-    if (StrokeShape.of(stroke) != null) return false;
+    if (pen is Highlighter || pen is Tape || pen is ShapePen) return const [];
+    if (StrokeShape.of(stroke) != null) return const [];
+    return ScribbleErase.erasedBy(stroke, page.strokes);
+  }
 
-    final erased = ScribbleErase.erasedBy(stroke, page.strokes);
+  /// How often, at most, [_showScribbleErasing] checks the stroke being
+  /// drawn, since that takes longer the longer the stroke gets.
+  static const _scribbleErasingInterval = Duration(milliseconds: 100);
+  final _sinceScribbleErasingCheck = Stopwatch();
+
+  /// Fades the strokes the stroke being drawn with [pen] on [page] would
+  /// erase if lifted now (see [EditorPage.strokesToBeErased]).
+  void _showScribbleErasing(Pen pen, EditorPage page) {
+    if (!stows.scribbleToErase.value) return;
+    final stroke = Pen.currentStroke;
+    if (stroke == null) return;
+    if (_sinceScribbleErasingCheck.isRunning &&
+        _sinceScribbleErasingCheck.elapsed < _scribbleErasingInterval) {
+      return;
+    }
+    _sinceScribbleErasingCheck
+      ..reset()
+      ..start();
+    page.strokesToBeErased = Set.identity()
+      ..addAll(_scribbleErased(pen, stroke, page));
+  }
+
+  /// Erases the strokes that [stroke], just drawn with [pen] on [page],
+  /// scribbles over (see [_scribbleErased]). Returns whether it did, and so
+  /// whether [stroke] is dropped.
+  bool _scribbleErase(Pen pen, Stroke stroke, EditorPage page) {
+    final erased = _scribbleErased(pen, stroke, page);
     if (erased.isEmpty) return false;
     for (final erasedStroke in erased) {
       page.strokes.remove(erasedStroke);
@@ -1785,6 +1813,10 @@ class EditorState extends State<Editor> {
       return;
     }
     final page = coreInfo.pages[dragPageIndex!];
+    page.strokesToBeErased = const {};
+    _sinceScribbleErasingCheck
+      ..stop()
+      ..reset();
     bool shouldSave = true;
     setState(() {
       if (currentTool is Pen) {

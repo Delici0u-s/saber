@@ -90,6 +90,10 @@ class EditorPage extends ChangeNotifier implements HasSize {
 
   final List<Stroke> strokes;
   final List<LaserStroke> laserStrokes;
+
+  /// The strokes the stroke being drawn would erase if lifted now (see
+  /// [ScribbleErase]), shown faded while it's drawn. Not saved.
+  Set<Stroke> strokesToBeErased = const {};
   final List<EditorImage> images;
   final QuillStruct quill;
 

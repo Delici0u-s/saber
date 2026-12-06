@@ -674,7 +674,7 @@ add more parts. Questions to settle before a design:
   into n equal parts, with marks or lines) and *Array* (repeat the selection n times with a
   spacing), both one-offs; templates per part later.
 
-### 16j. ~~Scribble to erase rarely works~~ (improved 2026-12-06; feedback in 4 still open)
+### 16j. ~~Scribble to erase rarely works~~ (improved 2026-12-06, with the fade)
 
 Your report: it "kinda sucks and rarely works". Likely causes, from the code
 (`tools/scribble_erase.dart`):
@@ -718,7 +718,8 @@ word, and dense ones over a few small marks, that erased nothing.
   an axis through a dot circled over) stays.
 - Over all your notes, 10 strokes would now erase something (4 before), all of them real
   scribbles, and none of the handwriting erases anything.
-- Not done: the fade while scribbling (4). Waiting for your answer.
+- The fade while scribbling (4, you said yes): what the scribble would erase if lifted now is
+  drawn at 30 % opacity, checked at most every 100 ms.
 
 ### 16k. ~~Bug: undo doesn't bring back a deleted picture~~ (fixed 2026-12-06)
 

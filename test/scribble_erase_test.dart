@@ -178,7 +178,10 @@ void main() {
     final center = tester.getCenter(find.byType(Editor));
     Offset onScreen(Offset point) =>
         center + (point - const Offset(200, 300)) / 2;
-    Future<void> draw(List<Offset> points) async {
+    Future<void> draw(
+      List<Offset> points, {
+      void Function()? beforeLift,
+    }) async {
       // In small moves, like a real pen.
       points = [
         for (var i = 0; i < points.length; i++)
@@ -193,6 +196,7 @@ void main() {
         await gesture.moveTo(point);
         await tester.pump(const Duration(milliseconds: 8));
       }
+      beforeLift?.call();
       await gesture.up();
       await tester.pump();
     }
@@ -202,7 +206,11 @@ void main() {
 
     // Off: the scribble is just drawn.
     final scribble = _zigzag(top: 280, step: 6);
-    await draw(scribble);
+    await draw(
+      scribble,
+      beforeLift: () =>
+          expect(state.coreInfo.pages.first.strokesToBeErased, isEmpty),
+    );
     expect(strokes(), hasLength(2));
     state.undo();
     await tester.pump();
@@ -217,7 +225,14 @@ void main() {
     await tester.pump();
     state.currentTool = Pen.currentPen;
 
-    await draw(scribble);
+    // While scribbling, what it will erase is faded; lifting erases it.
+    final line = strokes().single;
+    final page = state.coreInfo.pages.first;
+    await draw(
+      scribble,
+      beforeLift: () => expect(page.strokesToBeErased, {line}),
+    );
+    expect(page.strokesToBeErased, isEmpty);
     expect(strokes(), isEmpty);
     state.undo();
     await tester.pump();

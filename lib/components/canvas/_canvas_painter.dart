@@ -56,6 +56,20 @@ class CanvasPainter extends CustomPainter {
   final double screenScale;
   final TextStyle defaultTextStyle;
 
+  /// How opaque strokes about to be erased are (see
+  /// [EditorPage.strokesToBeErased]).
+  static const toBeErasedOpacity = 0.3;
+
+  /// [EditorPage.strokesToBeErased], while a stroke is drawn on the page.
+  Set<Stroke> get _toBeErased =>
+      currentStroke != null ? page.strokesToBeErased : const {};
+
+  /// [color], faded if [stroke] is about to be erased.
+  Color _fadedIfErased(Stroke stroke, Color color) =>
+      _toBeErased.contains(stroke)
+      ? color.withValues(alpha: color.a * toBeErasedOpacity)
+      : color;
+
   @override
   void paint(Canvas canvas, Size size) {
     final canvasRect = Offset.zero & size;
@@ -112,7 +126,10 @@ class CanvasPainter extends CustomPainter {
         lastColor = color;
       }
 
-      canvas.drawPath(_selectPath(stroke), Paint()..color = color);
+      canvas.drawPath(
+        _selectPath(stroke),
+        Paint()..color = _fadedIfErased(stroke, color),
+      );
     }
 
     if (needToRestoreCanvasLayer) canvas.restore();
@@ -129,6 +146,7 @@ class CanvasPainter extends CustomPainter {
       if (currentSelection?.strokes.contains(stroke) ?? false) {
         color = Color.lerp(color, primaryColor, 0.5)!;
       }
+      color = _fadedIfErased(stroke, color);
 
       paint.color = color;
       paint.shader = null;
@@ -183,7 +201,7 @@ class CanvasPainter extends CustomPainter {
       paintTape(
         canvas,
         _selectPath(stroke),
-        color: stroke.color.withInversion(invert),
+        color: _fadedIfErased(stroke, stroke.color.withInversion(invert)),
         width: stroke.options.size,
         revealed: stroke.tapeRevealed,
         outlineWidth: _outlineWidth / screenScale,
