@@ -163,6 +163,7 @@ class EditorHistoryItem {
     this.replacementImages = const [],
     this.offset,
     this.page,
+    this.pages = const [],
     this.quillChange,
     this.colorChange,
     this.backgroundPatternChange,
@@ -184,6 +185,10 @@ class EditorHistoryItem {
        assert(
          type != .insertPage || page != null,
          'Page must be provided for insertPage',
+       ),
+       assert(
+         (type != .insertPages && type != .deletePages) || pages.isNotEmpty,
+         'Pages must be provided for insertPages and deletePages',
        ),
        assert(
          type != .quillChange || quillChange != null,
@@ -232,6 +237,10 @@ class EditorHistoryItem {
   final List<EditorImage> replacementImages;
   final Rect? offset;
   final EditorPage? page;
+
+  /// For [EditorHistoryItemType.insertPages] and
+  /// [EditorHistoryItemType.deletePages].
+  final List<EditorPage> pages;
   final DocChange? quillChange;
   final Map<Stroke, Change<Color>>? colorChange;
   final Change<CanvasBackgroundPattern>? backgroundPatternChange;
@@ -260,6 +269,7 @@ class EditorHistoryItem {
     List<EditorImage>? replacementImages,
     Rect? offset,
     EditorPage? page,
+    List<EditorPage>? pages,
     DocChange? quillChange,
     Map<Stroke, Change<Color>>? colorChange,
     Change<CanvasBackgroundPattern>? backgroundPatternChange,
@@ -277,6 +287,7 @@ class EditorHistoryItem {
       replacementImages: replacementImages ?? this.replacementImages,
       offset: offset ?? this.offset,
       page: page ?? this.page,
+      pages: pages ?? this.pages,
       quillChange: quillChange ?? this.quillChange,
       colorChange: colorChange ?? this.colorChange,
       backgroundPatternChange:
@@ -294,6 +305,11 @@ enum EditorHistoryItemType {
   eraseArea,
   deletePage,
   insertPage,
+
+  /// Several [EditorHistoryItem.pages] deleted or inserted together from
+  /// [EditorHistoryItem.pageIndex] on (e.g. an imported PDF's).
+  deletePages,
+  insertPages,
   move,
   quillChange,
   quillUndoneChange,

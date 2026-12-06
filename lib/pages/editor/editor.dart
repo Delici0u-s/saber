@@ -532,6 +532,23 @@ class EditorState extends State<Editor> {
             page.updatePageIndex(i);
           }
 
+        case .deletePages:
+          // make sure we already have a (blank/otherwise) page at this index
+          createPage(item.pageIndex - 1);
+          coreInfo.pages.insertAll(item.pageIndex, item.pages);
+          for (var i = item.pageIndex; i < coreInfo.pages.length; ++i) {
+            coreInfo.pages[i].updatePageIndex(i);
+          }
+
+        case .insertPages:
+          coreInfo.pages.removeRange(
+            item.pageIndex,
+            item.pageIndex + item.pages.length,
+          );
+          for (var i = item.pageIndex; i < coreInfo.pages.length; ++i) {
+            coreInfo.pages[i].updatePageIndex(i);
+          }
+
         case .move:
           for (final stroke in item.strokes) {
             stroke.shift(Offset(-item.offset!.left, -item.offset!.top));
@@ -624,6 +641,10 @@ class EditorState extends State<Editor> {
         undo(item.copyWith(type: .insertPage));
       case .insertPage:
         undo(item.copyWith(type: .deletePage));
+      case .deletePages:
+        undo(item.copyWith(type: .insertPages));
+      case .insertPages:
+        undo(item.copyWith(type: .deletePages));
       case .move:
         undo(
           item.copyWith(
@@ -765,20 +786,18 @@ class EditorState extends State<Editor> {
       _historyBeforeStroke = history.lastChange;
     }
 
-    dragPageIndex = pageForGestureAt(details.focalPoint);
-    if (dragPageIndex == null) return false;
+    if (currentTool == Tool.textEditing) return false;
 
-    if (currentTool == Tool.textEditing) {
-      return false;
-    } else if (stows.editorFingerDrawing.value ||
-        currentPointerKind == PointerDeviceKind.stylus ||
-        currentPointerKind == PointerDeviceKind.invertedStylus ||
-        currentPressure != null) {
-      return true;
-    } else {
+    if (!stows.editorFingerDrawing.value &&
+        currentPointerKind != .stylus &&
+        currentPointerKind != .invertedStylus &&
+        currentPressure == null) {
       log.fine('Non-stylus found, rejected stroke');
       return false;
     }
+
+    dragPageIndex = pageForGestureAt(details.focalPoint);
+    return dragPageIndex != null;
   }
 
   static const changePageThreshold = 50.0;
@@ -2792,6 +2811,9 @@ class EditorState extends State<Editor> {
 
   Future<bool> importPdfFromFilePath(String path) async {
     final pdfDocument = await coreInfo.assetCache.pdfDocumentCache.load(path);
+    if (pdfDocument.pages.isEmpty) {
+      return false;
+    }
     if (!mounted) return false;
     final pageNumbers = await choosePdfPages(context, pdfDocument);
     if (pageNumbers == null || !mounted) return false;
@@ -2801,19 +2823,21 @@ class EditorState extends State<Editor> {
     final pdfBytes = await File(path).readAsBytes();
     if (!mounted) return false;
 
-    final emptyPage = coreInfo.pages.removeLast();
-    assert(emptyPage.isEmpty);
+    // insert before the empty page
+    final startPageIndex = coreInfo.pages.length - 1;
+    final newPages = <EditorPage>[];
 
     for (final pageNumber in pageNumbers) {
       final pdfPage = pdfDocument.pages[pageNumber - 1];
       assert(pdfPage.pageNumber >= 1, 'pdfrx page numbers start at 1');
 
-      // resize to [defaultWidth] to keep pen sizes consistent
-      final pageSize = Size(
-        EditorPage.defaultWidth,
-        EditorPage.defaultWidth * pdfPage.height / pdfPage.width,
+      // Resize to a similar size to other pages
+      final pageSize = EditorPage.normalizePageSize(
+        pdfPage.width,
+        pdfPage.height,
       );
 
+      final pageIndex = coreInfo.pages.length - 1;
       final page = EditorPage(
         size: pageSize,
         backgroundImage: PdfEditorImage(
@@ -2821,7 +2845,7 @@ class EditorState extends State<Editor> {
           pdfBytes: pdfBytes,
           pdfFile: null,
           pdfPage: pdfPage.pageNumber - 1,
-          pageIndex: coreInfo.pages.length,
+          pageIndex: pageIndex,
           pageSize: pageSize,
           naturalSize: pdfPage.size,
           onMoveImage: onMoveImage,
@@ -2831,20 +2855,22 @@ class EditorState extends State<Editor> {
           assetCache: coreInfo.assetCache,
         ),
       );
-      coreInfo.pages.add(page);
-      // TODO(adil192): Group multiple pages into one atomic change
-      history.recordChange(
-        EditorHistoryItem(
-          type: .insertPage,
-          pageIndex: coreInfo.pages.length - 1,
-          strokes: const [],
-          images: const [],
-          page: page,
-        ),
-      );
+      coreInfo.pages.insert(pageIndex, page);
+      listenToQuillChanges(page.quill, pageIndex);
+      newPages.add(page);
     }
 
-    coreInfo.pages.add(emptyPage);
+    if (newPages.isEmpty) return false;
+    history.recordChange(
+      EditorHistoryItem(
+        type: .insertPages,
+        pageIndex: startPageIndex,
+        strokes: const [],
+        images: const [],
+        pages: newPages,
+      ),
+    );
+
     if (mounted) setState(() {});
 
     autosaveAfterDelay();
@@ -2967,8 +2993,8 @@ class EditorState extends State<Editor> {
     final colorScheme = ColorScheme.of(context);
     final platform = Theme.of(context).platform;
     final isToolbarVertical =
-        stows.editorToolbarAlignment.value == AxisDirection.left ||
-        stows.editorToolbarAlignment.value == AxisDirection.right;
+        stows.editorToolbarAlignment.value == .left ||
+        stows.editorToolbarAlignment.value == .right;
 
     final Widget canvas = CanvasGestureDetector(
       key: _canvasGestureDetectorKey,
@@ -3021,9 +3047,7 @@ class EditorState extends State<Editor> {
     );
 
     final Widget toolbar = Collapsible(
-      axis: isToolbarVertical
-          ? CollapsibleAxis.horizontal
-          : CollapsibleAxis.vertical,
+      axis: isToolbarVertical ? .horizontal : .vertical,
       collapsed:
           DynamicMaterialApp.isFullscreen &&
           !stows.editorToolbarShowInFullscreen.value,
@@ -3116,16 +3140,21 @@ class EditorState extends State<Editor> {
 
     final Widget body;
     if (isToolbarVertical) {
+      final editorToolbarAlignment = stows.editorToolbarAlignment.value;
       body = Row(
-        textDirection: stows.editorToolbarAlignment.value == AxisDirection.left
-            ? .ltr
-            : .rtl,
+        textDirection: editorToolbarAlignment == .left ? .ltr : .rtl,
         children: [
           toolbar,
           Expanded(
             child: Column(
               children: [
-                Expanded(child: _withSideBySide(_withZoomWindow(canvas))),
+                Expanded(
+                  child: SafeArea(
+                    left: editorToolbarAlignment != .left,
+                    right: editorToolbarAlignment != .right,
+                    child: _withSideBySide(_withZoomWindow(canvas)),
+                  ),
+                ),
                 readonlyBanner,
               ],
             ),
@@ -3133,13 +3162,17 @@ class EditorState extends State<Editor> {
         ],
       );
     } else {
+      final editorToolbarAlignment = stows.editorToolbarAlignment.value;
       body = Column(
-        verticalDirection:
-            stows.editorToolbarAlignment.value == AxisDirection.up
-            ? VerticalDirection.up
-            : VerticalDirection.down,
+        verticalDirection: editorToolbarAlignment == .up ? .up : .down,
         children: [
-          Expanded(child: _withSideBySide(_withZoomWindow(canvas))),
+          Expanded(
+            child: SafeArea(
+              top: editorToolbarAlignment != .up,
+              bottom: editorToolbarAlignment != .down,
+              child: _withSideBySide(_withZoomWindow(canvas)),
+            ),
+          ),
           toolbar,
           readonlyBanner,
         ],
