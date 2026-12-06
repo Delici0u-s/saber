@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:golden_screenshot/golden_screenshot.dart';
+import 'package:saber/components/canvas/hud/canvas_hud.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/flavor_config.dart';
 import 'package:saber/data/prefs.dart';
@@ -130,5 +131,7 @@ void main() {
     await tap();
     await tester.pumpAndSettle();
     expect(state.currentTool, isA<Pen>());
+    // Let the zoom buttons, shown by the taps, hide again.
+    await tester.pump(CanvasHud.hideDelay);
   });
 }

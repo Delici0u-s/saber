@@ -49,6 +49,9 @@ class CanvasHud extends HookWidget {
 
   static const _iconDuration = Duration(milliseconds: 200);
 
+  /// How long the buttons stay after the view last moved (or was woken).
+  static const hideDelay = Duration(seconds: 5);
+
   @override
   Widget build(BuildContext context) {
     /// The opacity of the HUD
@@ -61,10 +64,7 @@ class CanvasHud extends HookWidget {
     void onTransform() {
       opacity.value = 1;
       hideTimer.value?.cancel();
-      hideTimer.value = Timer(
-        const Duration(seconds: 5),
-        () => opacity.value = 0,
-      );
+      hideTimer.value = Timer(hideDelay, () => opacity.value = 0);
     }
 
     useOnListenableChange(transformationController, onTransform);

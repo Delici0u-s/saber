@@ -509,14 +509,18 @@ class Stroke {
     ];
   }
 
+  /// A smooth closed outline through [polygon]: curves through the middles
+  /// of its sides, bending at its points. All the way round, so there's no
+  /// corner where it closes (which showed as a notch on round dots).
   static Path smoothPathFromPolygon(List<Offset> polygon) {
     final path = Path();
-    path.moveTo(polygon.first.dx, polygon.first.dy);
-    for (int i = 1; i < polygon.length - 1; i++) {
-      final p1 = polygon[i];
-      final p2 = polygon[i + 1];
-      final mid = (p1 + p2) / 2;
-      path.quadraticBezierTo(p1.dx, p1.dy, mid.dx, mid.dy);
+    if (polygon.length < 3) return path..addPolygon(polygon, true);
+    Offset mid(int i) => (polygon[i] + polygon[(i + 1) % polygon.length]) / 2;
+    final start = mid(polygon.length - 1);
+    path.moveTo(start.dx, start.dy);
+    for (int i = 0; i < polygon.length; i++) {
+      final end = mid(i);
+      path.quadraticBezierTo(polygon[i].dx, polygon[i].dy, end.dx, end.dy);
     }
     return path..close();
   }
