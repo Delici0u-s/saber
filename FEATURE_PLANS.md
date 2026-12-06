@@ -544,6 +544,25 @@ ellipse axis, snapping); the anchor bar; undo/redo; phone and desktop sizes; man
   from `ScreenDensity` now), with an optional help popup: it shows a line of a given length, you
   measure it with a real ruler and enter what you measured, and the density is worked out from that.
 
+### 14a. Plans (2026-12-07, you confirmed all still apply)
+
+- **Performance on long notes:** measure before changing anything. A generated long note
+  (e.g. 60 pages, a few hundred strokes each, some with a PDF background) opened in a profile
+  build on Linux: frame times while scrolling, zooming, drawing and selecting; then fix the
+  slowest first and measure again. No install on the tablet unless you say so.
+- **Dot gap:** a *Gap* stepper in the pen options, shown when the line style is dotted, dashed or
+  dash-dot. It scales the style's gaps (×0.5 to ×4, default ×1), is kept by the pen for the
+  next stroke and saved with each stroke (older Saber draws the default gaps).
+- **Ruler transparency:** an *Opacity* slider in the ruler's menu (20 % to 100 %, now fixed at
+  85 %), kept as a setting.
+- **Lock the ruler to the note:** a *Pin to page* toggle in the ruler's menu. Pinned, the ruler
+  sits on the page under its middle: it scrolls and zooms with the note, its marks stay true to
+  size on the page (not the screen). Unpinning leaves it where it is on screen.
+- **Faster hold to shape:** add *0.25 s* to the setting's choices (0.25 s, 0.5 s, 1 s, off).
+- **Custom screen density:** the setting has *Auto* and fixed values (96…240). Add *Measure…*:
+  it shows a line that should be 100 mm; you measure it with a real ruler and enter what you
+  get (with − and +), and the density is worked out from that.
+
 ## 16. Requests from 2026-11-15 (plans, for confirmation)
 
 Built straight away that day (bug fix and requested tweak): *auto straighten lines* no longer
