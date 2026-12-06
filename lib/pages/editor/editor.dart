@@ -9,6 +9,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_quill/flutter_quill.dart' as flutter_quill;
 import 'package:keybinder/keybinder.dart';
@@ -154,6 +155,41 @@ class EditorState extends State<Editor> {
 
   final _canvasGestureDetectorKey = GlobalKey<CanvasGestureDetectorState>();
   final _transformationController = TransformationController();
+
+  /// The sizes of what's laid out before the canvas on the toolbar's side,
+  /// when that's the top (see [_keepPageInPlace]).
+  final _sizesBeforeCanvas = <(AxisDirection, String), Size>{};
+
+  /// How far the canvas was from the toolbar's edge (with the toolbar on
+  /// that side) when the view was last kept in place.
+  ({AxisDirection side, double extent})? _canvasOffset;
+
+  /// Moves the view against a change in how far the canvas starts from the
+  /// top (e.g. the toolbar's options opening above it), so the page
+  /// doesn't move on screen. Called while laying out the canvas, after
+  /// what's before it.
+  void _keepPageInPlace(AxisDirection side) {
+    final vertical = side == .up || side == .down;
+    final extent = _sizesBeforeCanvas.entries
+        .where((entry) => entry.key.$1 == side)
+        .fold(
+          0.0,
+          (sum, entry) =>
+              sum + (vertical ? entry.value.height : entry.value.width),
+        );
+    final previous = _canvasOffset;
+    _canvasOffset = (side: side, extent: extent);
+    if (previous == null || previous.side != side) return;
+    final change = extent - previous.extent;
+    if (change == 0) return;
+    _transformationController.value = _transformationController.value.clone()
+      ..leftTranslateByDouble(
+        vertical ? 0.0 : -change,
+        vertical ? -change : 0.0,
+        0,
+        1,
+      );
+  }
 
   /// A straight edge to draw along, toggled in the toolbar.
   final ruler = Ruler();
@@ -3188,13 +3224,34 @@ class EditorState extends State<Editor> {
       ),
     );
 
+    final editorToolbarAlignment = stows.editorToolbarAlignment.value;
+    // What's before the canvas (above it) reports its size, so
+    // the page stays where it is when that grows or shrinks, as it does
+    // when the toolbar is at the bottom or on the right.
+    // (Beside a toolbar on the left, zoomed-out pages are centred across
+    // what's left instead, like beside one on the right.)
+    Widget before(String name, Widget child) =>
+        switch (editorToolbarAlignment) {
+          .up => _ReportSize(
+            onLayout: (size) =>
+                _sizesBeforeCanvas[(editorToolbarAlignment, name)] = size,
+            child: child,
+          ),
+          .down || .left || .right => child,
+        };
+    final keptCanvas = LayoutBuilder(
+      builder: (context, constraints) {
+        _keepPageInPlace(editorToolbarAlignment);
+        return _withSideBySide(_withZoomWindow(canvas));
+      },
+    );
+
     final Widget body;
     if (isToolbarVertical) {
-      final editorToolbarAlignment = stows.editorToolbarAlignment.value;
       body = Row(
         textDirection: editorToolbarAlignment == .left ? .ltr : .rtl,
         children: [
-          toolbar,
+          before('toolbar', toolbar),
           Expanded(
             child: Column(
               children: [
@@ -3202,7 +3259,7 @@ class EditorState extends State<Editor> {
                   child: SafeArea(
                     left: editorToolbarAlignment != .left,
                     right: editorToolbarAlignment != .right,
-                    child: _withSideBySide(_withZoomWindow(canvas)),
+                    child: keptCanvas,
                   ),
                 ),
                 readonlyBanner,
@@ -3212,7 +3269,6 @@ class EditorState extends State<Editor> {
         ],
       );
     } else {
-      final editorToolbarAlignment = stows.editorToolbarAlignment.value;
       body = Column(
         verticalDirection: editorToolbarAlignment == .up ? .up : .down,
         children: [
@@ -3220,11 +3276,11 @@ class EditorState extends State<Editor> {
             child: SafeArea(
               top: editorToolbarAlignment != .up,
               bottom: editorToolbarAlignment != .down,
-              child: _withSideBySide(_withZoomWindow(canvas)),
+              child: keptCanvas,
             ),
           ),
-          toolbar,
-          readonlyBanner,
+          before('toolbar', toolbar),
+          before('banner', readonlyBanner),
         ],
       );
     }
@@ -4031,5 +4087,34 @@ class _SelectionChange {
       ..clear()
       ..addAll(replacements);
     page.redrawStrokes();
+  }
+}
+
+/// [child], telling [onLayout] its size whenever it's laid out.
+class _ReportSize extends SingleChildRenderObjectWidget {
+  const new({required this.onLayout, required super.child});
+
+  final ValueChanged<Size> onLayout;
+
+  @override
+  _RenderReportSize createRenderObject(BuildContext context) =>
+      _RenderReportSize(onLayout);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderReportSize renderObject,
+  ) => renderObject.onLayout = onLayout;
+}
+
+class _RenderReportSize extends RenderProxyBox {
+  _RenderReportSize(this.onLayout);
+
+  ValueChanged<Size> onLayout;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    onLayout(size);
   }
 }
