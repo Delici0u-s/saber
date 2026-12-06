@@ -674,7 +674,7 @@ add more parts. Questions to settle before a design:
   into n equal parts, with marks or lines) and *Array* (repeat the selection n times with a
   spacing), both one-offs; templates per part later.
 
-### 16j. Scribble to erase rarely works (bug/tuning, S–M)
+### 16j. ~~Scribble to erase rarely works~~ (improved 2026-12-06; feedback in 4 still open)
 
 Your report: it "kinda sucks and rarely works". Likely causes, from the code
 (`tools/scribble_erase.dart`):
@@ -705,6 +705,20 @@ Your report: it "kinda sucks and rarely works". Likely causes, from the code
 - **Question:** should it also erase images/text it covers? *Recommended:* no, strokes only (as
   decided in section 6).
 - Bug/tuning work: after collecting the scribbles, straight to code.
+
+**Done (2026-12-06):** instead of collecting scribbles by hand, I ran the recogniser over every
+stroke of a copy of your notes (34 notes, 65 596 strokes) and plotted what it caught. The
+scribbles left in your notes looked like failed attempts: steep zigzags up and down across a
+word, and dense ones over a few small marks, that erased nothing.
+- Recognition: also counts a zigzag *across* the main direction (up and down while moving along
+  a word). Each stretch only has to be 40 % of the height there, and it has to stay steep with at
+  least 6 turns, so "w", "m", "vvv" and "eee" handwriting don't count.
+- Erasing: besides what's mostly inside it, a stroke is erased if at least 30 % of its length is
+  under the scribble *and* the scribble crosses it at least twice. A line it only touches (e.g.
+  an axis through a dot circled over) stays.
+- Over all your notes, 10 strokes would now erase something (4 before), all of them real
+  scribbles, and none of the handwriting erases anything.
+- Not done: the fade while scribbling (4). Waiting for your answer.
 
 ### 16k. ~~Bug: undo doesn't bring back a deleted picture~~ (fixed 2026-12-06)
 
@@ -777,4 +791,4 @@ stays hidden under the toolbar there.
 10. ~~Rotating a page (section 15)~~ (built)
 11. Section 16 (2026-11-15, 2026-12-06): the bugs 16a (Recent), 16k (undo of deleted
     pictures), 16m (handles outside the page), 16n (zooming out) and 16j (scribble to erase)
-    first, then your choice among 16b–16i and 16l
+    first (all done; 16a waits for your `--verbose` logs), then your choice among 16b–16i and 16l

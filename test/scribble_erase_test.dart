@@ -85,6 +85,26 @@ void main() {
       );
     });
 
+    test('up and down across a word, moving along it', () {
+      // Steep zigzags over a word, getting a bit smaller towards the end.
+      List<Offset> across({required int turns, double drift = 6}) => [
+        for (var i = 0; i <= turns; i++)
+          for (var j = 0; j <= 10; j++)
+            Offset(
+              100 + drift * (i + j / 10),
+              100 + (i.isEven ? j / 10 : 1 - j / 10) * (40 - i * 1.5),
+            ),
+      ];
+      expect(ScribbleErase.isScribble(across(turns: 12), 3), isTrue);
+      // A single "w" or "m" is steep too, but has few turns.
+      expect(ScribbleErase.isScribble(across(turns: 3), 3), isFalse);
+      // Moving along a lot per turn is handwriting ("vvvv").
+      expect(
+        ScribbleErase.isScribble(across(turns: 12, drift: 30), 3),
+        isFalse,
+      );
+    });
+
     test('not a wobble smaller than the stroke', () {
       final wobble = _zigzag(left: 100, right: 103, step: 0.5);
       expect(ScribbleErase.isScribble(wobble, 3), isFalse);
@@ -106,6 +126,29 @@ void main() {
       ScribbleErase.erasedBy(_stroke(_zigzag(times: 2)), [covered]),
       isEmpty,
     );
+  });
+
+  test('erases a long line it scribbles across, not one it only touches', () {
+    // A scribble over the middle of a line much longer than it.
+    final crossed = _stroke([const Offset(0, 120), const Offset(420, 130)]);
+    expect(
+      ScribbleErase.erasedBy(_stroke(_zigzag()), [crossed]),
+      isEmpty,
+      reason: 'mostly outside, and the zigzag runs along it',
+    );
+    final steep = _stroke([
+      for (var i = 0; i <= 30; i++)
+        for (var j = 0; j <= 10; j++)
+          Offset(
+            150 + 5 * (i + j / 10),
+            100 + 60 * (i.isEven ? j / 10 : 1 - j / 10),
+          ),
+    ]);
+    final line = _stroke([const Offset(100, 130), const Offset(450, 130)]);
+    expect(ScribbleErase.erasedBy(steep, [line]), [line]);
+    // A line that only pokes into it, crossing once or twice near its end.
+    final poking = _stroke([const Offset(155, 130), const Offset(155, 600)]);
+    expect(ScribbleErase.erasedBy(steep, [poking]), isEmpty);
   });
 
   testGoldens('in the editor, only when turned on, and undoable', (

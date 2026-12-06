@@ -71,6 +71,8 @@
 >   nothing.
 > - **Undo after deleting a selected picture** brings it back (a selection of only pictures
 >   wasn't recorded for undo).
+> - **Scribble to erase works more often:** zigzagging up and down across a word counts, and it
+>   erases lines that stick out of the scribble when it crosses them back and forth.
 > - **Tap to select** a stroke or image with the selection tool; box selection dragged left to right
 >   takes what's completely inside, right to left everything it touches. ([`2ee6acd`](https://github.com/Delici0u-s/saber/commit/2ee6acd1), [`969c959`](https://github.com/Delici0u-s/saber/commit/969c9594))
 > - **Scribble to erase** and **double-tap to switch to the eraser**, both in the settings. ([`8a432da`](https://github.com/Delici0u-s/saber/commit/8a432dab))
