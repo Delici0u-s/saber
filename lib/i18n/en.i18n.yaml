@@ -481,11 +481,13 @@ editor:
       printableArea:
         open: Work out from the printable area
         title: Print scale from the printable area
-        description: "The paper (here the page's size) and the part of it your printer can print on, in mm. Your printer's settings or manual give it, or its margins: e.g. A4 with 3 mm margins is 204 × 291. On Linux, `ipptool -tv ipp://localhost/printers/NAME get-printer-attributes.test | grep media-col-default` shows the margins in hundredths of a mm."
+        description: "The paper (at first the page's size) and the margins your printer can't print on, in mm. Your printer's settings or manual give them. On Linux, `ipptool -tv ipp://localhost/printers/NAME get-printer-attributes.test | grep media-col-default` shows them in hundredths of a mm."
         paperWidth: Paper width
         paperHeight: Paper height
-        printableWidth: Printable width
-        printableHeight: Printable height
+        marginLeft: Left margin
+        marginRight: Right margin
+        marginTop: Top margin
+        marginBottom: Bottom margin
         result: "Print scale: $scale"
         apply: Use this
       printScaleDescription: If your printer shrinks pages to fit its margins (e.g. 0.97), exported PDFs space the pattern that much wider, so it prints at its size. 1 for none.

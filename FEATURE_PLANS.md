@@ -660,7 +660,8 @@ spacing rounded, so older Saber and typed text keep working.
   units and drops an exact spacing.
 - **Differs from the plan:** no *Use as default* button. Like the pattern, spacing and
   thickness already do, the last layout you set is used for new notes (less UI).
-- The print scale widens the pattern in PDF exports only. **Added 2026-12-06:** a calculator
+- The print scale widens the pattern in PDF exports only. **Added 2026-12-06** (margins instead of
+  the printable size since 2026-12-07): a calculator
   button next to it works it out from the paper and the printable area (A4 with 3 mm margins,
   204 × 291 mm, gives 0.9714, which is what your Epson XP-442 reports over IPP). Saber can't
   ask the printer itself (the print plugin doesn't give margins, and Android has no CUPS), so

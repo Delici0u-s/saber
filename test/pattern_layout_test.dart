@@ -365,8 +365,14 @@ void main() {
     final dialog = strings.printableArea;
     await tester.enterText(field(dialog.paperWidth), '210');
     await tester.enterText(field(dialog.paperHeight), '297');
-    await tester.enterText(field(dialog.printableWidth), '204');
-    await tester.enterText(field(dialog.printableHeight), '291');
+    for (final margin in [
+      dialog.marginLeft,
+      dialog.marginRight,
+      dialog.marginTop,
+      dialog.marginBottom,
+    ]) {
+      await tester.enterText(field(margin), '3');
+    }
     await tester.pump();
     await tester.tap(find.text(dialog.apply));
     await tester.pumpAndSettle();

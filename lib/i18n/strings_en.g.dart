@@ -2168,8 +2168,8 @@ class Translations$editor$menu$patternLayout$printableArea$en {
 	/// en: 'Print scale from the printable area'
 	String get title => 'Print scale from the printable area';
 
-	/// en: 'The paper (here the page's size) and the part of it your printer can print on, in mm. Your printer's settings or manual give it, or its margins: e.g. A4 with 3 mm margins is 204 × 291. On Linux, `ipptool -tv ipp://localhost/printers/NAME get-printer-attributes.test | grep media-col-default` shows the margins in hundredths of a mm.'
-	String get description => 'The paper (here the page\'s size) and the part of it your printer can print on, in mm. Your printer\'s settings or manual give it, or its margins: e.g. A4 with 3 mm margins is 204 × 291. On Linux, `ipptool -tv ipp://localhost/printers/NAME get-printer-attributes.test | grep media-col-default` shows the margins in hundredths of a mm.';
+	/// en: 'The paper (at first the page's size) and the margins your printer can't print on, in mm. Your printer's settings or manual give them. On Linux, `ipptool -tv ipp://localhost/printers/NAME get-printer-attributes.test | grep media-col-default` shows them in hundredths of a mm.'
+	String get description => 'The paper (at first the page\'s size) and the margins your printer can\'t print on, in mm. Your printer\'s settings or manual give them. On Linux, `ipptool -tv ipp://localhost/printers/NAME get-printer-attributes.test | grep media-col-default` shows them in hundredths of a mm.';
 
 	/// en: 'Paper width'
 	String get paperWidth => 'Paper width';
@@ -2177,11 +2177,17 @@ class Translations$editor$menu$patternLayout$printableArea$en {
 	/// en: 'Paper height'
 	String get paperHeight => 'Paper height';
 
-	/// en: 'Printable width'
-	String get printableWidth => 'Printable width';
+	/// en: 'Left margin'
+	String get marginLeft => 'Left margin';
 
-	/// en: 'Printable height'
-	String get printableHeight => 'Printable height';
+	/// en: 'Right margin'
+	String get marginRight => 'Right margin';
+
+	/// en: 'Top margin'
+	String get marginTop => 'Top margin';
+
+	/// en: 'Bottom margin'
+	String get marginBottom => 'Bottom margin';
 
 	/// en: 'Print scale: $scale'
 	String result({required Object scale}) => 'Print scale: ${scale}';

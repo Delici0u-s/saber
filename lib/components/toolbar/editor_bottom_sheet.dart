@@ -636,9 +636,18 @@ class _PrintableAreaDialog extends StatefulWidget {
 
 class _PrintableAreaDialogState extends State<_PrintableAreaDialog> {
   late var paper = widget.paper;
-  late var printable = widget.paper * widget.printScale;
+
+  /// At first what [_PrintableAreaDialog.printScale] leaves round the page,
+  /// split evenly.
+  late var margins = EdgeInsets.symmetric(
+    horizontal: paper.width * (1 - widget.printScale) / 2,
+    vertical: paper.height * (1 - widget.printScale) / 2,
+  );
+
+  Size get printable => margins.deflateSize(paper);
 
   double? get scale {
+    final printable = this.printable;
     if (paper.isEmpty || printable.isEmpty) return null;
     final scale = PatternLayout.printScaleFor(
       paper: paper,
@@ -647,6 +656,28 @@ class _PrintableAreaDialogState extends State<_PrintableAreaDialog> {
     const range = PatternLayout.printScaleRange;
     return scale >= range.min && scale <= range.max ? scale : null;
   }
+
+  /// Two fields side by side.
+  static Widget _pair(Widget first, Widget second) => Row(
+    spacing: 8,
+    children: [
+      Expanded(child: first),
+      Expanded(child: second),
+    ],
+  );
+
+  Widget _margin(
+    String label,
+    double value,
+    EdgeInsets Function(double) withValue,
+  ) => NumberField(
+    label: label,
+    suffix: 'mm',
+    value: value,
+    onChanged: (value) {
+      if (value >= 0) setState(() => margins = withValue(value));
+    },
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -660,33 +691,37 @@ class _PrintableAreaDialogState extends State<_PrintableAreaDialog> {
           crossAxisAlignment: .stretch,
           children: [
             Text(strings.description),
-            NumberField(
-              label: strings.paperWidth,
-              suffix: 'mm',
-              value: paper.width,
-              onChanged: (value) =>
-                  setState(() => paper = Size(value, paper.height)),
+            _pair(
+              NumberField(
+                label: strings.paperWidth,
+                suffix: 'mm',
+                value: paper.width,
+                onChanged: (value) =>
+                    setState(() => paper = Size(value, paper.height)),
+              ),
+              NumberField(
+                label: strings.paperHeight,
+                suffix: 'mm',
+                value: paper.height,
+                onChanged: (value) =>
+                    setState(() => paper = Size(paper.width, value)),
+              ),
             ),
-            NumberField(
-              label: strings.paperHeight,
-              suffix: 'mm',
-              value: paper.height,
-              onChanged: (value) =>
-                  setState(() => paper = Size(paper.width, value)),
+            _pair(
+              _margin(strings.marginLeft, margins.left, (value) {
+                return margins.copyWith(left: value);
+              }),
+              _margin(strings.marginRight, margins.right, (value) {
+                return margins.copyWith(right: value);
+              }),
             ),
-            NumberField(
-              label: strings.printableWidth,
-              suffix: 'mm',
-              value: printable.width,
-              onChanged: (value) =>
-                  setState(() => printable = Size(value, printable.height)),
-            ),
-            NumberField(
-              label: strings.printableHeight,
-              suffix: 'mm',
-              value: printable.height,
-              onChanged: (value) =>
-                  setState(() => printable = Size(printable.width, value)),
+            _pair(
+              _margin(strings.marginTop, margins.top, (value) {
+                return margins.copyWith(top: value);
+              }),
+              _margin(strings.marginBottom, margins.bottom, (value) {
+                return margins.copyWith(bottom: value);
+              }),
             ),
             const SizedBox(height: 8),
             Text(
