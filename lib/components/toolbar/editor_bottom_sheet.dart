@@ -337,6 +337,8 @@ class _EditorBottomSheetState extends State<EditorBottomSheet> {
               ],
             ),
             _PatternLayoutSection(
+              // Stays open when the log options appear above it.
+              key: const ValueKey(_PatternLayoutSection),
               coreInfo: widget.coreInfo,
               setPatternLayout: (layout) =>
                   setState(() => widget.setPatternLayout(layout)),
@@ -448,7 +450,11 @@ class _PermanentTooltip extends StatelessWidget {
 /// The pattern's exact spacing, start, margins and print scale (see
 /// [PatternLayout]), collapsed until opened.
 class _PatternLayoutSection extends StatelessWidget {
-  const new({required this.coreInfo, required this.setPatternLayout});
+  const new({
+    super.key,
+    required this.coreInfo,
+    required this.setPatternLayout,
+  });
 
   final EditorCoreInfo coreInfo;
   final ValueChanged<PatternLayout> setPatternLayout;
@@ -457,6 +463,7 @@ class _PatternLayoutSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final layout = coreInfo.patternLayout;
     final strings = t.editor.menu.patternLayout;
+    final pageSize = coreInfo.pages.firstOrNull?.size ?? EditorPage.defaultSize;
     final spacing = layout.spacingFor(coreInfo.lineHeight);
     final start = layout.startFor(spacing);
     double mm(double units) => EditorPage.unitsToMm(units);
@@ -525,6 +532,26 @@ class _PatternLayoutSection extends StatelessWidget {
           label: strings.printScale,
           helper: strings.printScaleDescription,
           value: layout.printScale,
+          decimals: _PrintableAreaDialog.scaleDecimals,
+          suffixIcon: IconButton(
+            icon: const Icon(Icons.calculate_outlined),
+            tooltip: strings.printableArea.open,
+            onPressed: () async {
+              final scale = await showDialog<double>(
+                context: context,
+                builder: (context) => _PrintableAreaDialog(
+                  paper: Size(
+                    EditorPage.unitsToMm(pageSize.width),
+                    EditorPage.unitsToMm(pageSize.height),
+                  ),
+                  printScale: layout.printScale,
+                ),
+              );
+              if (scale != null) {
+                setPatternLayout(layout.copyWith(printScale: scale));
+              }
+            },
+          ),
           onChanged: (value) {
             const range = PatternLayout.printScaleRange;
             if (value >= range.min && value <= range.max) {
@@ -545,15 +572,20 @@ class _NumberField extends StatefulWidget {
     required this.onChanged,
     this.suffix,
     this.helper,
+    this.suffixIcon,
+    this.decimals = defaultDecimals,
   });
 
   final String label;
   final double value;
   final ValueChanged<double> onChanged;
   final String? suffix, helper;
+  final Widget? suffixIcon;
 
   /// Decimals shown.
-  static const _decimals = 2;
+  final int decimals;
+
+  static const defaultDecimals = 2;
 
   @override
   State<_NumberField> createState() => _NumberFieldState();
@@ -562,8 +594,8 @@ class _NumberField extends StatefulWidget {
 class _NumberFieldState extends State<_NumberField> {
   late final _controller = TextEditingController(text: _format(widget.value));
 
-  static String _format(double value) => value
-      .toStringAsFixed(_NumberField._decimals)
+  String _format(double value) => value
+      .toStringAsFixed(widget.decimals)
       .replaceFirst(RegExp(r'\.?0+$'), '');
 
   @override
@@ -594,6 +626,7 @@ class _NumberFieldState extends State<_NumberField> {
       decoration: InputDecoration(
         labelText: widget.label,
         suffixText: widget.suffix,
+        suffixIcon: widget.suffixIcon,
         helperText: widget.helper,
         helperMaxLines: 3,
       ),
@@ -653,6 +686,106 @@ class _LogPatternOptions extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Works out a [PatternLayout.printScale] from the paper's size and the
+/// part of it a printer prints on (see [PatternLayout.printScaleFor]).
+class _PrintableAreaDialog extends StatefulWidget {
+  const new({required this.paper, required this.printScale});
+
+  /// The paper in mm, at first the page's size.
+  final Size paper;
+
+  /// The print scale so far, which the printable area starts from.
+  final double printScale;
+
+  /// Decimals a print scale is shown with.
+  static const scaleDecimals = 4;
+
+  @override
+  State<_PrintableAreaDialog> createState() => _PrintableAreaDialogState();
+}
+
+class _PrintableAreaDialogState extends State<_PrintableAreaDialog> {
+  late var paper = widget.paper;
+  late var printable = widget.paper * widget.printScale;
+
+  double? get scale {
+    if (paper.isEmpty || printable.isEmpty) return null;
+    final scale = PatternLayout.printScaleFor(
+      paper: paper,
+      printable: printable,
+    );
+    const range = PatternLayout.printScaleRange;
+    return scale >= range.min && scale <= range.max ? scale : null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = t.editor.menu.patternLayout.printableArea;
+    final scale = this.scale;
+    return AlertDialog(
+      title: Text(strings.title),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: .min,
+          crossAxisAlignment: .stretch,
+          children: [
+            Text(strings.description),
+            _NumberField(
+              label: strings.paperWidth,
+              suffix: 'mm',
+              value: paper.width,
+              onChanged: (value) =>
+                  setState(() => paper = Size(value, paper.height)),
+            ),
+            _NumberField(
+              label: strings.paperHeight,
+              suffix: 'mm',
+              value: paper.height,
+              onChanged: (value) =>
+                  setState(() => paper = Size(paper.width, value)),
+            ),
+            _NumberField(
+              label: strings.printableWidth,
+              suffix: 'mm',
+              value: printable.width,
+              onChanged: (value) =>
+                  setState(() => printable = Size(value, printable.height)),
+            ),
+            _NumberField(
+              label: strings.printableHeight,
+              suffix: 'mm',
+              value: printable.height,
+              onChanged: (value) =>
+                  setState(() => printable = Size(printable.width, value)),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              strings.result(
+                scale:
+                    scale?.toStringAsFixed(
+                      _PrintableAreaDialog.scaleDecimals,
+                    ) ??
+                    '–',
+              ),
+              style: TextTheme.of(context).titleMedium,
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(t.common.cancel),
+        ),
+        TextButton(
+          onPressed: scale == null ? null : () => Navigator.pop(context, scale),
+          child: Text(strings.apply),
+        ),
+      ],
     );
   }
 }

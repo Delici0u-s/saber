@@ -192,6 +192,25 @@ void main() {
       });
     });
 
+    test('print scale from a printable area', () {
+      // A4 with 3 mm margins: the width limits it.
+      expect(
+        PatternLayout.printScaleFor(
+          paper: const Size(210, 297),
+          printable: const Size(204, 291),
+        ),
+        moreOrLessEquals(204 / 210),
+      );
+      // Landscape-ish printable area: the height limits it.
+      expect(
+        PatternLayout.printScaleFor(
+          paper: const Size(100, 100),
+          printable: const Size(99, 90),
+        ),
+        moreOrLessEquals(0.9),
+      );
+    });
+
     test('print scale only changes the exported spacing', () {
       const layout = PatternLayout(printScale: 0.97, start: Offset(0, 3));
       final printed = layout.forPrinting(lineHeight);
@@ -337,6 +356,24 @@ void main() {
     );
     // The rest is kept.
     expect(state.coreInfo.patternLayout.padding, layout.padding);
+
+    // The print scale worked out from a printable area.
+    final calculator = find.byTooltip(strings.printableArea.open);
+    await tester.ensureVisible(calculator);
+    await tester.tap(calculator);
+    await tester.pumpAndSettle();
+    final dialog = strings.printableArea;
+    await tester.enterText(field(dialog.paperWidth), '210');
+    await tester.enterText(field(dialog.paperHeight), '297');
+    await tester.enterText(field(dialog.printableWidth), '204');
+    await tester.enterText(field(dialog.printableHeight), '291');
+    await tester.pump();
+    await tester.tap(find.text(dialog.apply));
+    await tester.pumpAndSettle();
+    expect(
+      state.coreInfo.patternLayout.printScale,
+      moreOrLessEquals(204 / 210),
+    );
 
     stows.lastPatternLayout.value = PatternLayout.none.encode();
     stows.lastBackgroundPattern.value =

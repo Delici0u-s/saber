@@ -2046,6 +2046,8 @@ class Translations$editor$menu$patternLayout$en {
 	/// en: 'Decades per page'
 	String get decades => 'Decades per page';
 
+	late final Translations$editor$menu$patternLayout$printableArea$en printableArea = Translations$editor$menu$patternLayout$printableArea$en.internal(_root);
+
 	/// en: 'If your printer shrinks pages to fit its margins (e.g. 0.97), exported PDFs space the pattern that much wider, so it prints at its size. 1 for none.'
 	String get printScaleDescription => 'If your printer shrinks pages to fit its margins (e.g. 0.97), exported PDFs space the pattern that much wider, so it prints at its size. 1 for none.';
 }
@@ -2105,4 +2107,40 @@ class Translations$editor$menu$bgPatterns$en {
 
 	/// en: 'Log paper'
 	String get log => 'Log paper';
+}
+
+// Path: editor.menu.patternLayout.printableArea
+class Translations$editor$menu$patternLayout$printableArea$en {
+	Translations$editor$menu$patternLayout$printableArea$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Work out from the printable area'
+	String get open => 'Work out from the printable area';
+
+	/// en: 'Print scale from the printable area'
+	String get title => 'Print scale from the printable area';
+
+	/// en: 'The paper (here the page's size) and the part of it your printer can print on, in mm. Your printer's settings or manual give it, or its margins: e.g. A4 with 3 mm margins is 204 × 291. On Linux, `ipptool -tv ipp://localhost/printers/NAME get-printer-attributes.test | grep media-col-default` shows the margins in hundredths of a mm.'
+	String get description => 'The paper (here the page\'s size) and the part of it your printer can print on, in mm. Your printer\'s settings or manual give it, or its margins: e.g. A4 with 3 mm margins is 204 × 291. On Linux, `ipptool -tv ipp://localhost/printers/NAME get-printer-attributes.test | grep media-col-default` shows the margins in hundredths of a mm.';
+
+	/// en: 'Paper width'
+	String get paperWidth => 'Paper width';
+
+	/// en: 'Paper height'
+	String get paperHeight => 'Paper height';
+
+	/// en: 'Printable width'
+	String get printableWidth => 'Printable width';
+
+	/// en: 'Printable height'
+	String get printableHeight => 'Printable height';
+
+	/// en: 'Print scale: $scale'
+	String result({required Object scale}) => 'Print scale: ${scale}';
+
+	/// en: 'Use this'
+	String get apply => 'Use this';
 }

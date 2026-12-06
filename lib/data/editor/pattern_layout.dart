@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 import 'dart:ui';
 
 import 'package:sbn/canvas_background_pattern.dart';
@@ -73,6 +74,12 @@ class PatternLayout {
 
   /// The smallest and largest [printScale]s accepted.
   static const printScaleRange = (min: 0.5, max: 1.5);
+
+  /// The [printScale] for a printer that prints [paper] (in mm) only
+  /// within [printable], shrinking the page to fit: the smaller of the two
+  /// ratios, as the page keeps its shape.
+  static double printScaleFor({required Size paper, required Size printable}) =>
+      min(printable.width / paper.width, printable.height / paper.height);
 
   /// The spacing for a note whose whole-unit spacing is [lineHeight].
   double spacingFor(int lineHeight) => spacing ?? lineHeight.toDouble();
