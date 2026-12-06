@@ -32,23 +32,67 @@ enum RulerShape {
 ///
 /// Saved by [name], so values can be reordered but not renamed.
 enum RulerUnit {
-  /// A mark every millimetre, labels in centimetres.
-  mm(groups: [5, 10]),
+  /// A mark every millimetre, labels in centimetres. Zoomed in, every half
+  /// and tenth of a millimetre, and millimetre labels between them.
+  mm(groups: [5, 10], finer: [_halves, _tenths], labelsMarks: true),
 
-  /// A mark every 1/16 inch, labels in inches.
-  inch(groups: [2, 4, 8, 16]),
+  /// A mark every 1/16 inch, labels in inches. Zoomed in, every 1/32 and
+  /// 1/64 inch.
+  inch(
+    groups: [2, 4, 8, 16],
+    finer: [
+      _halves,
+      (parts: 4, groups: [2, 4]),
+    ],
+  ),
 
-  /// A mark every point (1/72 inch), labels in picas (12 points).
-  points(groups: [6, 12]),
+  /// A mark every point (1/72 inch), labels in picas (12 points). Zoomed
+  /// in, every half point.
+  points(groups: [6, 12], finer: [_halves]),
 
-  /// A mark every [Stows.rulerMarkSpacingMm], labels in centimetres.
-  custom(groups: [5, 10]);
+  /// A mark every [Stows.rulerMarkSpacingMm], labels in centimetres. Zoomed
+  /// in, halves and tenths of that.
+  custom(groups: [5, 10], finer: [_halves, _tenths]);
 
-  new({required this.groups});
+  new({required this.groups, required this.finer, this.labelsMarks = false});
 
   /// Marks that are multiples of these counts are longer, the more the
   /// longer; every [groups].last-th mark has a label.
   final List<int> groups;
+
+  /// Finer marks shown when zoomed in far enough, from coarse to fine:
+  /// each splits the gap between two marks into [parts], with longer marks
+  /// on multiples of [groups] (counted in the finer marks).
+  final List<({int parts, List<int> groups})> finer;
+
+  /// The finest marks to draw when marks are [markGap] apart on screen:
+  /// [parts] per mark, with longer ones on multiples of [groups] (counted
+  /// in those), the finest of [finer] at least [minGap] apart.
+  ({int parts, List<int> groups}) marksAt(
+    double markGap, {
+    required double minGap,
+  }) {
+    var marks = (parts: 1, groups: groups);
+    for (final level in finer) {
+      if (markGap / level.parts < minGap) break;
+      marks = (
+        parts: level.parts,
+        groups: [...level.groups, for (final g in groups) g * level.parts],
+      );
+    }
+    return marks;
+  }
+
+  static const _halves = (parts: 2, groups: [2]);
+  static const _tenths = (parts: 10, groups: [5, 10]);
+
+  /// Whether the marks between labels get small labels of their own when
+  /// there's room (see [markLabel]), e.g. "5" for 5 mm into a centimetre.
+  final bool labelsMarks;
+
+  /// The small label of the [index]th mark from 0, counted from the last
+  /// labelled one (see [labelsMarks]).
+  String markLabel(int index) => '${index.abs() % groups.last}';
 
   /// Millimetres between two marks.
   double get markMm => switch (this) {
@@ -855,6 +899,14 @@ class _RulerPainter extends CustomPainter {
   /// Marks closer together than this (in logical pixels) are left out.
   static const _minMarkGap = 3.0;
 
+  /// Finer marks (see [RulerUnit.finer]) only show at least this far apart
+  /// (in logical pixels), so zooming in adds them only once there's room.
+  static const _minFineMarkGap = 2 * _minMarkGap;
+
+  /// How big the small labels between labels are (see
+  /// [RulerUnit.labelsMarks]), as a fraction of the labels' size.
+  static const _markLabelScale = 0.75;
+
   /// Space between labels, as a fraction of the widest label's height.
   static const _labelGap = 0.5;
 
@@ -946,7 +998,15 @@ class _RulerPainter extends CustomPainter {
     final markGap = markMm * pixelsPerMm;
     if (!(markGap > 0)) return;
     final groups = unit.groups;
-    final step = _step(markGap, [1, ...groups]);
+
+    // Zoomed in: the finest marks there's room for, [parts] per mark,
+    // counted in those (so mark i is fine mark i * parts).
+    final (:parts, groups: fineGroups) = unit.marksAt(
+      markGap,
+      minGap: _minFineMarkGap,
+    );
+    final gap = markGap / parts;
+    final step = _step(gap, [1, ...fineGroups]);
 
     final alongScreen = screen.map(
       (corner) => _dot(corner - scale.origin, scale.direction),
@@ -954,28 +1014,61 @@ class _RulerPainter extends CustomPainter {
     final from = max(scale.from, alongScreen.reduce(min));
     final to = min(scale.to, alongScreen.reduce(max));
     if (from > to) return;
-    final first = (from / markGap / step).ceil() * step;
-    final last = (to / markGap).floor();
+    final first = (from / gap / step).ceil() * step;
+    final last = (to / gap).floor();
 
-    // Labels on a multiple of the largest group, far enough apart.
+    // Labels on a multiple of the largest group, far enough apart (in
+    // marks, not fine marks).
+    final markStep = parts > 1 ? 1 : step;
     final widestLabel = _layOutText(
-      unit.label(max(first.abs(), last.abs())),
+      unit.label(max(first.abs(), last.abs()) ~/ parts),
       textStyle,
     );
-    final labelStep = _lcm(groups.last, step);
+    final labelStep = _lcm(groups.last, markStep);
     final labelSpacing = widestLabel.width + _labelGap * widestLabel.height;
     final labelEvery =
         labelStep * max(1, (labelSpacing / (labelStep * markGap)).ceil());
 
+    // Between labels every [groups].last marks, small labels on the marks
+    // in between, as often as they fit (every mark, or every 5th...).
+    final markLabelStyle = textStyle.copyWith(
+      fontSize: textStyle.fontSize! * _markLabelScale,
+    );
+    final int? markLabelEvery;
+    if (unit.labelsMarks && labelEvery == groups.last) {
+      final widest = _layOutText(
+        unit.markLabel(groups.last - 1),
+        markLabelStyle,
+      );
+      final spacing = widest.width + _labelGap * widest.height;
+      markLabelEvery = [
+        1,
+        ...groups.take(groups.length - 1),
+      ].where((every) => every * markGap >= spacing).firstOrNull;
+    } else {
+      markLabelEvery = null;
+    }
+
     final paint = _markPaint;
-    for (var i = first; i <= last; i += step) {
-      final point = scale.origin + scale.direction * (i * markGap);
-      final length = _markLength(_tier(i, groups), groups);
+    for (var j = first; j <= last; j += step) {
+      final point = scale.origin + scale.direction * (j * gap);
+      final length = _markLength(_tier(j, fineGroups), fineGroups);
       canvas.drawLine(point, point + scale.inward * length, paint);
 
-      if (!scale.labeled || i % labelEvery != 0) continue;
-      final label = _layOutText(unit.label(i), textStyle);
-      final labelCenter = point + scale.inward * _labelDepth(scale, label);
+      if (!scale.labeled || j % parts != 0) continue;
+      final i = j ~/ parts;
+      final TextPainter label;
+      final double depth;
+      if (i % labelEvery == 0) {
+        label = _layOutText(unit.label(i), textStyle);
+        depth = _labelDepth(scale, label);
+      } else if (markLabelEvery != null && i % markLabelEvery == 0) {
+        label = _layOutText(unit.markLabel(i), markLabelStyle);
+        depth = length + _extent(label, scale.inward);
+      } else {
+        continue;
+      }
+      final labelCenter = point + scale.inward * depth;
       if (!_hasRoomForLabel(labelCenter, label, index)) continue;
       label.paint(
         canvas,

@@ -329,6 +329,46 @@ void main() {
     });
   });
 
+  group('finer marks when zoomed in', () {
+    const minGap = 6.0;
+    test('millimetres: halves, then tenths', () {
+      for (final (pixelsPerMm, parts) in const [
+        (2.0, 1),
+        (minGap * 2 - 0.1, 1),
+        (minGap * 2, 2),
+        (minGap * 10 - 0.1, 2),
+        (minGap * 10, 10),
+        (1000.0, 10),
+      ]) {
+        final marks = RulerUnit.mm.marksAt(pixelsPerMm, minGap: minGap);
+        expect(marks.parts, parts, reason: '$pixelsPerMm px/mm');
+        // The marks' groups, counted in the finer marks: the longer marks
+        // still fall on mm, 5 mm and cm.
+        expect(marks.groups.sublist(marks.groups.length - 2), [
+          5 * parts,
+          10 * parts,
+        ]);
+      }
+    });
+
+    test('inches: 1/32, then 1/64', () {
+      const gap = minGap * 4; // between 1/16 marks
+      expect(RulerUnit.inch.marksAt(gap - 0.1, minGap: minGap).parts, 2);
+      expect(RulerUnit.inch.marksAt(gap, minGap: minGap).parts, 4);
+      expect(RulerUnit.inch.marksAt(gap, minGap: minGap).groups, [
+        2,
+        4,
+        for (final g in RulerUnit.inch.groups) g * 4,
+      ]);
+    });
+
+    test('mm labels only where they are useful', () {
+      expect(RulerUnit.mm.labelsMarks, isTrue);
+      expect(RulerUnit.mm.markLabel(23), '3');
+      expect(RulerUnit.inch.labelsMarks, isFalse);
+    });
+  });
+
   group('RulerOverlay', () {
     late Ruler ruler;
     late List<PointerDownEvent> canvasDowns;

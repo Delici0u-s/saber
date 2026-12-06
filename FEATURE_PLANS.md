@@ -655,7 +655,7 @@ Printing with a margin shrinks the page, and with it the lines.
   in mm. **Question:** same for all four sides or each separately? *Recommended:* left/right
   and top/bottom as two values.
 
-### 16h. Ruler: finer marks and labels as you zoom (M)
+### 16h. ~~Ruler: finer marks and labels as you zoom~~ (built 2026-12-06, as recommended)
 
 Today marks are every mm with labels every cm; marks closer than 3 px are left out when zoomed
 out, but zooming in adds nothing.
@@ -668,6 +668,11 @@ out, but zooming in adds nothing.
   1/64) and points.
 - **Question:** labels for sub-units as "5" (mm within the cm) or "1.5" (cm with decimals)?
   *Recommended:* mm as plain small numbers ("5"), cm stay as they are.
+
+**Built:** zoomed in, the ruler adds half and then tenth millimetre marks (1/32 and 1/64 inch,
+half points) once they're at least 6 px apart, with the longer marks staying on mm, 5 mm and
+cm. Between the cm labels, small mm labels ("5", then every mm) appear when they fit.
+Zoomed out it thins marks and labels as before.
 
 ### 16i. Repeating patterns for dividing and adding parts (L, needs thinking through)
 
