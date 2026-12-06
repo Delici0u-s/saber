@@ -40,6 +40,8 @@ class _MasonryFilesState extends State<MasonryFiles> {
 
     final file = widget.files[index];
     return ValueListenableBuilder(
+      // The same card for the same note when the list reorders.
+      key: ValueKey(file),
       valueListenable: isAnythingSelected,
       builder: (context, isAnythingSelected, _) {
         return Align(
@@ -59,17 +61,29 @@ class _MasonryFilesState extends State<MasonryFiles> {
   Widget build(BuildContext context) {
     isAnythingSelected.value = widget.selectedFiles.value.isNotEmpty;
 
+    // Finds a card again by its note when the list reorders (e.g. the note
+    // just closed going first), so it keeps its state and thumbnail.
+    final delegate = SliverChildBuilderDelegate(
+      itemBuilder,
+      childCount: widget.files.length,
+      findChildIndexCallback: (key) => switch (key) {
+        ValueKey<String>(:final value) when widget.files.contains(value) =>
+          widget.files.indexOf(value),
+        _ => null,
+      },
+    );
     return SliverPadding(
       padding: const .symmetric(horizontal: 16, vertical: 8),
       sliver: switch (stows.homeLayout.value) {
-        .masonryGrid => SliverMasonryGrid.count(
-          crossAxisCount: widget.crossAxisCount,
+        .masonryGrid => SliverMasonryGrid(
+          gridDelegate: SliverSimpleGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: widget.crossAxisCount,
+          ),
           mainAxisSpacing: 8,
           crossAxisSpacing: 8,
-          childCount: widget.files.length,
-          itemBuilder: itemBuilder,
+          delegate: delegate,
         ),
-        .simpleGrid => SliverGrid.builder(
+        .simpleGrid => SliverGrid(
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: widget.crossAxisCount,
             mainAxisSpacing: 8,
@@ -78,8 +92,7 @@ class _MasonryFilesState extends State<MasonryFiles> {
             // two lines for the title.
             childAspectRatio: 0.60,
           ),
-          itemCount: widget.files.length,
-          itemBuilder: itemBuilder,
+          delegate: delegate,
         ),
       },
     );

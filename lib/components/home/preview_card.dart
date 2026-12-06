@@ -74,37 +74,35 @@ class _PreviewCardState extends State<PreviewCard> {
 
   StreamSubscription? fileWriteSubscription;
   void fileWriteListener(FileOperation event) {
-    // Its preview, written after the note when it's saved.
+    // Its preview, written after the note when it's saved (or synced):
+    // the only write that changes the thumbnail.
     if (event.filePath == '${widget.filePath}${Editor.extension}.p' &&
         event.type == .write) {
-      thumbnail.image?.evict();
-      thumbnail.markAsChanged();
+      _reloadThumbnail();
       return;
     }
-    if (event.filePath != widget.filePath) return;
-    if (event.type == .delete) {
+    if (event.filePath == widget.filePath && event.type == .delete) {
       log.info('${widget.filePath} deleted: no thumbnail');
       thumbnail.image = null;
-    } else if (event.type == .write) {
-      thumbnail.image?.evict();
-      thumbnail.markAsChanged();
-    } else {
-      throw Exception('Unknown file operation type: ${event.type}');
     }
+  }
+
+  /// Shows the preview as it is now on disk, once it's decoded, so the card
+  /// never shows a blank thumbnail in between.
+  Future<void> _reloadThumbnail() async {
+    final image = thumbnail.image;
+    if (image == null) return;
+    await image.evict();
+    if (!mounted) return;
+    if (thumbnail.doesImageExist) {
+      await precacheImage(image, context, onError: (_, _) {});
+    }
+    if (mounted) thumbnail.markAsChanged();
   }
 
   void _toggleCardSelection() {
     expanded.value = !expanded.value;
     widget.toggleSelection(widget.filePath, expanded.value);
-  }
-
-  Timer? _refreshThumbnailTimer;
-  void _refreshThumbnailAfterDelay() {
-    _refreshThumbnailTimer?.cancel();
-    _refreshThumbnailTimer = Timer(const Duration(milliseconds: 500), () {
-      thumbnail.image?.evict();
-      thumbnail.markAsChanged();
-    });
   }
 
   @override
@@ -281,7 +279,6 @@ class _PreviewCardState extends State<PreviewCard> {
                     .then((_) {
                       _isOpen = false;
                       log.info('Closed ${widget.filePath}');
-                      _refreshThumbnailAfterDelay();
                     });
               },
               child: card,
@@ -302,7 +299,6 @@ class _PreviewCardState extends State<PreviewCard> {
           onClosed: (_) {
             _isOpen = false;
             log.info('Closed ${widget.filePath}');
-            _refreshThumbnailAfterDelay();
           },
         );
       },
@@ -312,7 +308,6 @@ class _PreviewCardState extends State<PreviewCard> {
   @override
   void dispose() {
     log.info('Card of ${widget.filePath} removed');
-    _refreshThumbnailTimer?.cancel();
     fileWriteSubscription?.cancel();
     super.dispose();
   }
