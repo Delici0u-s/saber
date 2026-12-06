@@ -1326,7 +1326,8 @@ class EditorState extends State<Editor> {
     if (!select.doneSelecting) return;
 
     setState(() {
-      final page = coreInfo.pages[select.selectResult.pageIndex];
+      final pageIndex = select.selectResult.pageIndex;
+      final page = coreInfo.pages[pageIndex];
       final strokes = select.selectResult.strokes;
       final images = select.selectResult.images;
 
@@ -1371,7 +1372,8 @@ class EditorState extends State<Editor> {
     }
 
     setState(() {
-      final page = coreInfo.pages[select.selectResult.pageIndex];
+      final pageIndex = select.selectResult.pageIndex;
+      final page = coreInfo.pages[pageIndex];
       final strokes = select.selectResult.strokes;
       final images = select.selectResult.images;
 
@@ -1387,7 +1389,8 @@ class EditorState extends State<Editor> {
       history.recordChange(
         EditorHistoryItem(
           type: .erase,
-          pageIndex: strokes.first.pageIndex,
+          // Not from the strokes: a selection can be only pictures.
+          pageIndex: pageIndex,
           strokes: strokes,
           images: images,
         ),
@@ -1400,6 +1403,8 @@ class EditorState extends State<Editor> {
   void _recolorSelection(Color color) {
     final Select select = currentTool as Select;
     if (!select.doneSelecting) return;
+    // Only strokes have a colour (a selection can be only pictures).
+    if (select.selectResult.strokes.isEmpty) return;
     setState(() {
       final strokes = select.selectResult.strokes;
 
@@ -1414,7 +1419,7 @@ class EditorState extends State<Editor> {
       history.recordChange(
         EditorHistoryItem(
           type: .changeColor,
-          pageIndex: strokes.first.pageIndex,
+          pageIndex: select.selectResult.pageIndex,
           strokes: strokes,
           colorChange: colorChange,
           images: [],

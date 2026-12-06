@@ -697,7 +697,7 @@ Your report: it "kinda sucks and rarely works". Likely causes, from the code
   decided in section 6).
 - Bug/tuning work: after collecting the scribbles, straight to code.
 
-### 16k. Bug: undo doesn't bring back a deleted picture
+### 16k. ~~Bug: undo doesn't bring back a deleted picture~~ (fixed 2026-12-06)
 
 Your report (2026-11-15): deleting a picture (or similar) and pressing undo doesn't restore it.
 The undo code does re-add the images of an `erase` step (`EditorState.undo`, `.erase` →
@@ -711,8 +711,9 @@ The undo code does re-add the images of an `erase` step (`EditorState.undo`, `.e
   backgrounds, and redo.
 
 Bug: reproduce in a test for each way of deleting (selection, image menu, eraser?), fix,
-straight to code. **Question:** which way did you delete it (selection + delete, or the
-picture's long-press menu), and was it a picture, a PDF page background or something else?
+straight to code. Fixed: deleting a selection of only pictures failed while recording the undo step (it took
+the page from the first stroke, and there was none), after the pictures were already gone.
+Recolouring such a selection failed the same way. The image menu's delete already worked.
 
 
 ### 16l. Moving pictures (and selections) to another page (M)
