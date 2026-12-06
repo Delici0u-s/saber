@@ -1041,6 +1041,7 @@ class EditorState extends State<Editor> {
 
     pageOrig.images.remove(image);
     image.pageIndex = pageIndexDest;
+    image.pageSize = pageDest.size;
     pageDest.images.add(image);
     return true;
   }
@@ -1963,19 +1964,76 @@ class EditorState extends State<Editor> {
   }
 
   void onMoveImage(EditorImage image, Rect offset) {
+    final start = Rect.fromLTRB(
+      image.dstRect.left - offset.left,
+      image.dstRect.top - offset.top,
+      image.dstRect.right - offset.right,
+      image.dstRect.bottom - offset.bottom,
+    );
+    final pageIndexStart = image.pageIndex;
+    _dropImageOnPage(image);
+    if (image.dstRect == start && image.pageIndex == pageIndexStart) return;
     history.recordChange(
       EditorHistoryItem(
         type: .move,
         pageIndex: image.pageIndex,
-        pageIndexStart: image.pageIndex,
+        pageIndexStart: pageIndexStart,
         strokes: [],
         images: [image],
-        offset: offset,
+        // In the new page's coordinates, so undo can shift it back before
+        // moving it back to its page.
+        offset: .fromLTRB(
+          image.dstRect.left - start.left,
+          image.dstRect.top - start.top,
+          image.dstRect.right - start.right,
+          image.dstRect.bottom - start.bottom,
+        ),
       ),
     );
     // setState to update undo button
     setState(() {});
     autosaveAfterDelay();
+  }
+
+  /// Moves [image], just dropped with its middle past the top or bottom of
+  /// its page (see [CanvasImage.dragBounds]), onto the page there, where
+  /// it's shown at the same place on screen. Without a page there, moves it
+  /// back onto its page.
+  void _dropImageOnPage(EditorImage image) {
+    final page = coreInfo.pages[image.pageIndex];
+    if (identical(page.backgroundImage, image)) return;
+    final middle = image.dstRect.center.dy;
+    final pageOffset = middle < 0
+        ? -1
+        : middle > page.size.height
+        ? 1
+        : 0;
+    if (pageOffset == 0) return;
+    final destIndex = image.pageIndex + pageOffset;
+    final dest = coreInfo.pages.elementAtOrNull(destIndex);
+    if (dest == null) {
+      image.dstRect = CanvasImage.keptOnPage(image.dstRect, page.size);
+      return;
+    }
+
+    final from = page.renderBox, to = dest.renderBox;
+    var rect = from != null && to != null
+        ? Rect.fromPoints(
+            to.globalToLocal(from.localToGlobal(image.dstRect.topLeft)),
+            to.globalToLocal(from.localToGlobal(image.dstRect.bottomRight)),
+          )
+        // Not laid out: as if the pages touched.
+        : image.dstRect.shift(
+            Offset(0, pageOffset > 0 ? -page.size.height : dest.size.height),
+          );
+    // Its middle on the page, even if dropped in the gap between them.
+    final dy =
+        rect.center.dy.clamp(0, dest.size.height).toDouble() - rect.center.dy;
+    rect = CanvasImage.keptOnPage(rect.shift(Offset(0, dy)), dest.size);
+    image.dstRect = rect;
+    moveImageToPage(image, image.pageIndex, destIndex);
+    // Still picked up on its new page.
+    image.newImage = true;
   }
 
   void onReplaceImage(EditorImage original, EditorImage replacement) {

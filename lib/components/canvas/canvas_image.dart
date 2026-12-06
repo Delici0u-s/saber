@@ -41,6 +41,45 @@ class CanvasImage extends StatefulHookWidget {
   /// The minimum size of the image itself, inside of the interactive area.
   static double minImageSize = 10;
 
+  /// How much of a picture stays on its page when it's dragged: this
+  /// fraction of the page's shorter side.
+  static const keptOnPageFraction = 0.05;
+
+  static double _keptOnPage(Size pageSize) =>
+      min(pageSize.width, pageSize.height) * keptOnPageFraction;
+
+  /// Where a picture at [rect] may be dragged to on a page of [pageSize]:
+  /// at least [keptOnPageFraction] of it stays on the page, and up and
+  /// down its middle may also go that far past the edge, so dropping it
+  /// there moves it onto the page above or below (see
+  /// [EditorImage.onMoveImage]).
+  static Rect dragBounds(Rect rect, Size pageSize) {
+    final kept = _keptOnPage(pageSize);
+    return Rect.fromLTWH(
+      rect.left.clamp(kept - rect.width, pageSize.width - kept).toDouble(),
+      rect.top
+          .clamp(
+            min(kept - rect.height, -rect.height / 2 - kept),
+            max(pageSize.height - kept, pageSize.height - rect.height / 2 + kept),
+          )
+          .toDouble(),
+      rect.width,
+      rect.height,
+    );
+  }
+
+  /// [rect] moved back so at least [keptOnPageFraction] of it is on a page
+  /// of [pageSize], e.g. when there's no page to drop it onto.
+  static Rect keptOnPage(Rect rect, Size pageSize) {
+    final kept = _keptOnPage(pageSize);
+    return Rect.fromLTWH(
+      rect.left.clamp(kept - rect.width, pageSize.width - kept).toDouble(),
+      rect.top.clamp(kept - rect.height, pageSize.height - kept).toDouble(),
+      rect.width,
+      rect.height,
+    );
+  }
+
   @override
   State<CanvasImage> createState() => _CanvasImageState();
 }
@@ -140,25 +179,9 @@ class _CanvasImageState extends State<CanvasImage> {
               onPanUpdate: active
                   ? (details) {
                       setState(() {
-                        final fivePercent = min(
-                          widget.pageSize.width * 0.05,
-                          widget.pageSize.height * 0.05,
-                        );
-                        widget.image.dstRect = .fromLTWH(
-                          (widget.image.dstRect.left + details.delta.dx)
-                              .clamp(
-                                fivePercent - widget.image.dstRect.width,
-                                widget.pageSize.width - fivePercent,
-                              )
-                              .toDouble(),
-                          (widget.image.dstRect.top + details.delta.dy)
-                              .clamp(
-                                fivePercent - widget.image.dstRect.height,
-                                widget.pageSize.height - fivePercent,
-                              )
-                              .toDouble(),
-                          widget.image.dstRect.width,
-                          widget.image.dstRect.height,
+                        widget.image.dstRect = CanvasImage.dragBounds(
+                          widget.image.dstRect.shift(details.delta),
+                          widget.pageSize,
                         );
                       });
                     }

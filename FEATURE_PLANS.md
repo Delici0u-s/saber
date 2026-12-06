@@ -740,7 +740,7 @@ the page from the first stroke, and there was none), after the pictures were alr
 Recolouring such a selection failed the same way. The image menu's delete already worked.
 
 
-### 16l. Moving pictures (and selections) to another page (M)
+### 16l. ~~Moving pictures (and selections) to another page~~ (built 2026-12-06)
 
 Your request (2026-12-06). Pictures, like strokes, belong to one page and are stored in that
 page's coordinates; dragging one (or a selection) past the page's edge keeps it on its page,
@@ -750,6 +750,14 @@ differ in size), move it between the pages' lists, and record one history step s
 back on the old page.
 **Question:** only when dropped clearly on the other page (centre over it), or should it also
 follow while dragging (shown on both pages until released)?
+
+**Built (2026-12-06, you chose: when dropped with its middle on the other page):** a picked-up
+picture can now be dragged until its middle is a little past the top or bottom of its page
+(`CanvasImage.dragBounds`). Dropped there, it goes onto the page above or below, at the same
+place on screen (its middle on the page even if dropped in the gap), and stays picked up.
+Without a page there it goes back onto its page. One undo step puts it back.
+A selection (including pictures selected with a tap) already followed the finger onto the
+next page while dragged; unchanged.
 
 ### 16m. ~~Bug: selection handles outside the page can't be used~~ (fixed 2026-12-06)
 
@@ -792,4 +800,4 @@ stays hidden under the toolbar there.
 10. ~~Rotating a page (section 15)~~ (built)
 11. Section 16 (2026-11-15, 2026-12-06): the bugs 16a (Recent), 16k (undo of deleted
     pictures), 16m (handles outside the page), 16n (zooming out) and 16j (scribble to erase)
-    first (all done; 16a waits for your `--verbose` logs), then your choice among 16b–16i and 16l
+    first (all done; 16a waits for your `--verbose` logs); 16l built, then your choice among 16b–16i and 16l
