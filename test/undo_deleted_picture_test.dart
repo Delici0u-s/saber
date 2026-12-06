@@ -61,7 +61,8 @@ void main() {
         onDeleteImage: state.onDeleteImage,
         onMiscChange: null,
       )..dstRect = const Rect.fromLTWH(300, 300, 200, 200);
-      state.setState(() => page.images.add(picture));
+      page.images.add(picture);
+      tester.element(find.byType(Editor)).markNeedsBuild();
       await tester.pumpAndSettle();
 
       if (way == 'menu') {
