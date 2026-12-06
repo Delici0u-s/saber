@@ -472,6 +472,10 @@ editor:
       logY: Up
       logBoth: Both
       decades: Decades per page
+      decadesAcross: Decades across
+      decadesUp: Decades up
+      reverseX: Count from the right
+      reverseY: Count from the top
       printableArea:
         open: Work out from the printable area
         title: Print scale from the printable area

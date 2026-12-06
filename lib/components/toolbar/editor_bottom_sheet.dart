@@ -250,6 +250,9 @@ class _EditorBottomSheetState extends State<EditorBottomSheet> {
             if (widget.coreInfo.backgroundPattern == .log)
               _LogPatternOptions(
                 layout: widget.coreInfo.patternLayout,
+                page:
+                    widget.coreInfo.pages.firstOrNull?.size ??
+                    EditorPage.defaultSize,
                 setPatternLayout: (layout) =>
                     setState(() => widget.setPatternLayout(layout)),
               ),
@@ -581,15 +584,28 @@ class _PatternLayoutSection extends StatelessWidget {
 
 /// [PatternLayout.logAxes] and [PatternLayout.decades], for log paper.
 class _LogPatternOptions extends StatelessWidget {
-  const new({required this.layout, required this.setPatternLayout});
+  const new({
+    required this.layout,
+    required this.page,
+    required this.setPatternLayout,
+  });
 
   final PatternLayout layout;
+
+  /// The page's size, which decades as tall as they are wide depend on.
+  final Size page;
   final ValueChanged<PatternLayout> setPatternLayout;
 
   @override
   Widget build(BuildContext context) {
     final strings = t.editor.menu.patternLayout;
     const range = PatternLayout.decadesRange;
+    final axes = layout.logAxes;
+    // Where the pattern is drawn.
+    final area = Size(
+      page.width - 2 * layout.padding.width,
+      page.height - 2 * layout.padding.height,
+    );
     return Padding(
       padding: const .only(top: 8),
       child: Wrap(
@@ -611,19 +627,44 @@ class _LogPatternOptions extends StatelessWidget {
             onSelectionChanged: (selected) =>
                 setPatternLayout(layout.copyWith(logAxes: selected.single)),
           ),
-          Text(strings.decades),
-          DropdownButton<int>(
-            value: layout.decades,
-            items: [
-              for (var decades = range.min; decades <= range.max; decades++)
-                DropdownMenuItem(value: decades, child: Text('$decades')),
-            ],
-            onChanged: (decades) {
-              if (decades != null) {
-                setPatternLayout(layout.copyWith(decades: decades));
-              }
-            },
+          NumberStepper(
+            label: axes == .y ? strings.decadesUp : strings.decadesAcross,
+            value: layout.decades.toDouble(),
+            step: 1,
+            min: range.min.toDouble(),
+            max: range.max.toDouble(),
+            onChanged: (decades) =>
+                setPatternLayout(layout.copyWith(decades: decades.round())),
           ),
+          if (axes == .both)
+            NumberStepper(
+              label: strings.decadesUp,
+              // Until set, as tall as they are wide.
+              value:
+                  layout.decadesUp ?? layout.decades * area.height / area.width,
+              decimals: 1,
+              step: 1,
+              min: range.min.toDouble(),
+              max: range.max.toDouble(),
+              onChanged: (decades) =>
+                  setPatternLayout(layout.copyWith(decadesUp: decades)),
+            ),
+          if (axes.logX)
+            IconButton(
+              tooltip: strings.reverseX,
+              isSelected: layout.reverseX,
+              icon: const Icon(Icons.swap_horiz),
+              onPressed: () =>
+                  setPatternLayout(layout.copyWith(reverseX: !layout.reverseX)),
+            ),
+          if (axes.logY)
+            IconButton(
+              tooltip: strings.reverseY,
+              isSelected: layout.reverseY,
+              icon: const Icon(Icons.swap_vert),
+              onPressed: () =>
+                  setPatternLayout(layout.copyWith(reverseY: !layout.reverseY)),
+            ),
         ],
       ),
     );

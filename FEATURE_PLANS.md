@@ -686,6 +686,10 @@ are as tall as they are wide. A linear axis uses the spacing, like a grid. The p
 apply. Stored in the note's pattern layout (`la`, `ld`). Older Saber shows these notes
 without a pattern.
 
+**After testing (2026-12-07):** log-log paper has its own decades up (until set, as tall as
+they are wide), and each log axis can count from the other side (from the right, from the top).
+Decades are set with − and + (or by dragging). Stored as `lu`, `lrx`, `lry`.
+
 ### 16g. ~~Pattern side padding~~ (built 2026-12-06, with 16e)
 
 - Part of 16e: a margin on the left/right (and maybe top/bottom) where no pattern is drawn,

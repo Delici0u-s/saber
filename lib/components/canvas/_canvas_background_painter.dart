@@ -251,7 +251,7 @@ class CanvasBackgroundPainter extends CustomPainter {
   /// [CanvasBackgroundPattern.log] paper in [area]: logarithmic axes (see
   /// [PatternLayout.logAxes]) with lines at 1 to 9 of each decade, the
   /// decades [PatternElement.isMajor], counted from the left and from the
-  /// bottom; linear axes [spacing] apart from [start], like a grid.
+  /// bottom (or the other side, see [PatternLayout.reverseX]); linear axes [spacing] apart from [start], like a grid.
   static Iterable<PatternElement> _logElements(
     Rect area,
     PatternLayout layout, {
@@ -259,13 +259,18 @@ class CanvasBackgroundPainter extends CustomPainter {
     required Offset start,
   }) sync* {
     final axes = layout.logAxes;
-    final decade = axes.logX
-        ? area.width / layout.decades
-        : area.height / layout.decades;
+    final decadeX = area.width / layout.decades;
+    final decadeY = switch (axes) {
+      .y => area.height / layout.decades,
+      _ => switch (layout.decadesUp) {
+        final decades? => area.height / decades,
+        null => decadeX,
+      },
+    };
 
     /// Positions from 0 up to [length], at log10(1..9) of each [decade],
     /// and whether each is a decade.
-    Iterable<(double, bool)> logSteps(double length) sync* {
+    Iterable<(double, bool)> logSteps(double length, double decade) sync* {
       for (var d = 0; ; d++) {
         for (var k = 1; k <= 9; k++) {
           final at = (d + log(k) / ln10) * decade;
@@ -285,14 +290,14 @@ class CanvasBackgroundPainter extends CustomPainter {
 
     final columns = axes.logX
         ? [
-            for (final (x, major) in logSteps(area.width))
-              (area.left + x, major),
+            for (final (x, major) in logSteps(area.width, decadeX))
+              (layout.reverseX ? area.right - x : area.left + x, major),
           ]
         : [...linearSteps(area.left + start.dx % spacing, area.right)];
     final rows = axes.logY
         ? [
-            for (final (y, major) in logSteps(area.height))
-              (area.bottom - y, major),
+            for (final (y, major) in logSteps(area.height, decadeY))
+              (layout.reverseY ? area.top + y : area.bottom - y, major),
           ]
         : [...linearSteps(area.top + start.dy % spacing, area.bottom)];
 

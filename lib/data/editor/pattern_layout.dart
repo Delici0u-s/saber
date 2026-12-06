@@ -33,6 +33,9 @@ class PatternLayout {
     this.printScale = 1,
     this.logAxes = .x,
     this.decades = defaultDecades,
+    this.decadesUp,
+    this.reverseX = false,
+    this.reverseY = false,
   });
 
   /// The exact spacing between lines, or null for the note's whole-unit
@@ -62,6 +65,16 @@ class PatternLayout {
   final int decades;
 
   static const defaultDecades = 3;
+
+  /// For log-log paper ([LogAxes.both]): how many decades fit up the page
+  /// ([decades] being across), or null for decades as tall as they are
+  /// wide.
+  final double? decadesUp;
+
+  /// For [CanvasBackgroundPattern.log] paper: whether a logarithmic axis
+  /// counts from the right ([reverseX]) or from the top ([reverseY]),
+  /// instead of from the left or the bottom.
+  final bool reverseX, reverseY;
 
   /// The fewest and most [decades] accepted.
   static const decadesRange = (min: 1, max: 6);
@@ -106,6 +119,9 @@ class PatternLayout {
     double? printScale,
     LogAxes? logAxes,
     int? decades,
+    double? decadesUp,
+    bool? reverseX,
+    bool? reverseY,
   }) => PatternLayout(
     spacing: spacing ?? this.spacing,
     start: start ?? this.start,
@@ -113,6 +129,9 @@ class PatternLayout {
     printScale: printScale ?? this.printScale,
     logAxes: logAxes ?? this.logAxes,
     decades: decades ?? this.decades,
+    decadesUp: decadesUp ?? this.decadesUp,
+    reverseX: reverseX ?? this.reverseX,
+    reverseY: reverseY ?? this.reverseY,
   );
 
   /// The same, without an exact [spacing] (e.g. when a whole-unit spacing
@@ -123,6 +142,9 @@ class PatternLayout {
     printScale: printScale,
     logAxes: logAxes,
     decades: decades,
+    decadesUp: decadesUp,
+    reverseX: reverseX,
+    reverseY: reverseY,
   );
 
   /// The note's JSON fields for this layout (none for [PatternLayout.none]).
@@ -133,6 +155,9 @@ class PatternLayout {
     if (printScale != 1) 'ps': printScale,
     if (logAxes != none.logAxes) 'la': logAxes.name,
     if (decades != none.decades) 'ld': decades,
+    'lu': ?decadesUp,
+    if (reverseX) 'lrx': true,
+    if (reverseY) 'lry': true,
   };
 
   /// The layout in a note's [json] (see [toJson]).
@@ -154,6 +179,14 @@ class PatternLayout {
           decades,
         _ => none.decades,
       },
+      decadesUp: switch (json['lu']) {
+        final num decades
+            when decades >= decadesRange.min && decades <= decadesRange.max =>
+          decades.toDouble(),
+        _ => null,
+      },
+      reverseX: json['lrx'] == true,
+      reverseY: json['lry'] == true,
     );
   }
 
@@ -177,9 +210,21 @@ class PatternLayout {
       other.padding == padding &&
       other.printScale == printScale &&
       other.logAxes == logAxes &&
-      other.decades == decades;
+      other.decades == decades &&
+      other.decadesUp == decadesUp &&
+      other.reverseX == reverseX &&
+      other.reverseY == reverseY;
 
   @override
-  int get hashCode =>
-      Object.hash(spacing, start, padding, printScale, logAxes, decades);
+  int get hashCode => Object.hash(
+    spacing,
+    start,
+    padding,
+    printScale,
+    logAxes,
+    decades,
+    decadesUp,
+    reverseX,
+    reverseY,
+  );
 }

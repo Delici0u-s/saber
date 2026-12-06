@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/canvas/_canvas_background_painter.dart';
+import 'package:saber/components/number_field.dart';
 import 'package:saber/components/toolbar/editor_bottom_sheet.dart';
 import 'package:saber/data/editor/editor_core_info.dart';
 import 'package:saber/data/editor/page.dart';
@@ -173,8 +174,43 @@ void main() {
         expect(majorYs.length, (area.height / decade).floor() + 1);
       });
 
+      test('both: own decades up, and counting from the other side', () {
+        final els = elements(
+          .log,
+          padded.copyWith(
+            logAxes: .both,
+            decades: 2,
+            decadesUp: 4,
+            reverseX: true,
+            reverseY: true,
+          ),
+        );
+        final majorXs = els
+            .where((e) => e.isMajor && e.start.dx == e.end.dx)
+            .map((e) => e.start.dx)
+            .toList();
+        final majorYs = els
+            .where((e) => e.isMajor && e.start.dy == e.end.dy)
+            .map((e) => e.start.dy)
+            .toList();
+        // From the right, and from the top.
+        expect(majorXs.first, area.right);
+        expect(majorXs[1], moreOrLessEquals(area.right - area.width / 2));
+        expect(majorYs.first, area.top);
+        expect(majorYs[1], moreOrLessEquals(area.top + area.height / 4));
+        expect(majorYs, hasLength(5));
+        // The 2 of the first decade, near the start.
+        final xs = columns(els).toList();
+        expect(xs[1], moreOrLessEquals(area.right - log10(2) * area.width / 2));
+      });
+
       test('decades and axes are saved', () {
-        const layout = PatternLayout(logAxes: .both, decades: 5);
+        const layout = PatternLayout(
+          logAxes: .both,
+          decades: 5,
+          decadesUp: 2.5,
+          reverseY: true,
+        );
         expect(PatternLayout.fromJson(layout.toJson()), layout);
         // Out of range or unknown: the defaults.
         expect(
@@ -345,15 +381,31 @@ void main() {
     expect(state.coreInfo.backgroundPattern, CanvasBackgroundPattern.log);
     await tester.tap(find.text(strings.logBoth));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(DropdownButton<int>));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('${PatternLayout.decadesRange.max}').last);
-    await tester.pumpAndSettle();
-    expect(state.coreInfo.patternLayout.logAxes, LogAxes.both);
-    expect(
-      state.coreInfo.patternLayout.decades,
-      PatternLayout.decadesRange.max,
+    Finder stepper(String label) => find.ancestor(
+      of: find.text(label),
+      matching: find.byType(NumberStepper),
     );
+    Future<void> plus(String label) async {
+      final button = find.descendant(
+        of: stepper(label),
+        matching: find.byIcon(Icons.add),
+      );
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+
+    await plus(strings.decadesAcross);
+    await plus(strings.decadesUp);
+    await tester.tap(find.byTooltip(strings.reverseY));
+    await tester.pumpAndSettle();
+    final logLayout = state.coreInfo.patternLayout;
+    expect(logLayout.logAxes, LogAxes.both);
+    expect(logLayout.decades, PatternLayout.defaultDecades + 1);
+    expect(logLayout.decadesUp, isNotNull);
+    expect(logLayout.decadesUp! % 1, 0, reason: 'a whole number of steps');
+    expect(logLayout.reverseX, isFalse);
+    expect(logLayout.reverseY, isTrue);
     // The rest is kept.
     expect(state.coreInfo.patternLayout.padding, layout.padding);
 
