@@ -1383,6 +1383,9 @@ class Translations$editor$rulerOptions$en {
 	/// en: 'Opacity'
 	String get opacity => 'Opacity';
 
+	/// en: 'Pin to the page'
+	String get pin => 'Pin to the page';
+
 	/// en: 'Hide the ruler'
 	String get hide => 'Hide the ruler';
 }

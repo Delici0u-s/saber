@@ -97,6 +97,13 @@ class RulerModal extends StatelessWidget {
               onChanged: (opacity) => ruler.opacity = opacity,
             ),
             IconButton(
+              tooltip: t.editor.rulerOptions.pin,
+              isSelected: ruler.pinned,
+              onPressed: () => ruler.pinned = !ruler.pinned,
+              icon: const Icon(Icons.push_pin_outlined),
+              selectedIcon: const Icon(Icons.push_pin),
+            ),
+            IconButton(
               tooltip: t.editor.rulerOptions.hide,
               onPressed: hide,
               icon: const Icon(Icons.close),

@@ -373,6 +373,7 @@ editor:
     markSpacing: Mark spacing
     mm: mm
     opacity: Opacity
+    pin: Pin to the page
     hide: Hide the ruler
   penOptions:
     size: Size

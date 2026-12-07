@@ -550,8 +550,9 @@ class RulerEdge {
 /// A straight edge over the canvas: pen strokes that reach one of its sides
 /// are drawn along it, and its marks measure the page.
 ///
-/// It lives on the screen, not on a page: it stays put while scrolling and is
-/// never saved or exported. Shown by [RulerOverlay].
+/// It lives on the screen, not on a page: it stays put while scrolling,
+/// unless [pinned] to the page. It's never saved or exported. Shown by
+/// [RulerOverlay].
 class Ruler extends ChangeNotifier {
   /// Rotating snaps to multiples of this angle when within [_snapTolerance],
   /// otherwise to whole multiples of [_fineAngle]. The tolerance is less
@@ -600,6 +601,38 @@ class Ruler extends ChangeNotifier {
   /// overlay. See [centerIn].
   Offset? _center;
 
+  /// Where the canvas is in the overlay: from the canvas's coordinates to
+  /// the overlay's, as set by [RulerOverlay] (null if it can't be pinned).
+  Matrix4 Function()? view;
+
+  /// Where the ring is on the canvas (in its coordinates, see [view]) while
+  /// [pinned], or null when not.
+  Offset? _pinnedAt;
+
+  /// Whether the ruler is pinned to the page: it scrolls and zooms with the
+  /// note instead of staying on the screen. For this session only.
+  bool get pinned => _pinnedAt != null;
+  set pinned(bool pinned) {
+    final view = this.view;
+    final box = _overlayBox;
+    if (pinned == this.pinned || view == null || box == null) return;
+    final matrix = view();
+    if (pinned) {
+      _pinnedAt = MatrixUtils.transformPoint(
+        Matrix4.inverted(matrix),
+        centerIn(box.size),
+      );
+    } else {
+      // Left where it is on screen.
+      _center = _clamp(
+        MatrixUtils.transformPoint(matrix, _pinnedAt!),
+        box.size,
+      );
+      _pinnedAt = null;
+    }
+    notifyListeners();
+  }
+
   /// The ruler's angle in radians, clockwise from horizontal.
   double get angle => _angle;
   var _angle = 0.0;
@@ -612,12 +645,26 @@ class Ruler extends ChangeNotifier {
   final overlayKey = GlobalKey();
 
   /// The ring's position in an overlay of [size]: kept inside it, so the
-  /// ruler can't get lost off screen (e.g. after the window shrinks).
-  Offset centerIn(Size size) => _clamp(_center ?? size.center(.zero), size);
+  /// ruler can't get lost off screen (e.g. after the window shrinks), unless
+  /// [pinned], when it's where its place on the page is.
+  Offset centerIn(Size size) {
+    if ((_pinnedAt, view) case (final pinnedAt?, final view?)) {
+      return MatrixUtils.transformPoint(view(), pinnedAt);
+    }
+    return _clamp(_center ?? size.center(.zero), size);
+  }
 
   /// Moves the ruler by [delta] within an overlay of [size].
   void moveBy(Offset delta, Size size) {
-    _center = _clamp(centerIn(size) + delta, size);
+    if ((_pinnedAt, view) case (final pinnedAt?, final view?)) {
+      final matrix = view();
+      _pinnedAt = MatrixUtils.transformPoint(
+        Matrix4.inverted(matrix),
+        MatrixUtils.transformPoint(matrix, pinnedAt) + delta,
+      );
+    } else {
+      _center = _clamp(centerIn(size) + delta, size);
+    }
     notifyListeners();
   }
 
@@ -720,9 +767,13 @@ class RulerOverlay extends StatefulWidget {
     required this.ruler,
     required this.zoom,
     required this.pixelsPerMm,
+    this.view,
   });
 
   final Ruler ruler;
+
+  /// Where the canvas is in the overlay, see [Ruler.view].
+  final Matrix4 Function()? view;
 
   /// Notifies when the zoom level, and so [pixelsPerMm], changes.
   final Listenable zoom;
@@ -763,6 +814,7 @@ class _RulerOverlayState extends State<RulerOverlay> {
         stows.rulerAngleUnit,
       ]),
       builder: (context, _) {
+        ruler.view = widget.view;
         if (!ruler.visible) return const SizedBox.shrink();
         final colorScheme = ColorScheme.of(context);
         final textStyle = TextTheme.of(context).labelSmall!

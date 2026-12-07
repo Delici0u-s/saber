@@ -767,6 +767,7 @@ class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
           child: RulerOverlay(
             ruler: widget.ruler,
             zoom: widget._transformationController,
+            view: () => widget._transformationController.value,
             pixelsPerMm: () =>
                 ScreenDensity.logicalPixelsPerMm *
                 widget._transformationController.value.approxScale /
