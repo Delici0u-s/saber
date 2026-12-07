@@ -24,7 +24,7 @@ enum LineStyle {
   /// The usual gap scale (see [patternWithGaps]), and the range and steps
   /// it can be set in.
   static const defaultGap = 1.0, gapStep = 0.25;
-  static const gapRange = (min: 0.5, max: 4.0);
+  static const gapRange = (min: 0.5, max: 10.0);
 
   /// The style saved as [json] (its [name]), or [solid] if unknown.
   static LineStyle fromJson(Object? json) => values.asNameMap()[json] ?? .solid;
