@@ -179,8 +179,9 @@ class _NumberStepperState extends State<NumberStepper> {
     final widest = [widget.value, ?widget.min, ?widget.max]
         .map((value) => formatNumber(value, widget.decimals))
         .reduce((a, b) => a.length >= b.length ? a : b);
+    // The suffix is laid out beside the value, in the same style.
     final painter = TextPainter(
-      text: TextSpan(text: widest, style: style),
+      text: TextSpan(text: '$widest${widget.suffix ?? ''}', style: style),
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
     )..layout();
@@ -217,6 +218,9 @@ class _NumberStepperState extends State<NumberStepper> {
                     isCollapsed: true,
                     border: InputBorder.none,
                     suffixText: widget.suffix,
+                    suffixStyle: style.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
                   ),
                   onChanged: (text) {
                     final value = parseNumber(text);

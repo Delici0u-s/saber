@@ -177,7 +177,7 @@ class _SelectionBarState extends State<SelectionBar> {
         ),
         NumberStepper(
           label: strings.gap,
-          suffix: 'mm',
+          suffix: t.editor.rulerOptions.mm,
           value: _repeat.gapMm,
           step: PatternLayout.mmStep,
           min: 0,
