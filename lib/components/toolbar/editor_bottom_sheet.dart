@@ -4,9 +4,11 @@ import 'package:saber/components/canvas/canvas_background_preview.dart';
 import 'package:saber/components/canvas/canvas_image_dialog.dart';
 import 'package:saber/components/canvas/inner_canvas.dart';
 import 'package:saber/components/number_field.dart';
+import 'package:saber/components/settings/printer_setup_dialog.dart';
 import 'package:saber/data/editor/editor_core_info.dart';
 import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/editor/pattern_layout.dart';
+import 'package:saber/data/editor/printer_setup.dart';
 import 'package:saber/data/extensions/list_extensions.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/i18n/extensions/box_fit_localized.dart';
@@ -543,40 +545,42 @@ class _PatternLayoutSection extends StatelessWidget {
             }
           },
         ),
-        NumberField(
-          label: strings.printScale,
-          helper: strings.printScaleDescription,
-          value: layout.printScale,
-          decimals: _PrintableAreaDialog.scaleDecimals,
-          step: PatternLayout.printScaleStep,
-          min: PatternLayout.printScaleRange.min,
-          max: PatternLayout.printScaleRange.max,
-          suffixIcon: IconButton(
-            icon: const Icon(Icons.calculate_outlined),
-            tooltip: strings.printableArea.open,
-            onPressed: () async {
-              final scale = await showDialog<double>(
-                context: context,
-                builder: (context) => _PrintableAreaDialog(
-                  paper: Size(
-                    EditorPage.unitsToMm(pageSize.width),
-                    EditorPage.unitsToMm(pageSize.height),
-                  ),
-                  printScale: layout.printScale,
-                ),
-              );
-              if (scale != null) {
-                setPatternLayout(layout.copyWith(printScale: scale));
-              }
-            },
+        // The printer is a setting for all notes.
+        ListenableBuilder(
+          listenable: stows.printerSetup,
+          builder: (context, _) => ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.print_outlined),
+            title: Text(strings.printableArea.open),
+            subtitle: Text(
+              PrinterSetupDialog.summary(
+                PrinterSetup.decode(stows.printerSetup.value),
+              ),
+            ),
+            onTap: () => PrinterSetupDialog.show(
+              context,
+              paper: Size(
+                EditorPage.unitsToMm(pageSize.width),
+                EditorPage.unitsToMm(pageSize.height),
+              ),
+            ),
           ),
-          onChanged: (value) {
-            const range = PatternLayout.printScaleRange;
-            if (value >= range.min && value <= range.max) {
-              setPatternLayout(layout.copyWith(printScale: value));
-            }
-          },
         ),
+        // Set in this note before the printer setting, which it overrides.
+        if (layout.printScale != 1)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(
+              '${strings.printScale}: '
+              '${formatNumber(layout.printScale, PrinterSetupDialog.scaleDecimals)}',
+            ),
+            subtitle: Text(strings.printScaleDescription),
+            trailing: IconButton(
+              tooltip: strings.clearPrintScale,
+              icon: const Icon(Icons.close),
+              onPressed: () => setPatternLayout(layout.copyWith(printScale: 1)),
+            ),
+          ),
       ],
     );
   }
@@ -702,147 +706,6 @@ class _LogPatternOptions extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// Works out a [PatternLayout.printScale] from the paper's size and the
-/// part of it a printer prints on (see [PatternLayout.printScaleFor]).
-class _PrintableAreaDialog extends StatefulWidget {
-  const new({required this.paper, required this.printScale});
-
-  /// The paper in mm, at first the page's size.
-  final Size paper;
-
-  /// The print scale so far, which the printable area starts from.
-  final double printScale;
-
-  /// Decimals a print scale is shown with.
-  static const scaleDecimals = 4;
-
-  @override
-  State<_PrintableAreaDialog> createState() => _PrintableAreaDialogState();
-}
-
-class _PrintableAreaDialogState extends State<_PrintableAreaDialog> {
-  late var paper = widget.paper;
-
-  /// At first what [_PrintableAreaDialog.printScale] leaves round the page,
-  /// split evenly.
-  late var margins = EdgeInsets.symmetric(
-    horizontal: paper.width * (1 - widget.printScale) / 2,
-    vertical: paper.height * (1 - widget.printScale) / 2,
-  );
-
-  Size get printable => margins.deflateSize(paper);
-
-  double? get scale {
-    final printable = this.printable;
-    if (paper.isEmpty || printable.isEmpty) return null;
-    final scale = PatternLayout.printScaleFor(
-      paper: paper,
-      printable: printable,
-    );
-    const range = PatternLayout.printScaleRange;
-    return scale >= range.min && scale <= range.max ? scale : null;
-  }
-
-  /// Two fields side by side.
-  static Widget _pair(Widget first, Widget second) => Row(
-    spacing: 8,
-    children: [
-      Expanded(child: first),
-      Expanded(child: second),
-    ],
-  );
-
-  Widget _margin(
-    String label,
-    double value,
-    EdgeInsets Function(double) withValue,
-  ) => NumberField(
-    label: label,
-    suffix: 'mm',
-    step: PatternLayout.mmStep,
-    min: 0,
-    value: value,
-    onChanged: (value) {
-      if (value >= 0) setState(() => margins = withValue(value));
-    },
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = t.editor.menu.patternLayout.printableArea;
-    final scale = this.scale;
-    return AlertDialog(
-      title: Text(strings.title),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: .min,
-          crossAxisAlignment: .stretch,
-          children: [
-            Text(strings.description),
-            _pair(
-              NumberField(
-                label: strings.paperWidth,
-                suffix: 'mm',
-                step: PatternLayout.mmStep,
-                min: 0,
-                value: paper.width,
-                onChanged: (value) =>
-                    setState(() => paper = Size(value, paper.height)),
-              ),
-              NumberField(
-                label: strings.paperHeight,
-                suffix: 'mm',
-                step: PatternLayout.mmStep,
-                min: 0,
-                value: paper.height,
-                onChanged: (value) =>
-                    setState(() => paper = Size(paper.width, value)),
-              ),
-            ),
-            _pair(
-              _margin(strings.marginLeft, margins.left, (value) {
-                return margins.copyWith(left: value);
-              }),
-              _margin(strings.marginRight, margins.right, (value) {
-                return margins.copyWith(right: value);
-              }),
-            ),
-            _pair(
-              _margin(strings.marginTop, margins.top, (value) {
-                return margins.copyWith(top: value);
-              }),
-              _margin(strings.marginBottom, margins.bottom, (value) {
-                return margins.copyWith(bottom: value);
-              }),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              strings.result(
-                scale:
-                    scale?.toStringAsFixed(
-                      _PrintableAreaDialog.scaleDecimals,
-                    ) ??
-                    '–',
-              ),
-              style: TextTheme.of(context).titleMedium,
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(t.common.cancel),
-        ),
-        TextButton(
-          onPressed: scale == null ? null : () => Navigator.pop(context, scale),
-          child: Text(strings.apply),
-        ),
-      ],
     );
   }
 }

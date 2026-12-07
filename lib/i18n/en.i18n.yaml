@@ -475,7 +475,7 @@ editor:
       fromLeft: First column from the left
       marginLeftRight: Margin left and right
       marginTopBottom: Margin top and bottom
-      printScale: Print scale
+      printScale: This note's print scale
       logAxes: Log axes
       logX: Across
       logY: Up
@@ -486,18 +486,28 @@ editor:
       reverseX: Count from the right
       reverseY: Count from the top
       printableArea:
-        open: Work out from the printable area
-        title: Print scale from the printable area
-        description: "The paper (at first the page's size) and the margins your printer can't print on, in mm. Your printer's settings or manual give them. On Linux, `ipptool -tv ipp://localhost/printers/NAME get-printer-attributes.test | grep media-col-default` shows them in hundredths of a mm."
+        open: Printer…
+        title: Printer
+        description: "The paper and the margins your printer can't print on, in mm, so exported patterns print true to size. Your printer's settings or manual give them. On Linux, `ipptool -tv ipp://localhost/printers/NAME get-printer-attributes.test | grep media-col-default` shows them in hundredths of a mm."
         paperWidth: Paper width
         paperHeight: Paper height
         marginLeft: Left margin
         marginRight: Right margin
         marginTop: Top margin
         marginBottom: Bottom margin
-        result: "Print scale: $scale"
+        shrink: Shrinks to fit
+        cut: Cuts off
+        modeDescription: What your printer does with the margins
+        resultShrink: Pages print at $scale of their size, so exported patterns are drawn that much bigger.
+        resultCut: Exported patterns stay inside the part that's printed.
+        invalid: The margins leave no room on the paper.
+        clear: Not set up
         apply: Use this
-      printScaleDescription: If your printer shrinks pages to fit its margins (e.g. 0.97), exported PDFs space the pattern that much wider, so it prints at its size. 1 for none.
+        summaryNone: "Not set up: patterns are exported as they are"
+        summaryShrink: Shrinks pages to $scale
+        summaryCut: Cuts off its margins
+      printScaleDescription: Set in this note before the printer setting, and used instead of it.
+      clearPrintScale: Use the printer setting instead
     backgroundImageFit: Background image fit
     backgroundPattern: Background pattern
     import: Import

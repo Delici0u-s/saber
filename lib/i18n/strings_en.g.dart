@@ -2090,8 +2090,8 @@ class Translations$editor$menu$patternLayout$en {
 	/// en: 'Margin top and bottom'
 	String get marginTopBottom => 'Margin top and bottom';
 
-	/// en: 'Print scale'
-	String get printScale => 'Print scale';
+	/// en: 'This note's print scale'
+	String get printScale => 'This note\'s print scale';
 
 	/// en: 'Log axes'
 	String get logAxes => 'Log axes';
@@ -2122,8 +2122,11 @@ class Translations$editor$menu$patternLayout$en {
 
 	late final Translations$editor$menu$patternLayout$printableArea$en printableArea = Translations$editor$menu$patternLayout$printableArea$en.internal(_root);
 
-	/// en: 'If your printer shrinks pages to fit its margins (e.g. 0.97), exported PDFs space the pattern that much wider, so it prints at its size. 1 for none.'
-	String get printScaleDescription => 'If your printer shrinks pages to fit its margins (e.g. 0.97), exported PDFs space the pattern that much wider, so it prints at its size. 1 for none.';
+	/// en: 'Set in this note before the printer setting, and used instead of it.'
+	String get printScaleDescription => 'Set in this note before the printer setting, and used instead of it.';
+
+	/// en: 'Use the printer setting instead'
+	String get clearPrintScale => 'Use the printer setting instead';
 }
 
 // Path: editor.menu.boxFits
@@ -2191,14 +2194,14 @@ class Translations$editor$menu$patternLayout$printableArea$en {
 
 	// Translations
 
-	/// en: 'Work out from the printable area'
-	String get open => 'Work out from the printable area';
+	/// en: 'Printer…'
+	String get open => 'Printer…';
 
-	/// en: 'Print scale from the printable area'
-	String get title => 'Print scale from the printable area';
+	/// en: 'Printer'
+	String get title => 'Printer';
 
-	/// en: 'The paper (at first the page's size) and the margins your printer can't print on, in mm. Your printer's settings or manual give them. On Linux, `ipptool -tv ipp://localhost/printers/NAME get-printer-attributes.test | grep media-col-default` shows them in hundredths of a mm.'
-	String get description => 'The paper (at first the page\'s size) and the margins your printer can\'t print on, in mm. Your printer\'s settings or manual give them. On Linux, `ipptool -tv ipp://localhost/printers/NAME get-printer-attributes.test | grep media-col-default` shows them in hundredths of a mm.';
+	/// en: 'The paper and the margins your printer can't print on, in mm, so exported patterns print true to size. Your printer's settings or manual give them. On Linux, `ipptool -tv ipp://localhost/printers/NAME get-printer-attributes.test | grep media-col-default` shows them in hundredths of a mm.'
+	String get description => 'The paper and the margins your printer can\'t print on, in mm, so exported patterns print true to size. Your printer\'s settings or manual give them. On Linux, `ipptool -tv ipp://localhost/printers/NAME get-printer-attributes.test | grep media-col-default` shows them in hundredths of a mm.';
 
 	/// en: 'Paper width'
 	String get paperWidth => 'Paper width';
@@ -2218,9 +2221,36 @@ class Translations$editor$menu$patternLayout$printableArea$en {
 	/// en: 'Bottom margin'
 	String get marginBottom => 'Bottom margin';
 
-	/// en: 'Print scale: $scale'
-	String result({required Object scale}) => 'Print scale: ${scale}';
+	/// en: 'Shrinks to fit'
+	String get shrink => 'Shrinks to fit';
+
+	/// en: 'Cuts off'
+	String get cut => 'Cuts off';
+
+	/// en: 'What your printer does with the margins'
+	String get modeDescription => 'What your printer does with the margins';
+
+	/// en: 'Pages print at $scale of their size, so exported patterns are drawn that much bigger.'
+	String resultShrink({required Object scale}) => 'Pages print at ${scale} of their size, so exported patterns are drawn that much bigger.';
+
+	/// en: 'Exported patterns stay inside the part that's printed.'
+	String get resultCut => 'Exported patterns stay inside the part that\'s printed.';
+
+	/// en: 'The margins leave no room on the paper.'
+	String get invalid => 'The margins leave no room on the paper.';
+
+	/// en: 'Not set up'
+	String get clear => 'Not set up';
 
 	/// en: 'Use this'
 	String get apply => 'Use this';
+
+	/// en: 'Not set up: patterns are exported as they are'
+	String get summaryNone => 'Not set up: patterns are exported as they are';
+
+	/// en: 'Shrinks pages to $scale'
+	String summaryShrink({required Object scale}) => 'Shrinks pages to ${scale}';
+
+	/// en: 'Cuts off its margins'
+	String get summaryCut => 'Cuts off its margins';
 }

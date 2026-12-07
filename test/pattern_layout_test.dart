@@ -8,6 +8,7 @@ import 'package:saber/components/toolbar/editor_bottom_sheet.dart';
 import 'package:saber/data/editor/editor_core_info.dart';
 import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/editor/pattern_layout.dart';
+import 'package:saber/data/editor/printer_setup.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/flavor_config.dart';
 import 'package:saber/data/prefs.dart';
@@ -228,32 +229,107 @@ void main() {
       });
     });
 
-    test('print scale from a printable area', () {
+    test('a printer that shrinks pages: its scale from paper and margins', () {
       // A4 with 3 mm margins: the width limits it.
-      expect(
-        PatternLayout.printScaleFor(
-          paper: const Size(210, 297),
-          printable: const Size(204, 291),
-        ),
-        moreOrLessEquals(204 / 210),
+      const a4 = PrinterSetup(
+        paper: Size(210, 297),
+        margins: EdgeInsets.all(3),
       );
-      // Landscape-ish printable area: the height limits it.
+      expect(a4.scale, moreOrLessEquals(204 / 210));
+      // The height limits it.
       expect(
-        PatternLayout.printScaleFor(
-          paper: const Size(100, 100),
-          printable: const Size(99, 90),
-        ),
+        const PrinterSetup(
+          paper: Size(100, 100),
+          margins: EdgeInsets.fromLTRB(0, 5, 1, 5),
+        ).scale,
         moreOrLessEquals(0.9),
+      );
+      // Cutting off doesn't shrink; nothing set up neither.
+      expect(a4.copyWith(mode: .cut).scale, 1);
+      expect(PrinterSetup.none.scale, 1);
+      // No room left: not usable.
+      expect(
+        const PrinterSetup(
+          paper: Size(10, 10),
+          margins: EdgeInsets.all(5),
+        ).isValid,
+        isFalse,
+      );
+      expect(PrinterSetup.decode(a4.encode()), a4);
+      expect(PrinterSetup.decode(''), PrinterSetup.none);
+      expect(PrinterSetup.decode('{'), PrinterSetup.none);
+    });
+
+    double units(double mm) => mm;
+
+    test('shrunk by the printer, lines print true to size and place', () {
+      const printer = PrinterSetup(
+        paper: Size(1000, 1400),
+        margins: EdgeInsets.all(25),
+      );
+      final scale = printer.scale;
+      final printed = elements(
+        .lined,
+        PatternLayout.none.forPrinting(printer, mmToUnits: units),
+      );
+      // Where the printer puts each line: shrunk about the page's middle.
+      final middle = size.center(Offset.zero);
+      final onPaper = [
+        for (final y in rows(printed)) middle.dy + (y - middle.dy) * scale,
+      ];
+      final onScreen = rows(elements(.lined, .none)).toList();
+      // The same lines, where they are on screen (those the paper has).
+      for (final y in onScreen.where((y) => y > 0 && y < size.height)) {
+        expect(onPaper.any((p) => (p - y).abs() < 1e-6), isTrue, reason: '$y');
+      }
+      // And as thick.
+      expect(
+        PatternLayout.none.forPrinting(printer, mmToUnits: units).printMagnify,
+        moreOrLessEquals(1 / scale),
       );
     });
 
-    test('print scale only changes the exported spacing', () {
-      const layout = PatternLayout(printScale: 0.97, start: Offset(0, 3));
-      final printed = layout.forPrinting(lineHeight);
-      expect(printed.spacing, moreOrLessEquals(lineHeight / 0.97));
+    test("a note's own print scale overrides the printer", () {
+      const printer = PrinterSetup(
+        paper: Size(100, 100),
+        margins: EdgeInsets.all(5),
+      );
+      const layout = PatternLayout(printScale: 0.97);
+      final printed = layout.forPrinting(printer, mmToUnits: units);
+      expect(printed.printMagnify, moreOrLessEquals(1 / 0.97));
       expect(printed.printScale, 1);
-      expect(printed.start, layout.start);
-      expect(PatternLayout.none.forPrinting(lineHeight), PatternLayout.none);
+      expect(
+        PatternLayout.none.forPrinting(PrinterSetup.none, mmToUnits: units),
+        PatternLayout.none,
+      );
+    });
+
+    test('cut off by the printer, the pattern stays inside the rest', () {
+      const margins = EdgeInsets.fromLTRB(30, 50, 40, 60);
+      const printer = PrinterSetup(
+        paper: Size(1000, 1400),
+        margins: margins,
+        mode: .cut,
+      );
+      final layout = PatternLayout.none.forPrinting(printer, mmToUnits: units);
+      expect(layout.printMagnify, 1);
+      final grid = elements(.grid, layout);
+      final ys = rows(grid), xs = columns(grid);
+      expect(ys.reduce(min), greaterThanOrEqualTo(margins.top));
+      expect(ys.reduce(max), lessThanOrEqualTo(size.height - margins.bottom));
+      expect(xs.reduce(min), greaterThanOrEqualTo(margins.left));
+      expect(xs.reduce(max), lessThanOrEqualTo(size.width - margins.right));
+      for (final line in grid) {
+        for (final end in [line.start, line.end]) {
+          expect(
+            margins.deflateRect(Offset.zero & size).inflate(1e-6).contains(end),
+            isTrue,
+          );
+        }
+      }
+      // Spaced as on screen.
+      final spacing = ys.skip(1).first - ys.first;
+      expect(spacing, moreOrLessEquals(lineHeight.toDouble()));
     });
 
     test('saved in the note, and only when set', () {
@@ -318,7 +394,6 @@ void main() {
     Finder field(String label) => find.widgetWithText(TextField, label);
     await tester.enterText(field(strings.spacing), '5,5');
     await tester.enterText(field(strings.marginLeftRight), '12');
-    await tester.enterText(field(strings.printScale), '0.97');
     await tester.pump();
 
     final layout = state.coreInfo.patternLayout;
@@ -327,14 +402,12 @@ void main() {
       layout.padding.width,
       moreOrLessEquals(EditorPage.mmToExactUnits(12)),
     );
-    expect(layout.printScale, 0.97);
     // The whole-unit spacing older versions and typed text use follows.
     expect(state.coreInfo.lineHeight, layout.spacing!.round());
     expect(PatternLayout.decode(stows.lastPatternLayout.value), layout);
 
     // Out of range: ignored.
     await tester.enterText(field(strings.spacing), '0.01');
-    await tester.enterText(field(strings.printScale), '7');
     await tester.pump();
     expect(state.coreInfo.patternLayout, layout);
 
@@ -420,10 +493,11 @@ void main() {
     // The rest is kept.
     expect(state.coreInfo.patternLayout.padding, layout.padding);
 
-    // The print scale worked out from a printable area.
-    final calculator = find.byTooltip(strings.printableArea.open);
-    await tester.ensureVisible(calculator);
-    await tester.tap(calculator);
+    // The printer, set up for all notes (not this one).
+    final noteLayout = state.coreInfo.patternLayout;
+    final printer = find.text(strings.printableArea.open);
+    await tester.ensureVisible(printer);
+    await tester.tap(printer);
     await tester.pumpAndSettle();
     final dialog = strings.printableArea;
     await tester.enterText(field(dialog.paperWidth), '210');
@@ -439,11 +513,14 @@ void main() {
     await tester.pump();
     await tester.tap(find.text(dialog.apply));
     await tester.pumpAndSettle();
-    expect(
-      state.coreInfo.patternLayout.printScale,
-      moreOrLessEquals(204 / 210),
-    );
+    final setup = PrinterSetup.decode(stows.printerSetup.value);
+    expect(setup.paper, const Size(210, 297));
+    expect(setup.mode, PrinterMarginMode.shrink);
+    expect(setup.scale, moreOrLessEquals(204 / 210));
+    expect(state.coreInfo.patternLayout, noteLayout);
+    expect(find.textContaining('0.9714'), findsOneWidget);
 
+    stows.printerSetup.value = PrinterSetup.none.encode();
     stows.lastPatternLayout.value = PatternLayout.none.encode();
     stows.lastBackgroundPattern.value =
         stows.lastBackgroundPattern.defaultValue;

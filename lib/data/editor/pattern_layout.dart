@@ -1,7 +1,8 @@
 import 'dart:convert';
-import 'dart:math';
 import 'dart:ui';
 
+import 'package:material_ui/material_ui.dart' show EdgeInsets;
+import 'package:saber/data/editor/printer_setup.dart';
 import 'package:sbn/canvas_background_pattern.dart';
 
 /// Where a note's background pattern (see [EditorCoreInfo.backgroundPattern])
@@ -36,6 +37,8 @@ class PatternLayout {
     this.decadesUp,
     this.reverseX = false,
     this.reverseY = false,
+    this.printMagnify = 1,
+    this.printMargins = EdgeInsets.zero,
   });
 
   /// The exact spacing between lines, or null for the note's whole-unit
@@ -51,10 +54,19 @@ class PatternLayout {
   /// right, [Size.height] at the top and at the bottom.
   final Size padding;
 
-  /// How much the printer shrinks a page (e.g. 0.97 to fit its margins):
-  /// exported pages get a pattern this much wider apart, so it prints at
-  /// its size. 1 for none.
+  /// How much the printer shrinks a page (e.g. 0.97 to fit its margins),
+  /// as set in notes from before the printer setting ([PrinterSetup]),
+  /// which it then overrides. 1 for none.
   final double printScale;
+
+  /// For an export only (see [forPrinting], never saved): how much bigger
+  /// the pattern is drawn, about the page's middle, to make up for a
+  /// printer shrinking the page. 1 for not.
+  final double printMagnify;
+
+  /// For an export only (see [forPrinting], never saved): the page's edges
+  /// a printer leaves out, in page units, which the pattern keeps clear of.
+  final EdgeInsets printMargins;
 
   /// For [CanvasBackgroundPattern.log] paper: which axes are logarithmic.
   final LogAxes logAxes;
@@ -85,20 +97,8 @@ class PatternLayout {
   /// is too many lines and dots to draw.
   static const spacingRangeMm = (min: 1.0, max: 100.0);
 
-  /// The smallest and largest [printScale]s accepted.
   /// How much − and + change a length in mm in the menus.
   static const mmStep = 0.5;
-
-  /// How much − and + change [printScale].
-  static const printScaleStep = 0.001;
-
-  static const printScaleRange = (min: 0.5, max: 1.5);
-
-  /// The [printScale] for a printer that prints [paper] (in mm) only
-  /// within [printable], shrinking the page to fit: the smaller of the two
-  /// ratios, as the page keeps its shape.
-  static double printScaleFor({required Size paper, required Size printable}) =>
-      min(printable.width / paper.width, printable.height / paper.height);
 
   /// The spacing for a note whose whole-unit spacing is [lineHeight].
   double spacingFor(int lineHeight) => spacing ?? lineHeight.toDouble();
@@ -106,11 +106,31 @@ class PatternLayout {
   /// [start] for [spacing]: two spacings down if not set.
   Offset startFor(double spacing) => start ?? Offset(0, spacing * 2);
 
-  /// This layout for an export to print, with [printScale] applied to the
-  /// spacing of a note whose whole-unit spacing is [lineHeight].
-  PatternLayout forPrinting(int lineHeight) => printScale == 1
-      ? this
-      : copyWith(spacing: spacingFor(lineHeight) / printScale, printScale: 1);
+  /// This layout for an export to print on [printer] (with [mmToUnits]
+  /// converting its margins to page units): drawn bigger by as much as the
+  /// printer shrinks pages (or by this note's own [printScale]), or kept
+  /// clear of the margins it leaves out.
+  PatternLayout forPrinting(
+    PrinterSetup printer, {
+    required double Function(double mm) mmToUnits,
+  }) {
+    final scale = printScale != 1 ? printScale : printer.scale;
+    final cut = printer.cutMargins;
+    final margins = EdgeInsets.fromLTRB(
+      mmToUnits(cut.left),
+      mmToUnits(cut.top),
+      mmToUnits(cut.right),
+      mmToUnits(cut.bottom),
+    );
+    if (scale == 1 && margins == EdgeInsets.zero) {
+      return printScale == 1 ? this : copyWith(printScale: 1);
+    }
+    return copyWith(
+      printScale: 1,
+      printMagnify: 1 / scale,
+      printMargins: margins,
+    );
+  }
 
   PatternLayout copyWith({
     double? spacing,
@@ -122,6 +142,8 @@ class PatternLayout {
     double? decadesUp,
     bool? reverseX,
     bool? reverseY,
+    double? printMagnify,
+    EdgeInsets? printMargins,
   }) => PatternLayout(
     spacing: spacing ?? this.spacing,
     start: start ?? this.start,
@@ -132,6 +154,8 @@ class PatternLayout {
     decadesUp: decadesUp ?? this.decadesUp,
     reverseX: reverseX ?? this.reverseX,
     reverseY: reverseY ?? this.reverseY,
+    printMagnify: printMagnify ?? this.printMagnify,
+    printMargins: printMargins ?? this.printMargins,
   );
 
   /// The same, without an exact [spacing] (e.g. when a whole-unit spacing
@@ -213,7 +237,9 @@ class PatternLayout {
       other.decades == decades &&
       other.decadesUp == decadesUp &&
       other.reverseX == reverseX &&
-      other.reverseY == reverseY;
+      other.reverseY == reverseY &&
+      other.printMagnify == printMagnify &&
+      other.printMargins == printMargins;
 
   @override
   int get hashCode => Object.hash(
@@ -226,5 +252,7 @@ class PatternLayout {
     decadesUp,
     reverseX,
     reverseY,
+    printMagnify,
+    printMargins,
   );
 }

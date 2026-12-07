@@ -11,6 +11,7 @@ import 'package:saber/components/navbar/responsive_navbar.dart';
 import 'package:saber/components/number_field.dart';
 import 'package:saber/components/settings/app_info.dart';
 import 'package:saber/components/settings/nextcloud_profile.dart';
+import 'package:saber/components/settings/printer_setup_dialog.dart';
 import 'package:saber/components/settings/screen_density_dialog.dart';
 import 'package:saber/components/settings/settings_button.dart';
 import 'package:saber/components/settings/settings_color.dart';
@@ -26,6 +27,7 @@ import 'package:saber/components/theming/adaptive_toggle_buttons.dart';
 import 'package:saber/components/theming/saber_theme.dart';
 import 'package:saber/components/theming/uni_icon.dart';
 import 'package:saber/data/editor/page.dart';
+import 'package:saber/data/editor/printer_setup.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/flavor_config.dart';
 import 'package:saber/data/is_this_a_test.dart';
@@ -486,6 +488,23 @@ class _SettingsPageState extends State<SettingsPage> {
                   onPressed: () => showDialog(
                     context: context,
                     builder: (context) => const ScreenDensityDialog(),
+                  ),
+                ),
+                ListenableBuilder(
+                  listenable: stows.printerSetup,
+                  builder: (context, _) => SettingsButton(
+                    title: t.editor.menu.patternLayout.printableArea.title,
+                    subtitle: PrinterSetupDialog.summary(
+                      PrinterSetup.decode(stows.printerSetup.value),
+                    ),
+                    icon: Icons.print_outlined,
+                    onPressed: () => PrinterSetupDialog.show(
+                      context,
+                      paper: Size(
+                        EditorPage.unitsToMm(EditorPage.defaultSize.width),
+                        EditorPage.unitsToMm(EditorPage.defaultSize.height),
+                      ),
+                    ),
                   ),
                 ),
                 SettingsSelection(

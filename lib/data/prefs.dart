@@ -380,6 +380,13 @@ class Stows {
     volatile: !_isOnMainIsolate,
   );
 
+  /// The printer exported pages are for, see [PrinterSetup.encode].
+  final printerSetup = PlainStow(
+    'printerSetup',
+    '',
+    volatile: !_isOnMainIsolate,
+  );
+
   /// How solid a ruler's body is (0 to 1), so the page shows through it.
   final rulerOpacity = PlainStow(
     'rulerOpacity',

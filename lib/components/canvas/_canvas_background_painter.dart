@@ -61,9 +61,11 @@ class CanvasBackgroundPainter extends CustomPainter {
         paint.color = primaryColor.withValues(alpha: preview ? 0.5 : 0.2);
       }
 
-      paint.strokeWidth = element.isMajor
-          ? lineThickness * PatternElement.majorWidthFactor
-          : lineThickness.toDouble();
+      paint.strokeWidth =
+          (element.isMajor
+              ? lineThickness * PatternElement.majorWidthFactor
+              : lineThickness.toDouble()) *
+          patternLayout.printMagnify;
       if (element.isLine) {
         canvas.drawLine(element.start, element.end, paint);
       } else {
@@ -97,16 +99,30 @@ class CanvasBackgroundPainter extends CustomPainter {
     required int lineHeight,
     PatternLayout layout = .none,
   }) sync* {
-    final spacing = layout.spacingFor(lineHeight);
+    var spacing = layout.spacingFor(lineHeight);
     if (!(spacing > 0)) return;
-    final area = Rect.fromLTRB(
-      layout.padding.width,
-      layout.padding.height,
-      size.width - layout.padding.width,
-      size.height - layout.padding.height,
+    // Inside the padding, and clear of what a printer leaves out.
+    final margins = layout.printMargins;
+    var area = Rect.fromLTRB(
+      max(layout.padding.width, margins.left),
+      max(layout.padding.height, margins.top),
+      size.width - max(layout.padding.width, margins.right),
+      size.height - max(layout.padding.height, margins.bottom),
     );
     if (area.isEmpty) return;
-    final start = area.topLeft + layout.startFor(spacing);
+    var fromTopLeft = layout.startFor(spacing);
+    // Bigger about the page's middle, for a printer that shrinks it.
+    final magnify = layout.printMagnify;
+    if (magnify != 1) {
+      final middle = size.center(Offset.zero);
+      area = Rect.fromPoints(
+        middle + (area.topLeft - middle) * magnify,
+        middle + (area.bottomRight - middle) * magnify,
+      );
+      spacing *= magnify;
+      fromTopLeft *= magnify;
+    }
+    final start = area.topLeft + fromTopLeft;
 
     /// Positions from [from] to [to] (inclusive if [inclusive]), [spacing]
     /// apart, counted from [from] so they don't drift.
