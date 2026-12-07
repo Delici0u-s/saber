@@ -2888,7 +2888,8 @@ class EditorState extends State<Editor> {
       ),
     );
     createPage(currentPageIndex);
-    coreInfo.pages[currentPageIndex].images.addAll(images);
+    // Shown straight away (the page otherwise rebuilds only on input).
+    setState(() => coreInfo.pages[currentPageIndex].images.addAll(images));
     autosaveAfterDelay();
 
     return images.length;

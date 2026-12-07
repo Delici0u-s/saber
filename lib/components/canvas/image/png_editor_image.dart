@@ -114,6 +114,18 @@ class PngEditorImage extends EditorImage {
                 Size(descriptor.width.toDouble(), descriptor.height.toDouble()),
           );
 
+      // Shown (and placed) straight away, as it is; a large image is then
+      // swapped for a smaller copy, which takes a while to make.
+      if (srcRect.shortestSide == 0) {
+        srcRect = srcRect.topLeft & naturalSize;
+      }
+      if (dstRect.shortestSide == 0) {
+        final Size dstSize = pageSize != null
+            ? EditorImage.resize(naturalSize, pageSize!)
+            : naturalSize;
+        dstRect = placedRect(dstSize);
+      }
+
       if (!stows.maxImageSize.loaded) await stows.maxImageSize.waitUntilRead();
       final reducedSize = EditorImage.resize(
         naturalSize,
@@ -128,20 +140,18 @@ class PngEditorImage extends EditorImage {
           height: reducedSize.height.round(),
         );
         if (resizedImage != null) {
+          // The same part of the image, in the smaller copy's pixels.
+          final scale = reducedSize.width / naturalSize.width;
+          srcRect = Rect.fromLTRB(
+            srcRect.left * scale,
+            srcRect.top * scale,
+            srcRect.right * scale,
+            srcRect.bottom * scale,
+          );
           imageProvider = MemoryImage(resizedImage);
+          naturalSize = reducedSize;
+          notifyListeners();
         }
-
-        naturalSize = reducedSize;
-      }
-
-      if (srcRect.shortestSide == 0) {
-        srcRect = srcRect.topLeft & naturalSize;
-      }
-      if (dstRect.shortestSide == 0) {
-        final Size dstSize = pageSize != null
-            ? EditorImage.resize(naturalSize, pageSize!)
-            : naturalSize;
-        dstRect = placedRect(dstSize);
       }
     }
 
