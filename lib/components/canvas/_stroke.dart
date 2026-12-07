@@ -675,7 +675,20 @@ class Stroke {
           isTape: isTape,
         )
         ..points.addAll(points)
-        .._shape = _shape;
+        .._shape = _shape
+        // The same outline, which is slow to work out (e.g. for many copies
+        // of a selection); lists copied, as [shift] moves them in place.
+        .._lowQualityPieces = _copyPieces(_lowQualityPieces)
+        .._highQualityPieces = _copyPieces(_highQualityPieces)
+        .._lowQualityPolygon = _copyList(_lowQualityPolygon)
+        .._highQualityPolygon = _copyList(_highQualityPolygon)
+        .._lowQualityPath = _lowQualityPath
+        .._highQualityPath = _highQualityPath;
+
+  static List<Offset>? _copyList(List<Offset>? list) =>
+      list == null ? null : List.of(list);
+  static List<List<Offset>>? _copyPieces(List<List<Offset>>? pieces) =>
+      pieces == null ? null : [for (final piece in pieces) List.of(piece)];
 }
 
 class StrokeQuality {

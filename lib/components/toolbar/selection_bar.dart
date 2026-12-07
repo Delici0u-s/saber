@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/number_field.dart';
 import 'package:saber/components/theming/adaptive_icon.dart';
@@ -60,24 +61,44 @@ class _SelectionBarState extends State<SelectionBar> {
     }
   }
 
+  /// The preview to show next frame, if the options changed since the last
+  /// one: changes come faster than previews (e.g. while dragging) and only
+  /// the latest is shown, so the page keeps up.
+  VoidCallback? _pendingPreview;
+
+  void _preview(VoidCallback preview) {
+    final scheduled = _pendingPreview != null;
+    _pendingPreview = preview;
+    if (scheduled) return;
+    SchedulerBinding.instance.scheduleFrameCallback((_) {
+      final preview = _pendingPreview;
+      _pendingPreview = null;
+      if (mounted && _adding != null) preview?.call();
+    });
+  }
+
   void _finish({required bool keep}) {
+    _pendingPreview?.call();
+    _pendingPreview = null;
     widget.additions.finish(keep: keep);
     setState(() => _adding = null);
   }
 
   void _setDivide(DivideOptions divide) {
     setState(() => _divide = divide);
-    widget.additions.previewDivide(divide);
+    _preview(() => widget.additions.previewDivide(divide));
   }
 
   void _setRepeat(RepeatOptions repeat) {
     setState(() => _repeat = repeat);
-    widget.additions.previewRepeat(repeat);
+    _preview(() => widget.additions.previewRepeat(repeat));
   }
 
   @override
   void dispose() {
-    // The selection ended: what's shown stays.
+    // The selection ended: what's shown stays (as it is: a later preview
+    // would be of a selection that's gone).
+    _pendingPreview = null;
     if (_adding != null) widget.additions.finish(keep: true);
     super.dispose();
   }
