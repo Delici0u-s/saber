@@ -589,6 +589,13 @@ class Ruler extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// How solid the body is (see [Stows.rulerOpacity]).
+  double get opacity => stows.rulerOpacity.value;
+  set opacity(double opacity) {
+    stows.rulerOpacity.value = opacity.clamp(0.0, 1.0);
+    notifyListeners();
+  }
+
   /// Where the ring is in [RulerOverlay], or null for the middle of the
   /// overlay. See [centerIn].
   Offset? _center;
@@ -843,6 +850,7 @@ class _RulerOverlayState extends State<RulerOverlay> {
                       pixelsPerMm: pixelsPerMm,
                       unit: ruler.unit,
                       markMm: ruler.unit.markMm,
+                      bodyOpacity: ruler.opacity,
                       colorScheme: colorScheme,
                       textStyle: textStyle,
                     ),
@@ -873,6 +881,7 @@ class _RulerPainter extends CustomPainter {
     required this.pixelsPerMm,
     required this.unit,
     required this.markMm,
+    required this.bodyOpacity,
     required this.colorScheme,
     required this.textStyle,
   });
@@ -892,7 +901,7 @@ class _RulerPainter extends CustomPainter {
   final TextStyle textStyle;
 
   /// Opacity of the ruler's body, so the page shows through it.
-  static const _bodyOpacity = 0.85;
+  final double bodyOpacity;
 
   /// The body's shadow, as a [Material] elevation.
   static const _elevation = 3.0;
@@ -948,7 +957,7 @@ class _RulerPainter extends CustomPainter {
       path,
       Paint()
         ..color = colorScheme.surfaceContainerHigh.withValues(
-          alpha: _bodyOpacity,
+          alpha: bodyOpacity,
         ),
     );
     canvas.drawPath(
@@ -1640,6 +1649,7 @@ class _RulerPainter extends CustomPainter {
       angleUnit != oldDelegate.angleUnit ||
       degrees != oldDelegate.degrees ||
       markMm != oldDelegate.markMm ||
+      bodyOpacity != oldDelegate.bodyOpacity ||
       colorScheme != oldDelegate.colorScheme ||
       textStyle != oldDelegate.textStyle;
 }

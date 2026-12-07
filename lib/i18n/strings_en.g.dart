@@ -1354,6 +1354,9 @@ class Translations$editor$rulerOptions$en {
 	/// en: 'mm'
 	String get mm => 'mm';
 
+	/// en: 'Opacity'
+	String get opacity => 'Opacity';
+
 	/// en: 'Hide the ruler'
 	String get hide => 'Hide the ruler';
 }

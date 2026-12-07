@@ -366,6 +366,7 @@ editor:
       radians: Radians (rad)
     markSpacing: Mark spacing
     mm: mm
+    opacity: Opacity
     hide: Hide the ruler
   penOptions:
     size: Size

@@ -380,6 +380,13 @@ class Stows {
     volatile: !_isOnMainIsolate,
   );
 
+  /// How solid a ruler's body is (0 to 1), so the page shows through it.
+  final rulerOpacity = PlainStow(
+    'rulerOpacity',
+    0.85,
+    volatile: !_isOnMainIsolate,
+  );
+
   /// Millimetres (on the page) between a ruler's marks in
   /// [RulerUnit.custom].
   final rulerMarkSpacingMm = PlainStow(

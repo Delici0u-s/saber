@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/canvas/ruler.dart';
+import 'package:saber/components/toolbar/opacity_picker.dart';
 import 'package:saber/components/toolbar/tool_mode_button.dart';
 import 'package:saber/data/extensions/axis_extensions.dart';
 import 'package:saber/data/prefs.dart';
@@ -87,6 +88,13 @@ class RulerModal extends StatelessWidget {
                     ),
                 ],
               ),
+            ),
+            OpacitySlider(
+              axis: axis,
+              label: t.editor.rulerOptions.opacity,
+              opacity: ruler.opacity,
+              color: ColorScheme.of(context).surfaceContainerHigh,
+              onChanged: (opacity) => ruler.opacity = opacity,
             ),
             IconButton(
               tooltip: t.editor.rulerOptions.hide,

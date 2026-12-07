@@ -2,9 +2,9 @@ import 'dart:math';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/components/number_field.dart';
 import 'package:saber/components/theming/adaptive_icon.dart';
 import 'package:saber/components/toolbar/size_picker.dart';
-import 'package:saber/components/number_field.dart';
 import 'package:saber/data/editor/divide_and_array.dart';
 import 'package:saber/data/editor/pattern_layout.dart';
 import 'package:saber/data/extensions/axis_extensions.dart';

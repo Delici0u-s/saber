@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/canvas/ruler.dart';
+import 'package:saber/components/toolbar/opacity_picker.dart';
 import 'package:saber/components/toolbar/ruler_modal.dart';
 import 'package:saber/data/flavor_config.dart';
 import 'package:saber/data/prefs.dart';
@@ -16,7 +17,11 @@ void main() {
   Future<void> pumpModal(WidgetTester tester) => tester.pumpWidget(
     MaterialApp(
       home: Scaffold(
-        body: RulerModal(ruler: ruler, hide: () => hidden = true),
+        // Scrolling along, as in the toolbar.
+        body: SingleChildScrollView(
+          scrollDirection: .horizontal,
+          child: RulerModal(ruler: ruler, hide: () => hidden = true),
+        ),
       ),
     ),
   );
@@ -26,6 +31,7 @@ void main() {
     stows.rulerMarkSpacingMm.value = 1;
     stows.rulerUnit.value = RulerUnit.mm.name;
     stows.rulerAngleUnit.value = AngleUnit.degrees.name;
+    stows.rulerOpacity.value = stows.rulerOpacity.defaultValue;
     ruler = Ruler()..visible = true;
     hidden = false;
   });
@@ -61,6 +67,31 @@ void main() {
     expect(find.byType(TextField), findsOneWidget);
   });
 
+  testWidgets('sets how see-through it is, from 0 to 100%', (tester) async {
+    await pumpModal(tester);
+    final track = find.descendant(
+      of: find.byType(OpacitySlider),
+      matching: find.byType(CustomPaint),
+    );
+    await tester.ensureVisible(track.last);
+    await tester.pumpAndSettle();
+    // The track runs along the menu, however it's laid out.
+    final rect = tester.getRect(track.last);
+    final horizontal = rect.width >= rect.height;
+    final start = horizontal ? rect.centerLeft : rect.topCenter;
+    final end = horizontal ? rect.centerRight : rect.bottomCenter;
+    await tester.tapAt(Offset.lerp(start, end, 0.001)!);
+    await tester.pump();
+    expect(ruler.opacity, 0);
+    expect(find.text('0%'), findsOneWidget);
+    await tester.tapAt(Offset.lerp(start, end, 0.999)!);
+    await tester.pump();
+    expect(ruler.opacity, closeTo(1, 1e-9));
+    await tester.tapAt(rect.center);
+    await tester.pump();
+    expect(stows.rulerOpacity.value, closeTo(0.5, 1e-9));
+  });
+
   testWidgets('picks an angle unit', (tester) async {
     await pumpModal(tester);
     await tester.tap(find.byType(DropdownButton<AngleUnit>));
@@ -88,7 +119,10 @@ void main() {
 
   testWidgets('hides the ruler', (tester) async {
     await pumpModal(tester);
-    await tester.tap(find.byTooltip(t.editor.rulerOptions.hide));
+    final hide = find.byTooltip(t.editor.rulerOptions.hide);
+    await tester.ensureVisible(hide);
+    await tester.pumpAndSettle();
+    await tester.tap(hide);
     expect(hidden, isTrue);
   });
 }

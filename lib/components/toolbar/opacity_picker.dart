@@ -24,40 +24,79 @@ class OpacityPicker extends StatefulWidget {
 }
 
 class _OpacityPickerState extends State<OpacityPicker> {
-  /// Sets the opacity [percent] of the way along the slider (clamped).
-  void _onDrag(double percent) {
-    const min = OpacityPicker.minOpacity, step = OpacityPicker.step;
-    final steps = ((1 - min) / step).round();
-    final opacity = min + (clampDouble(percent, 0, 1) * steps).round() * step;
-    if (opacity == widget.pen.opacity) return;
-    setState(() => widget.pen.opacity = opacity);
-    widget.onChanged?.call(done: false);
-  }
+  @override
+  Widget build(BuildContext context) => OpacitySlider(
+    axis: widget.axis,
+    label: t.editor.penOptions.opacity,
+    opacity: widget.pen.opacity,
+    min: OpacityPicker.minOpacity,
+    color: widget.pen.color.withValues(alpha: 1),
+    onChanged: (opacity) {
+      if (opacity == widget.pen.opacity) return;
+      setState(() => widget.pen.opacity = opacity);
+      widget.onChanged?.call(done: false);
+    },
+    onChangeEnd: () => widget.onChanged?.call(done: true),
+  );
+}
 
-  void _onDragEnd() => widget.onChanged?.call(done: true);
+/// A slider for an [opacity] from [min] to 1 (in steps of
+/// [OpacityPicker.step]), drawn as [color] going from see-through to
+/// solid, laid out like [SizePicker].
+class OpacitySlider extends StatelessWidget {
+  const new({
+    super.key,
+    required this.axis,
+    required this.label,
+    required this.opacity,
+    required this.color,
+    required this.onChanged,
+    this.onChangeEnd,
+    this.min = 0,
+  });
+
+  final Axis axis;
+  final String label;
+  final double opacity, min;
+  final Color color;
+
+  /// Called as the slider moves.
+  final ValueChanged<double> onChanged;
+
+  /// Called when the slider is let go.
+  final VoidCallback? onChangeEnd;
+
+  /// The opacity [percent] of the way along the slider (clamped), in steps.
+  double _opacityAt(double percent) {
+    const step = OpacityPicker.step;
+    final steps = ((1 - min) / step).round();
+    return min + (clampDouble(percent, 0, 1) * steps).round() * step;
+  }
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = ColorScheme.of(context);
-    final horizontal = widget.axis == Axis.horizontal;
+    final horizontal = axis == Axis.horizontal;
     double along(Offset position) =>
         (horizontal ? position.dx : position.dy) / SizePicker.largeLength;
+    void drag(Offset position) => onChanged(_opacityAt(along(position)));
+    void end() => onChangeEnd?.call();
 
     return Flex(
-      direction: widget.axis,
+      direction: axis,
       mainAxisSize: .min,
       children: [
         Column(
           children: [
             Text(
-              t.editor.penOptions.opacity,
+              label,
               style: TextStyle(
                 color: colorScheme.onSurface.withValues(alpha: 0.8),
                 fontSize: 10,
                 height: 1,
               ),
             ),
-            Text('${(widget.pen.opacity * 100).round()}%'),
+            Text('${(opacity * 100).round()}%'),
           ],
         ),
         const SizedBox(width: 8),
@@ -65,21 +104,21 @@ class _OpacityPickerState extends State<OpacityPicker> {
           padding: const .symmetric(vertical: 8),
           child: GestureDetector(
             onHorizontalDragStart: horizontal
-                ? (details) => _onDrag(along(details.localPosition))
+                ? (details) => drag(details.localPosition)
                 : null,
             onHorizontalDragUpdate: horizontal
-                ? (details) => _onDrag(along(details.localPosition))
+                ? (details) => drag(details.localPosition)
                 : null,
             onVerticalDragStart: horizontal
                 ? null
-                : (details) => _onDrag(along(details.localPosition)),
+                : (details) => drag(details.localPosition),
             onVerticalDragUpdate: horizontal
                 ? null
-                : (details) => _onDrag(along(details.localPosition)),
-            onHorizontalDragEnd: horizontal ? (_) => _onDragEnd() : null,
-            onVerticalDragEnd: horizontal ? null : (_) => _onDragEnd(),
-            onTapDown: (details) => _onDrag(along(details.localPosition)),
-            onTapUp: (_) => _onDragEnd(),
+                : (details) => drag(details.localPosition),
+            onHorizontalDragEnd: horizontal ? (_) => end() : null,
+            onVerticalDragEnd: horizontal ? null : (_) => end(),
+            onTapDown: (details) => drag(details.localPosition),
+            onTapUp: (_) => end(),
             child: RotatedBox(
               quarterTurns: horizontal ? 0 : 1,
               child: CustomPaint(
@@ -88,8 +127,9 @@ class _OpacityPickerState extends State<OpacityPicker> {
                   SizePicker.smallLength,
                 ),
                 painter: _OpacitySliderPainter(
-                  color: widget.pen.color.withValues(alpha: 1),
-                  opacity: widget.pen.opacity,
+                  color: color,
+                  opacity: opacity,
+                  min: min,
                   checkerColor: colorScheme.onSurface.withValues(alpha: 0.15),
                   thumbColor: colorScheme.primary,
                 ),
@@ -106,12 +146,13 @@ class _OpacitySliderPainter extends CustomPainter {
   const new({
     required this.color,
     required this.opacity,
+    required this.min,
     required this.checkerColor,
     required this.thumbColor,
   });
 
   final Color color;
-  final double opacity;
+  final double opacity, min;
   final Color checkerColor;
   final Color thumbColor;
 
@@ -146,7 +187,7 @@ class _OpacitySliderPainter extends CustomPainter {
       Paint()
         ..shader = LinearGradient(
           colors: [
-            color.withValues(alpha: OpacityPicker.minOpacity),
+            color.withValues(alpha: min),
             color,
           ],
         ).createShader(Offset.zero & size),
@@ -154,8 +195,7 @@ class _OpacitySliderPainter extends CustomPainter {
     canvas.restore();
 
     // The thumb: a bar across the track at the current opacity.
-    final ratio =
-        (opacity - OpacityPicker.minOpacity) / (1 - OpacityPicker.minOpacity);
+    final ratio = min < 1 ? (opacity - min) / (1 - min) : 1.0;
     final thumbWidth = size.height * _thumbWidth;
     final x = thumbWidth / 2 + (size.width - thumbWidth) * ratio;
     canvas.drawRRect(
@@ -175,6 +215,7 @@ class _OpacitySliderPainter extends CustomPainter {
   bool shouldRepaint(_OpacitySliderPainter oldDelegate) =>
       color != oldDelegate.color ||
       opacity != oldDelegate.opacity ||
+      min != oldDelegate.min ||
       checkerColor != oldDelegate.checkerColor ||
       thumbColor != oldDelegate.thumbColor;
 }
