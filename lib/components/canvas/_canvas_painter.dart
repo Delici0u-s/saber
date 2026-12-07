@@ -74,12 +74,17 @@ class CanvasPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final canvasRect = Offset.zero & size;
 
+    // Ink stays on the page, even where a stroke goes past its edge; the
+    // selection's handles and the tool outlines can stick out.
+    canvas.save();
+    canvas.clipRect(canvasRect);
     _drawHighlighterStrokes(canvas, canvasRect);
     _drawNonHighlighterStrokes(canvas);
     _drawTapes(canvas);
     for (final stroke in laserStrokes) _drawLaserStroke(canvas, stroke);
     _drawCurrentStroke(canvas);
     _drawDetectedShape(canvas);
+    canvas.restore();
     _drawSelection(canvas);
     _drawEraserOutline(canvas);
     _drawPageIndicator(canvas, size);
