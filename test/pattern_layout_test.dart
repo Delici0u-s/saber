@@ -395,6 +395,17 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    // A row per axis: its decades beside its direction, lined up.
+    final across = tester.getRect(stepper(strings.decadesAcross));
+    final up = tester.getRect(stepper(strings.decadesUp));
+    final reverseX = tester.getRect(find.byTooltip(strings.reverseX));
+    final reverseY = tester.getRect(find.byTooltip(strings.reverseY));
+    expect(reverseX.center.dy, moreOrLessEquals(across.center.dy));
+    expect(reverseY.center.dy, moreOrLessEquals(up.center.dy));
+    expect(up.top, greaterThanOrEqualTo(across.bottom));
+    expect(reverseX.left, moreOrLessEquals(reverseY.left));
+    expect(across.center.dx, moreOrLessEquals(up.center.dx));
+
     await plus(strings.decadesAcross);
     await plus(strings.decadesUp);
     await tester.tap(find.byTooltip(strings.reverseY));

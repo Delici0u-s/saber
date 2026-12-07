@@ -606,50 +606,45 @@ class _LogPatternOptions extends StatelessWidget {
       page.width - 2 * layout.padding.width,
       page.height - 2 * layout.padding.height,
     );
-    return Padding(
-      padding: const .only(top: 8),
-      child: Wrap(
-        spacing: 16,
-        runSpacing: 8,
-        crossAxisAlignment: .center,
-        children: [
-          Text(strings.logAxes),
-          SegmentedButton<LogAxes>(
-            segments: [
-              for (final (axes, label) in [
-                (LogAxes.x, strings.logX),
-                (LogAxes.y, strings.logY),
-                (LogAxes.both, strings.logBoth),
-              ])
-                ButtonSegment(value: axes, label: Text(label)),
-            ],
-            selected: {layout.logAxes},
-            onSelectionChanged: (selected) =>
-                setPatternLayout(layout.copyWith(logAxes: selected.single)),
-          ),
-          NumberStepper(
-            label: axes == .y ? strings.decadesUp : strings.decadesAcross,
-            value: layout.decades.toDouble(),
-            step: 1,
-            min: range.min.toDouble(),
-            max: range.max.toDouble(),
-            onChanged: (decades) =>
-                setPatternLayout(layout.copyWith(decades: decades.round())),
-          ),
-          if (axes == .both)
-            NumberStepper(
-              label: strings.decadesUp,
-              // Until set, as tall as they are wide.
-              value:
-                  layout.decadesUp ?? layout.decades * area.height / area.width,
-              decimals: 1,
-              step: 1,
-              min: range.min.toDouble(),
-              max: range.max.toDouble(),
-              onChanged: (decades) =>
-                  setPatternLayout(layout.copyWith(decadesUp: decades)),
-            ),
-          if (axes.logX)
+    final decadesAcross = NumberStepper(
+      label: strings.decadesAcross,
+      value: layout.decades.toDouble(),
+      step: 1,
+      min: range.min.toDouble(),
+      max: range.max.toDouble(),
+      onChanged: (decades) =>
+          setPatternLayout(layout.copyWith(decades: decades.round())),
+    );
+    final decadesUp = switch (axes) {
+      // The only logarithmic axis: [PatternLayout.decades] go up.
+      .y => NumberStepper(
+        label: strings.decadesUp,
+        value: layout.decades.toDouble(),
+        step: 1,
+        min: range.min.toDouble(),
+        max: range.max.toDouble(),
+        onChanged: (decades) =>
+            setPatternLayout(layout.copyWith(decades: decades.round())),
+      ),
+      .both => NumberStepper(
+        label: strings.decadesUp,
+        // Until set, as tall as they are wide.
+        value: layout.decadesUp ?? layout.decades * area.height / area.width,
+        decimals: 1,
+        step: 1,
+        min: range.min.toDouble(),
+        max: range.max.toDouble(),
+        onChanged: (decades) =>
+            setPatternLayout(layout.copyWith(decadesUp: decades)),
+      ),
+      .x => null,
+    };
+    // A row per logarithmic axis, its decades and direction in columns.
+    final rows = [
+      if (axes.logX)
+        TableRow(
+          children: [
+            decadesAcross,
             IconButton(
               tooltip: strings.reverseX,
               isSelected: layout.reverseX,
@@ -657,7 +652,12 @@ class _LogPatternOptions extends StatelessWidget {
               onPressed: () =>
                   setPatternLayout(layout.copyWith(reverseX: !layout.reverseX)),
             ),
-          if (axes.logY)
+          ],
+        ),
+      if (decadesUp != null)
+        TableRow(
+          children: [
+            decadesUp,
             IconButton(
               tooltip: strings.reverseY,
               isSelected: layout.reverseY,
@@ -665,6 +665,41 @@ class _LogPatternOptions extends StatelessWidget {
               onPressed: () =>
                   setPatternLayout(layout.copyWith(reverseY: !layout.reverseY)),
             ),
+          ],
+        ),
+    ];
+    return Padding(
+      padding: const .only(top: 8),
+      child: Column(
+        crossAxisAlignment: .start,
+        spacing: 8,
+        children: [
+          Wrap(
+            spacing: 16,
+            runSpacing: 8,
+            crossAxisAlignment: .center,
+            children: [
+              Text(strings.logAxes),
+              SegmentedButton<LogAxes>(
+                segments: [
+                  for (final (axes, label) in [
+                    (LogAxes.x, strings.logX),
+                    (LogAxes.y, strings.logY),
+                    (LogAxes.both, strings.logBoth),
+                  ])
+                    ButtonSegment(value: axes, label: Text(label)),
+                ],
+                selected: {layout.logAxes},
+                onSelectionChanged: (selected) =>
+                    setPatternLayout(layout.copyWith(logAxes: selected.single)),
+              ),
+            ],
+          ),
+          Table(
+            defaultColumnWidth: const IntrinsicColumnWidth(),
+            defaultVerticalAlignment: .middle,
+            children: rows,
+          ),
         ],
       ),
     );
