@@ -204,6 +204,12 @@ settings:
   autosaveDisabled: Never
   syncPullDisabled: Never
   screenDpiAuto: Auto
+  screenDensity:
+    measure: Measure…
+    measureDescription: Find your screen's density with a real ruler
+    help: Hold a real ruler against the one below. Move the slider until their marks match, or measure the line and type how long it is.
+    measured: Measured
+    result: 'Density: $dpi pixels per inch'
   shapeRecognitionDisabled: Never
   holdToShapeDisabled: Off
 logs:

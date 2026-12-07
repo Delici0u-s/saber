@@ -8,8 +8,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/navbar/responsive_navbar.dart';
+import 'package:saber/components/number_field.dart';
 import 'package:saber/components/settings/app_info.dart';
 import 'package:saber/components/settings/nextcloud_profile.dart';
+import 'package:saber/components/settings/screen_density_dialog.dart';
 import 'package:saber/components/settings/settings_button.dart';
 import 'package:saber/components/settings/settings_color.dart';
 import 'package:saber/components/settings/settings_directory_selector.dart';
@@ -447,16 +449,44 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
 
                 SettingsSubtitle(subtitle: t.settings.prefCategories.editor),
-                SettingsSelection(
-                  title: t.settings.prefLabels.screenDpi,
-                  subtitle: t.settings.prefDescriptions.screenDpi,
+                // Rebuilt with the choices when a measured density is set.
+                ListenableBuilder(
+                  listenable: stows.screenDpi,
+                  builder: (context, _) {
+                    const presets = [96.0, 120.0, 160.0, 200.0, 240.0];
+                    final dpi = stows.screenDpi.value;
+                    return SettingsSelection(
+                      title: t.settings.prefLabels.screenDpi,
+                      subtitle: t.settings.prefDescriptions.screenDpi,
+                      icon: Symbols.straighten,
+                      pref: stows.screenDpi,
+                      options: [
+                        ToggleButtonsOption(
+                          -1.0,
+                          Text(t.settings.screenDpiAuto),
+                        ),
+                        for (final dpi in presets)
+                          ToggleButtonsOption(dpi, Text(formatNumber(dpi, 0))),
+                        // A measured one.
+                        if (dpi > 0 && !presets.contains(dpi))
+                          ToggleButtonsOption(
+                            dpi,
+                            Text(
+                              formatNumber(dpi, ScreenDensityDialog.decimals),
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+                SettingsButton(
+                  title: t.settings.screenDensity.measure,
+                  subtitle: t.settings.screenDensity.measureDescription,
                   icon: Symbols.straighten,
-                  pref: stows.screenDpi,
-                  options: [
-                    ToggleButtonsOption(-1.0, Text(t.settings.screenDpiAuto)),
-                    for (final dpi in const [96.0, 120.0, 160.0, 200.0, 240.0])
-                      ToggleButtonsOption(dpi, Text(dpi.toStringAsFixed(0))),
-                  ],
+                  onPressed: () => showDialog(
+                    context: context,
+                    builder: (context) => const ScreenDensityDialog(),
+                  ),
                 ),
                 SettingsSelection(
                   title: t.settings.prefLabels.realSizeWidthMm,

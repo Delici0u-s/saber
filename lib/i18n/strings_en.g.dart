@@ -165,6 +165,8 @@ class Translations$settings$en {
 	/// en: 'Auto'
 	String get screenDpiAuto => 'Auto';
 
+	late final Translations$settings$screenDensity$en screenDensity = Translations$settings$screenDensity$en.internal(_root);
+
 	/// en: 'Never'
 	String get shapeRecognitionDisabled => 'Never';
 
@@ -972,6 +974,30 @@ class Translations$settings$customDataDir$en {
 
 	/// en: 'This feature is currently only for developers. Using it will likely result in data loss.'
 	String get unsupported => 'This feature is currently only for developers. Using it will likely result in data loss.';
+}
+
+// Path: settings.screenDensity
+class Translations$settings$screenDensity$en {
+	Translations$settings$screenDensity$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Measure…'
+	String get measure => 'Measure…';
+
+	/// en: 'Find your screen's density with a real ruler'
+	String get measureDescription => 'Find your screen\'s density with a real ruler';
+
+	/// en: 'Hold a real ruler against the one below. Move the slider until their marks match, or measure the line and type how long it is.'
+	String get help => 'Hold a real ruler against the one below. Move the slider until their marks match, or measure the line and type how long it is.';
+
+	/// en: 'Measured'
+	String get measured => 'Measured';
+
+	/// en: 'Density: $dpi pixels per inch'
+	String result({required Object dpi}) => 'Density: ${dpi} pixels per inch';
 }
 
 // Path: login.form
