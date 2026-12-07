@@ -2,12 +2,14 @@ import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:perfect_freehand/perfect_freehand.dart';
 import 'package:saber/components/canvas/_stroke.dart';
+import 'package:saber/components/number_field.dart';
 import 'package:saber/data/tools/line_style.dart';
 import 'package:saber/data/tools/pen.dart';
 import 'package:saber/i18n/strings.g.dart';
 import 'package:sbn/has_size.dart';
 
-/// Picks [Pen.lineStyle], showing each style as a short line.
+/// Picks [Pen.lineStyle], showing each style as a short line, and (for
+/// one with gaps) [Pen.lineGap].
 class LineStylePicker extends StatefulWidget {
   const new({super.key, required this.axis, required this.pen, this.onChanged});
 
@@ -35,6 +37,20 @@ class _LineStylePickerState extends State<LineStylePicker> {
       children: [
         for (final lineStyle in LineStyle.values)
           _buildOption(lineStyle, colorScheme),
+        if (widget.pen.lineGapStow != null && widget.pen.lineStyle != .solid)
+          NumberStepper(
+            label: t.editor.penOptions.gap,
+            value: widget.pen.lineGap,
+            step: LineStyle.gapStep,
+            min: LineStyle.gapRange.min,
+            max: LineStyle.gapRange.max,
+            decimals: 2,
+            suffix: '×',
+            onChanged: (gap) {
+              setState(() => widget.pen.lineGap = gap);
+              widget.onChanged?.call(done: true);
+            },
+          ),
       ],
     );
   }
@@ -57,7 +73,11 @@ class _LineStylePickerState extends State<LineStylePicker> {
       tooltip: _name(lineStyle),
       icon: CustomPaint(
         size: _previewSize,
-        painter: _LineStylePreviewPainter(lineStyle: lineStyle, color: color),
+        painter: _LineStylePreviewPainter(
+          lineStyle: lineStyle,
+          gap: widget.pen.lineGap,
+          color: color,
+        ),
       ),
     );
   }
@@ -72,9 +92,12 @@ class _LineStylePickerState extends State<LineStylePicker> {
 
 /// Draws a line in [lineStyle] the way a stroke is drawn on the page.
 class _LineStylePreviewPainter extends CustomPainter {
-  const new({required this.lineStyle, required this.color});
+  const new({required this.lineStyle, required this.gap, required this.color});
 
   final LineStyle lineStyle;
+
+  /// See [Stroke.lineGap].
+  final double gap;
   final Color color;
 
   /// How long to draw the line, at most [available]: whole repeats of the
@@ -82,7 +105,7 @@ class _LineStylePreviewPainter extends CustomPainter {
   /// in a stub that looks like another style.
   double _lineLength(double available) {
     final pattern = [
-      for (final length in lineStyle.pattern)
+      for (final length in lineStyle.patternWithGaps(gap))
         length * _LineStylePickerState._previewStrokeSize,
     ];
     if (pattern.isEmpty) return available;
@@ -111,6 +134,7 @@ class _LineStylePreviewPainter extends CustomPainter {
             page: HasSize(size),
             toolId: .ballpointPen,
             lineStyle: lineStyle,
+            lineGap: gap,
           )
           ..addPoint(Offset(inset, y))
           ..addPoint(Offset(inset + length, y));
@@ -119,5 +143,7 @@ class _LineStylePreviewPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_LineStylePreviewPainter oldDelegate) =>
-      lineStyle != oldDelegate.lineStyle || color != oldDelegate.color;
+      lineStyle != oldDelegate.lineStyle ||
+      gap != oldDelegate.gap ||
+      color != oldDelegate.color;
 }

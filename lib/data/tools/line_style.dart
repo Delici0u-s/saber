@@ -14,6 +14,18 @@ enum LineStyle {
   /// Empty for [solid].
   final List<double> pattern;
 
+  /// [pattern] with its skipped lengths [gapScale] times as long (see
+  /// [Stroke.lineGap]).
+  List<double> patternWithGaps(double gapScale) => [
+    for (final (i, length) in pattern.indexed)
+      if (i.isOdd) length * gapScale else length,
+  ];
+
+  /// The usual gap scale (see [patternWithGaps]), and the range and steps
+  /// it can be set in.
+  static const defaultGap = 1.0, gapStep = 0.25;
+  static const gapRange = (min: 0.5, max: 4.0);
+
   /// The style saved as [json] (its [name]), or [solid] if unknown.
   static LineStyle fromJson(Object? json) => values.asNameMap()[json] ?? .solid;
 }

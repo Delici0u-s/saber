@@ -111,6 +111,39 @@ void main() {
       expect(stroke(.solid).toJson().containsKey('ls'), isFalse);
     });
 
+    test('longer gaps: only the gaps grow, saved and copied', () {
+      expect(LineStyle.dashDot.patternWithGaps(2), [3, 3, 0, 3]);
+      final wide =
+          Stroke(
+              color: Colors.black,
+              pressureEnabled: false,
+              options: StrokeOptions(size: 2, isComplete: true),
+              pageIndex: 0,
+              page: const HasSize(Size(1000, 1400)),
+              toolId: .ballpointPen,
+              lineStyle: .dotted,
+              lineGap: 2.5,
+            )
+            ..addPoint(const Offset(0, 10))
+            ..addPoint(const Offset(100, 10));
+      expect(wide.linePattern, [0, 2 * 2 * 2.5]);
+      final loaded = Stroke.fromJson(
+        wide.toJson(),
+        fileVersion: EditorCoreInfo.sbnVersion,
+        pageIndex: 0,
+        page: const HasSize(Size(1000, 1400)),
+      );
+      expect(loaded.lineGap, 2.5);
+      expect(wide.copy().lineGap, 2.5);
+      // Fewer dots than with the usual gaps.
+      expect(
+        wide.highQualityPieces.length,
+        lessThan(stroke(.dotted).highQualityPieces.length),
+      );
+      // The usual gaps aren't saved, as before.
+      expect(stroke(.dotted).toJson().containsKey('lg'), isFalse);
+    });
+
     test('an unknown style loads as solid', () {
       expect(LineStyle.fromJson('wavy'), LineStyle.solid);
       expect(LineStyle.fromJson(null), LineStyle.solid);

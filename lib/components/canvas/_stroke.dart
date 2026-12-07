@@ -42,6 +42,16 @@ class Stroke {
   /// that are left don't move.
   double lineStyleOffset;
 
+  /// How much longer than usual the gaps in [lineStyle] are (see
+  /// [LineStyle.patternWithGaps]): 1 for the usual.
+  final double lineGap;
+
+  /// [lineStyle]'s pattern for this stroke, in page units.
+  List<double> get linePattern => [
+    for (final length in lineStyle.patternWithGaps(lineGap))
+      length * options.size,
+  ];
+
   /// Whether this stroke is tape: an opaque strip that hides what's under
   /// it until tapped (see [tapeRevealed]). Saved with a flag other Saber
   /// versions ignore, so there it's an ordinary opaque stroke.
@@ -144,6 +154,7 @@ class Stroke {
     required this.toolId,
     this.lineStyle = .solid,
     this.lineStyleOffset = 0,
+    this.lineGap = LineStyle.defaultGap,
     this.isTape = false,
   });
 
@@ -229,6 +240,7 @@ class Stroke {
         toolId: toolId,
         lineStyle: .fromJson(json['ls']),
         lineStyleOffset: (json['lo'] as num?)?.toDouble() ?? 0,
+        lineGap: (json['lg'] as num?)?.toDouble() ?? LineStyle.defaultGap,
         isTape: json['tape'] == true,
       )
       ..points.addAll(points)
@@ -248,6 +260,7 @@ class Stroke {
       'c': color.toARGB32(),
       if (lineStyle != .solid) 'ls': lineStyle.name,
       if (lineStyle != .solid && lineStyleOffset != 0) 'lo': lineStyleOffset,
+      if (lineStyle != .solid && lineGap != LineStyle.defaultGap) 'lg': lineGap,
       if (isTape) 'tape': true,
       ...?shape?.toJson(),
     }..addAll(options.toJson());
@@ -392,9 +405,11 @@ class Stroke {
     }
 
     return [
-      for (final piece in splitIntoPieces(line, [
-        for (final length in lineStyle.pattern) length * options.size,
-      ], offset: lineStyleOffset))
+      for (final piece in splitIntoPieces(
+        line,
+        linePattern,
+        offset: lineStyleOffset,
+      ))
         getStroke(
           piece,
           options: pieceOptions.copyWith(simulatePressure: false),
@@ -628,6 +643,7 @@ class Stroke {
     required StrokeOptions options,
     required Color color,
     required LineStyle lineStyle,
+    required double lineGap,
   }) {
     final restyled = Stroke(
       color: color,
@@ -637,6 +653,7 @@ class Stroke {
       page: page,
       toolId: toolId,
       lineStyle: lineStyle,
+      lineGap: lineGap,
     );
     if (StrokeShape.of(this) case final shape?) {
       return restyled..setShape(shape);
@@ -654,6 +671,7 @@ class Stroke {
           toolId: toolId,
           lineStyle: lineStyle,
           lineStyleOffset: lineStyleOffset,
+          lineGap: lineGap,
           isTape: isTape,
         )
         ..points.addAll(points)

@@ -274,6 +274,7 @@ class Eraser extends Tool {
       toolId: source.toolId,
       lineStyle: source.lineStyle,
       lineStyleOffset: lineStyleOffset,
+      lineGap: source.lineGap,
     );
     for (final point in segment) {
       replacement.addPoint(Offset(point.x, point.y), point.pressure);

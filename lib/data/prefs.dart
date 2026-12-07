@@ -452,6 +452,23 @@ class Stows {
         volatile: !_isOnMainIsolate,
       );
 
+  /// The last [Pen.lineGap] used with each pen.
+  final lastFountainPenLineGap = PlainStow(
+        'lastFountainPenLineGap',
+        LineStyle.defaultGap,
+        volatile: !_isOnMainIsolate,
+      ),
+      lastBallpointPenLineGap = PlainStow(
+        'lastBallpointPenLineGap',
+        LineStyle.defaultGap,
+        volatile: !_isOnMainIsolate,
+      ),
+      lastPencilLineGap = PlainStow(
+        'lastPencilLineGap',
+        LineStyle.defaultGap,
+        volatile: !_isOnMainIsolate,
+      );
+
   /// The opacity (0 to 1) of the last strokes drawn with each pen.
   final lastFountainPenOpacity = PlainStow(
         'lastFountainPenOpacity',

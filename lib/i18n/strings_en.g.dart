@@ -1375,6 +1375,9 @@ class Translations$editor$penOptions$en {
 	/// en: 'Opacity'
 	String get opacity => 'Opacity';
 
+	/// en: 'Gap'
+	String get gap => 'Gap';
+
 	late final Translations$editor$penOptions$lineStyles$en lineStyles = Translations$editor$penOptions$lineStyles$en.internal(_root);
 }
 

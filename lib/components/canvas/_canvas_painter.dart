@@ -317,10 +317,7 @@ class CanvasPainter extends CustomPainter {
       ..strokeWidth = size
       ..strokeCap = .round;
     // In the stroke's line style, like the shape it becomes.
-    final pattern = [
-      for (final length in currentStroke?.lineStyle.pattern ?? const <double>[])
-        length * size,
-    ];
+    final pattern = currentStroke?.linePattern ?? const <double>[];
     void drawPath(Path path) =>
         canvas.drawPath(_inPattern(path, pattern), shapePaint);
 

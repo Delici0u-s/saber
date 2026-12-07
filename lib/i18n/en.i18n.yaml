@@ -371,6 +371,7 @@ editor:
   penOptions:
     size: Size
     opacity: Opacity
+    gap: Gap
     lineStyles:
       solid: Solid line
       dashed: Dashed line

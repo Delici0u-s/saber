@@ -196,6 +196,8 @@ class ShapePlacer extends Pen {
   @override
   PlainStow<String>? get lineStyleStow => _pen.lineStyleStow;
   @override
+  PlainStow<double>? get lineGapStow => _pen.lineGapStow;
+  @override
   PlainStow<double>? get opacityStow => _pen.opacityStow;
 
   @override

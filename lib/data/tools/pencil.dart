@@ -17,6 +17,7 @@ class Pencil extends Pen {
         color: Color(stows.lastPencilColor.value),
         toolId: .pencil,
         lineStyleStow: stows.lastPencilLineStyle,
+        lineGapStow: stows.lastPencilLineGap,
         opacityStow: stows.lastPencilOpacity,
       );
 

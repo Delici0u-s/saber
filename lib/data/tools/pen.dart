@@ -36,6 +36,7 @@ class Pen extends Tool {
     required this.color,
     required this.toolId,
     this.lineStyleStow,
+    this.lineGapStow,
     this.opacityStow,
   });
 
@@ -50,6 +51,7 @@ class Pen extends Tool {
       color = Color(stows.lastFountainPenColor.value),
       toolId = .fountainPen,
       lineStyleStow = stows.lastFountainPenLineStyle,
+      lineGapStow = stows.lastFountainPenLineGap,
       opacityStow = stows.lastFountainPenOpacity;
 
   new ballpointPen()
@@ -63,6 +65,7 @@ class Pen extends Tool {
       color = Color(stows.lastBallpointPenColor.value),
       toolId = .ballpointPen,
       lineStyleStow = stows.lastBallpointPenLineStyle,
+      lineGapStow = stows.lastBallpointPenLineGap,
       opacityStow = stows.lastBallpointPenOpacity;
 
   final String name;
@@ -89,6 +92,15 @@ class Pen extends Tool {
   /// How this pen's strokes are drawn along their length.
   LineStyle get lineStyle => .fromJson(lineStyleStow?.value);
   set lineStyle(LineStyle lineStyle) => lineStyleStow?.value = lineStyle.name;
+
+  /// Where this pen's [lineGap] is saved, or null if it only draws solid
+  /// lines (or always with the usual gaps).
+  final PlainStow<double>? lineGapStow;
+
+  /// How much longer than usual the gaps in [lineStyle] are (see
+  /// [Stroke.lineGap]).
+  double get lineGap => lineGapStow?.value ?? LineStyle.defaultGap;
+  set lineGap(double lineGap) => lineGapStow?.value = lineGap;
 
   /// Where this pen's [opacity] is saved,
   /// or null if this pen's strokes are as opaque as its [color].
@@ -221,6 +233,7 @@ class Pen extends Tool {
       page: page,
       toolId: strokeToolId,
       lineStyle: lineStyle,
+      lineGap: lineGap,
     );
     onDragUpdate(position, pressure);
   }
@@ -306,6 +319,7 @@ class Pen extends Tool {
       options: options.copyWith(isComplete: true),
       color: stroke.color.withValues(alpha: color.a * opacity),
       lineStyle: lineStyle,
+      lineGap: lineGap,
     );
   }
 
@@ -319,6 +333,7 @@ class Pen extends Tool {
     page: stroke.page,
     toolId: stroke.toolId,
     lineStyle: stroke.lineStyle,
+    lineGap: stroke.lineGap,
     isTape: stroke.isTape,
   )..setShape(shape);
 
