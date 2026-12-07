@@ -473,8 +473,10 @@ editor:
       spacing: Spacing
       fromTop: First line from the top
       fromLeft: First column from the left
-      marginLeftRight: Margin left and right
-      marginTopBottom: Margin top and bottom
+      marginLeft: Left margin
+      marginRight: Right margin
+      marginTop: Top margin
+      marginBottom: Bottom margin
       printScale: This note's print scale
       logAxes: Log axes
       logX: Across

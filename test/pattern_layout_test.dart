@@ -74,7 +74,7 @@ void main() {
       const layout = PatternLayout(
         spacing: 30,
         start: Offset(7, 11),
-        padding: Size(50, 80),
+        padding: EdgeInsets.symmetric(horizontal: 50, vertical: 80),
       );
       final grid = elements(.grid, layout);
       final ys = rows(grid), xs = columns(grid);
@@ -98,6 +98,24 @@ void main() {
       }
     });
 
+    test('each margin keeps its own side clear', () {
+      const padding = EdgeInsets.fromLTRB(40, 10, 120, 300);
+      final inside = padding.deflateRect(Offset.zero & size);
+      for (final pattern in CanvasBackgroundPattern.values) {
+        final els = elements(
+          pattern,
+          const PatternLayout(spacing: 30, padding: padding),
+        );
+        if (pattern != .none) expect(els, isNotEmpty);
+        for (final e in els) {
+          for (final point in [e.start, e.end]) {
+            expect(point.dx, inInclusiveRange(inside.left, inside.right));
+            expect(point.dy, inInclusiveRange(inside.top, inside.bottom));
+          }
+        }
+      }
+    });
+
     test('a start further than a spacing still lines columns up', () {
       final xs = columns(
         elements(.grid, const PatternLayout(spacing: 30, start: Offset(95, 0))),
@@ -110,7 +128,10 @@ void main() {
         expect(elements(pattern, const PatternLayout(spacing: 0)), isEmpty);
         expect(elements(pattern, const PatternLayout(spacing: -3)), isEmpty);
         expect(
-          elements(pattern, const PatternLayout(padding: Size(600, 0))),
+          elements(
+            pattern,
+            const PatternLayout(padding: EdgeInsets.symmetric(horizontal: 600)),
+          ),
           isEmpty,
         );
         // A tiny page: done (older patterns may reach past it, the canvas
@@ -127,7 +148,10 @@ void main() {
     group('log paper', () {
       const area = Rect.fromLTWH(20, 30, 960, 1340);
       final padded = PatternLayout(
-        padding: Size(area.left, area.top),
+        padding: EdgeInsets.symmetric(
+          horizontal: area.left,
+          vertical: area.top,
+        ),
         decades: 3,
       );
       double log10(num x) => log(x) / ln10;
@@ -337,10 +361,16 @@ void main() {
       const layout = PatternLayout(
         spacing: 18.9,
         start: Offset(2.5, 40),
-        padding: Size(10, 20),
+        padding: EdgeInsets.symmetric(horizontal: 10, vertical: 20),
         printScale: 0.97,
       );
       expect(PatternLayout.fromJson(layout.toJson()), layout);
+      // Matching sides as two lengths, as older versions read them.
+      expect(layout.toJson()['pp'], [10, 20]);
+      const uneven = PatternLayout(padding: EdgeInsets.fromLTRB(1, 2, 3, 4));
+      expect(uneven.toJson()['pp'], [1, 2, 3, 4]);
+      expect(PatternLayout.fromJson(uneven.toJson()), uneven);
+      expect(PatternLayout.fromJson(const {'pp': 'bad'}), PatternLayout.none);
       expect(PatternLayout.decode(layout.encode()), layout);
       expect(PatternLayout.decode('not json'), PatternLayout.none);
       expect(PatternLayout.fromJson(const {}), PatternLayout.none);
@@ -393,15 +423,23 @@ void main() {
 
     Finder field(String label) => find.widgetWithText(TextField, label);
     await tester.enterText(field(strings.spacing), '5,5');
-    await tester.enterText(field(strings.marginLeftRight), '12');
+    await tester.enterText(field(strings.marginLeft), '12');
+    await tester.pump();
+    await tester.enterText(field(strings.marginBottom), '3');
     await tester.pump();
 
     final layout = state.coreInfo.patternLayout;
     expect(layout.spacing, moreOrLessEquals(EditorPage.mmToExactUnits(5.5)));
     expect(
-      layout.padding.width,
+      layout.padding.left,
       moreOrLessEquals(EditorPage.mmToExactUnits(12)),
     );
+    expect(
+      layout.padding.bottom,
+      moreOrLessEquals(EditorPage.mmToExactUnits(3)),
+    );
+    expect(layout.padding.right, 0);
+    expect(layout.padding.top, 0);
     // The whole-unit spacing older versions and typed text use follows.
     expect(state.coreInfo.lineHeight, layout.spacing!.round());
     expect(PatternLayout.decode(stows.lastPatternLayout.value), layout);
@@ -508,7 +546,11 @@ void main() {
       dialog.marginTop,
       dialog.marginBottom,
     ]) {
-      await tester.enterText(field(margin), '3');
+      // The dialog's, over the menu's own margins.
+      await tester.enterText(
+        find.descendant(of: find.byType(AlertDialog), matching: field(margin)),
+        '3',
+      );
     }
     await tester.pump();
     await tester.tap(find.text(dialog.apply));

@@ -472,6 +472,7 @@ class _PatternLayoutSection extends StatelessWidget {
     final pageSize = coreInfo.pages.firstOrNull?.size ?? EditorPage.defaultSize;
     final spacing = layout.spacingFor(coreInfo.lineHeight);
     final start = layout.startFor(spacing);
+    final padding = layout.padding;
     double mm(double units) => EditorPage.unitsToMm(units);
     double units(double mm) => EditorPage.mmToExactUnits(mm);
     return ExpansionTile(
@@ -513,38 +514,54 @@ class _PatternLayoutSection extends StatelessWidget {
             layout.copyWith(start: Offset(units(value), start.dy)),
           ),
         ),
-        NumberField(
-          label: strings.marginLeftRight,
-          suffix: 'mm',
-          step: PatternLayout.mmStep,
-          min: 0,
-          value: mm(layout.padding.width),
-          onChanged: (value) {
-            if (value >= 0) {
-              setPatternLayout(
-                layout.copyWith(
-                  padding: Size(units(value), layout.padding.height),
+        for (final row in [
+          [
+            (
+              strings.marginLeft,
+              padding.left,
+              (double v) => padding.copyWith(left: v),
+            ),
+            (
+              strings.marginRight,
+              padding.right,
+              (double v) => padding.copyWith(right: v),
+            ),
+          ],
+          [
+            (
+              strings.marginTop,
+              padding.top,
+              (double v) => padding.copyWith(top: v),
+            ),
+            (
+              strings.marginBottom,
+              padding.bottom,
+              (double v) => padding.copyWith(bottom: v),
+            ),
+          ],
+        ])
+          Row(
+            spacing: 8,
+            children: [
+              for (final (label, value, withValue) in row)
+                Expanded(
+                  child: NumberField(
+                    label: label,
+                    suffix: t.editor.rulerOptions.mm,
+                    step: PatternLayout.mmStep,
+                    min: 0,
+                    value: mm(value),
+                    onChanged: (value) {
+                      if (value >= 0) {
+                        setPatternLayout(
+                          layout.copyWith(padding: withValue(units(value))),
+                        );
+                      }
+                    },
+                  ),
                 ),
-              );
-            }
-          },
-        ),
-        NumberField(
-          label: strings.marginTopBottom,
-          suffix: 'mm',
-          step: PatternLayout.mmStep,
-          min: 0,
-          value: mm(layout.padding.height),
-          onChanged: (value) {
-            if (value >= 0) {
-              setPatternLayout(
-                layout.copyWith(
-                  padding: Size(layout.padding.width, units(value)),
-                ),
-              );
-            }
-          },
-        ),
+            ],
+          ),
         // The printer is a setting for all notes.
         ListenableBuilder(
           listenable: stows.printerSetup,
@@ -606,10 +623,7 @@ class _LogPatternOptions extends StatelessWidget {
     const range = PatternLayout.decadesRange;
     final axes = layout.logAxes;
     // Where the pattern is drawn.
-    final area = Size(
-      page.width - 2 * layout.padding.width,
-      page.height - 2 * layout.padding.height,
-    );
+    final area = layout.padding.deflateSize(page);
     final decadesAcross = NumberStepper(
       label: strings.decadesAcross,
       value: layout.decades.toDouble(),

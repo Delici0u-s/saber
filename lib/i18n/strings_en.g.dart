@@ -2084,11 +2084,17 @@ class Translations$editor$menu$patternLayout$en {
 	/// en: 'First column from the left'
 	String get fromLeft => 'First column from the left';
 
-	/// en: 'Margin left and right'
-	String get marginLeftRight => 'Margin left and right';
+	/// en: 'Left margin'
+	String get marginLeft => 'Left margin';
 
-	/// en: 'Margin top and bottom'
-	String get marginTopBottom => 'Margin top and bottom';
+	/// en: 'Right margin'
+	String get marginRight => 'Right margin';
+
+	/// en: 'Top margin'
+	String get marginTop => 'Top margin';
+
+	/// en: 'Bottom margin'
+	String get marginBottom => 'Bottom margin';
 
 	/// en: 'This note's print scale'
 	String get printScale => 'This note\'s print scale';

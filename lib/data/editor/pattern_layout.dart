@@ -30,7 +30,7 @@ class PatternLayout {
   const new({
     this.spacing,
     this.start,
-    this.padding = Size.zero,
+    this.padding = EdgeInsets.zero,
     this.printScale = 1,
     this.logAxes = .x,
     this.decades = defaultDecades,
@@ -50,9 +50,8 @@ class PatternLayout {
   /// spacings down, at the left edge.
   final Offset? start;
 
-  /// The space left without pattern: [Size.width] on the left and on the
-  /// right, [Size.height] at the top and at the bottom.
-  final Size padding;
+  /// The space left without pattern along each of the page's edges.
+  final EdgeInsets padding;
 
   /// How much the printer shrinks a page (e.g. 0.97 to fit its margins),
   /// as set in notes from before the printer setting ([PrinterSetup]),
@@ -135,7 +134,7 @@ class PatternLayout {
   PatternLayout copyWith({
     double? spacing,
     Offset? start,
-    Size? padding,
+    EdgeInsets? padding,
     double? printScale,
     LogAxes? logAxes,
     int? decades,
@@ -175,7 +174,12 @@ class PatternLayout {
   Map<String, Object> toJson() => {
     'lx': ?spacing,
     if (start case final start?) 'po': [start.dx, start.dy],
-    if (padding != Size.zero) 'pp': [padding.width, padding.height],
+    // Two lengths (sideways, up and down) if the sides match, as older
+    // versions read them; otherwise all four.
+    if (padding != EdgeInsets.zero)
+      'pp': padding.left == padding.right && padding.top == padding.bottom
+          ? [padding.left, padding.top]
+          : [padding.left, padding.top, padding.right, padding.bottom],
     if (printScale != 1) 'ps': printScale,
     if (logAxes != none.logAxes) 'la': logAxes.name,
     if (decades != none.decades) 'ld': decades,
@@ -190,11 +194,23 @@ class PatternLayout {
       [final num x, final num y] => Offset(x.toDouble(), y.toDouble()),
       _ => null,
     };
-    final padding = offset(json['pp']);
     return PatternLayout(
       spacing: (json['lx'] as num?)?.toDouble(),
       start: offset(json['po']),
-      padding: padding == null ? Size.zero : Size(padding.dx, padding.dy),
+      padding: switch (json['pp']) {
+        [final num x, final num y] => EdgeInsets.symmetric(
+          horizontal: x.toDouble(),
+          vertical: y.toDouble(),
+        ),
+        [final num left, final num top, final num right, final num bottom] =>
+          EdgeInsets.fromLTRB(
+            left.toDouble(),
+            top.toDouble(),
+            right.toDouble(),
+            bottom.toDouble(),
+          ),
+        _ => EdgeInsets.zero,
+      },
       printScale: (json['ps'] as num?)?.toDouble() ?? 1,
       logAxes: LogAxes.values.asNameMap()[json['la']] ?? none.logAxes,
       decades: switch (json['ld']) {

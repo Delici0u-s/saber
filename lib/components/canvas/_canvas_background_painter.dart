@@ -104,10 +104,10 @@ class CanvasBackgroundPainter extends CustomPainter {
     // Inside the padding, and clear of what a printer leaves out.
     final margins = layout.printMargins;
     var area = Rect.fromLTRB(
-      max(layout.padding.width, margins.left),
-      max(layout.padding.height, margins.top),
-      size.width - max(layout.padding.width, margins.right),
-      size.height - max(layout.padding.height, margins.bottom),
+      max(layout.padding.left, margins.left),
+      max(layout.padding.top, margins.top),
+      size.width - max(layout.padding.right, margins.right),
+      size.height - max(layout.padding.bottom, margins.bottom),
     );
     if (area.isEmpty) return;
     var fromTopLeft = layout.startFor(spacing);
