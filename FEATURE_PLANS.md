@@ -919,6 +919,22 @@ printers do one of two things with their margins: **shrink** the page to fit ins
   or as is).
 
 
+### 17b. Divide and Repeat, second round (plan, for confirmation)
+
+After testing: Divide works, Repeat doesn't; Repeat only goes right or down, one way at a time;
+Divide only takes a number of parts, not a length.
+
+- **Repeat in two directions at once:** an *Across* and a *Down* count (a grid of copies,
+  *Across × Down*), each with its own ← / → or ↑ / ↓ toggle, so copies can go any of the four
+  ways. One gap for both.
+- **Drag to repeat:** a handle on the last copy; dragging it out adds copies as they fit (like
+  filling cells in a spreadsheet), so the counts can be set by pulling instead of with steppers.
+- **Gap:** − / + in whole mm (typed: any value); copies start a little apart, so a copy isn't
+  mistaken for the original grown wider.
+- **Divide by length:** *Parts* or *Every … mm*: marks every so many mm along the line (or
+  columns/rows of that width/height in a box), what's left over at the end.
+
+
 ## Order
 
 1. ~~Opacity, scribble to erase~~ (built)
