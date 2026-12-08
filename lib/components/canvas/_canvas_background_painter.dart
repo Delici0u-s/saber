@@ -327,7 +327,7 @@ class CanvasBackgroundPainter extends CustomPainter {
   /// The space [CanvasBackgroundPattern.millimetre] paper leaves along each
   /// edge of the page, in millimetres, on top of the pattern's own margins
   /// ([PatternLayout.padding]).
-  static const millimetreMarginMm = 15.0;
+  static const millimetreMarginMm = 10.0;
 
   /// The biggest grid of whole [square]s inside [area], at least
   /// [millimetreMarginMm] more than the pattern's own margins from the
