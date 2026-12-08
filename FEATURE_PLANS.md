@@ -526,6 +526,46 @@ ellipse axis, snapping); the anchor bar; undo/redo; phone and desktop sizes; man
   option (out of the pen tab); axes with tick marks/labels, other axis types and similar maths
   features (plan first).
 
+### 13d. Next: better recognising (B) and the Fill tool (E) (plan, for confirmation, 2026-12-08)
+
+**Today:** the shape pen and hold to shape match the stroke against five templates ($1
+recogniser: line, rectangle, circle, triangle, star). Anything else becomes the closest of the
+five or stays ink. Rectangles are only recognised drawn roughly upright; there are no other
+polygons, no ellipses, and no arrows.
+
+**B. Recognising from the stroke's own corners** (shape pen and hold to shape, all pens):
+- Find the corners where the stroke turns sharply (the *ShortStraw* method: resample evenly, a
+  corner is where the points bunch up).
+- **Closed** (the ends meet, measured against the stroke's size): fit both an ellipse and the
+  polygon through the corners, and keep whichever lies closer to the ink. *n* corners give an
+  *n*-gon (3–12). A star is a polygon whose corners alternate between two distances from the
+  middle.
+- **Open:** one straight piece is a line, several are a polyline, and a smooth curve stays ink.
+  A short hook back at the end (or both ends) makes an arrow, or a double arrow.
+- **Tidying** (one setting, *Tidy shapes*, on by default): angles near 0/45/90° and 15° steps
+  snap, nearly regular polygons become regular, nearly square rectangles square, nearly round
+  ellipses circles, and corners close together merge.
+- **Keep the pen down to adjust** (like GoodNotes): after hold to shape forms the shape, moving the
+  pen before lifting it stretches and turns the shape so its last point follows the pen.
+- Thresholds are named constants in one place. Tests use sample strokes (clean, sloppy, and
+  sloppy but not a shape), drawn at several sizes and angles.
+
+**E. The Fill tool:**
+- A *Fill* (bucket) tool in the toolbar next to the pens, using the normal colour bar. Its row
+  also has an opacity slider.
+- **Tap inside a closed shape** to fill it. If shapes are inside each other, the smallest one
+  around the tap is filled. Tapping it again with the same colour takes the fill away (no extra
+  button).
+- The fill is drawn under the shape's outline and the ink on top of it. Exports draw it as a
+  shape, and dashes, tape and selection work as before.
+- **Saved** as the fill colour on the stroke (`sf`). Older Saber versions show the outline without
+  the fill.
+- **One undo step** per tap.
+- **Later:** filling any area closed by several strokes (a real bucket fill; section 11).
+
+**Also (your request from 13c):** the shape pen moves out of the pen tab into the *Shapes* row,
+as its first entry, *Auto* (draw roughly and it's recognised).
+
 ## 14. Later: smaller requests (your list, 2026-10-21, plan each first)
 
 - **Performance:** it only slows down on really long notes with a lot on them; find out what
