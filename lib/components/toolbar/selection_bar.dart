@@ -178,7 +178,31 @@ class _SelectionBarState extends State<SelectionBar> {
     _preview(() => widget.additions.previewDivide(divide));
   }
 
+  /// The smallest repeat gap for [across] by [down] copies, in mm: copies
+  /// may overlap (see [arrayMinGap]).
+  double _minGapMm(int across, int down) {
+    final size = widget.additions.repeatedSize;
+    if (size == null) return 0;
+    return arrayMinGap(
+      Size(EditorPage.unitsToMm(size.width), EditorPage.unitsToMm(size.height)),
+      across: across,
+      down: down,
+      minStep: PatternLayout.mmFineStep,
+    );
+  }
+
   void _setRepeat(RepeatOptions repeat) {
+    // Fewer copies across or down may allow less overlap.
+    final minGap = _minGapMm(repeat.across, repeat.down);
+    if (repeat.gapMm < minGap) {
+      repeat = (
+        across: repeat.across,
+        down: repeat.down,
+        leftward: repeat.leftward,
+        upward: repeat.upward,
+        gapMm: minGap,
+      );
+    }
     setState(() => _repeat = repeat);
     _preview(() => widget.additions.previewRepeat(repeat));
   }
@@ -397,7 +421,7 @@ class _SelectionBarState extends State<SelectionBar> {
           value: _repeat.gapMm,
           step: PatternLayout.mmStep,
           fineStep: PatternLayout.mmFineStep,
-          min: 0,
+          min: _minGapMm(_repeat.across, _repeat.down),
           decimals: 1,
           onChanged: (gapMm) => _setRepeat((
             across: _repeat.across,

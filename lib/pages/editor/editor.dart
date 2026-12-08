@@ -1685,6 +1685,21 @@ class EditorState extends State<Editor> {
     return null;
   }
 
+  /// How big what's repeated is (see [SelectionAdditions.repeatedSize]):
+  /// the selection, or what it was before a repeat was shown.
+  Size? get _repeatedSize {
+    if (_additionBase case final base?) {
+      return SelectionBox.boundsOf(base.strokes, base.images)?.size;
+    }
+    if (currentTool case final Select select when select.doneSelecting) {
+      return SelectionBox.boundsOf(
+        select.selectResult.strokes,
+        select.selectResult.images,
+      )?.size;
+    }
+    return null;
+  }
+
   /// The selection before dividing or repeating it, while that's shown
   /// (see [SelectionAdditions]), and what was added for it.
   ({
@@ -3629,6 +3644,7 @@ class EditorState extends State<Editor> {
               _selectionOwner.rotateSelectionTo(degrees),
           selectionAdditions: SelectionAdditions(
             divisible: _selectionOwner._divisibleSelection,
+            repeatedSize: _selectionOwner._repeatedSize,
             previewDivide: _selectionOwner._selectionAdditions.previewDivide,
             previewRepeat: _selectionOwner._selectionAdditions.previewRepeat,
             finish: _selectionOwner._selectionAdditions.finish,

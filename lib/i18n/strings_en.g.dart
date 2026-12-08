@@ -870,8 +870,8 @@ class Translations$settings$prefDescriptions$en {
 	/// en: 'Hold any pen still at the end of a stroke to turn it into a shape. Keep the pen down to adjust the shape'
 	String get holdToShape => 'Hold any pen still at the end of a stroke to turn it into a shape. Keep the pen down to adjust the shape';
 
-	/// en: 'Recognised shapes snap to neat angles, nearly regular shapes and squares become exact, and ellipses become circles (stretch them into ellipses afterwards)'
-	String get tidyShapes => 'Recognised shapes snap to neat angles, nearly regular shapes and squares become exact, and ellipses become circles (stretch them into ellipses afterwards)';
+	/// en: 'Recognised shapes snap to neat angles, nearly regular shapes and squares become exact, and roundish ellipses become circles'
+	String get tidyShapes => 'Recognised shapes snap to neat angles, nearly regular shapes and squares become exact, and roundish ellipses become circles';
 
 	/// en: 'Straightens long lines without having to use the shape pen'
 	String get autoStraightenLines => 'Straightens long lines without having to use the shape pen';

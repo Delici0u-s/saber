@@ -167,6 +167,7 @@ typedef RepeatOptions = ({
 class SelectionAdditions {
   const new({
     required this.divisible,
+    this.repeatedSize,
     required this.previewDivide,
     required this.previewRepeat,
     required this.finish,
@@ -174,6 +175,10 @@ class SelectionAdditions {
 
   /// What the selection can be divided as, if it can.
   final Divisible? divisible;
+
+  /// How big the selection is that's repeated, on the page, if known (see
+  /// [arrayMinGap]).
+  final Size? repeatedSize;
   final ValueChanged<DivideOptions> previewDivide;
   final ValueChanged<RepeatOptions> previewRepeat;
 
@@ -209,6 +214,19 @@ int arrayMaxAlong(int other) => (arrayMaxCopies ~/ max(other, 1)).clamp(
   arrayCountRange.min,
   arrayCountRange.max,
 );
+
+/// The smallest gap between [across] by [down] copies of something [size]
+/// big: they may overlap, but each is at least [minStep] further along.
+double arrayMinGap(
+  Size size, {
+  required int across,
+  required int down,
+  required double minStep,
+}) {
+  final sides = [if (across > 1) size.width, if (down > 1) size.height];
+  if (sides.isEmpty) return 0;
+  return minStep - sides.reduce(min);
+}
 
 /// Where to put copies of a selection whose content is within [bounds] so
 /// there are [across] by [down] of them, side by side, [gap] apart (going

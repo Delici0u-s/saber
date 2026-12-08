@@ -194,6 +194,18 @@ void main() {
       expect(arrayOffsets(bounds: bounds, across: 1, down: 1, gap: 0), isEmpty);
     });
 
+    test('overlapping, but each copy further along', () {
+      expect(arrayOffsets(bounds: bounds, across: 2, down: 1, gap: -40), [
+        const Offset(10, 0),
+      ]);
+      double minGap(int across, int down) =>
+          arrayMinGap(bounds.size, across: across, down: down, minStep: 1);
+      expect(minGap(3, 1), -49);
+      expect(minGap(1, 3), -19);
+      expect(minGap(2, 2), -19, reason: 'the shorter side');
+      expect(minGap(1, 1), 0);
+    });
+
     test('a grid, row by row, any way round', () {
       expect(arrayOffsets(bounds: bounds, across: 2, down: 2, gap: 5), [
         const Offset(55, 0),
@@ -374,6 +386,12 @@ void main() {
     await tapOn(find.byTooltip(strings.directionDown));
     await tapOn(find.byTooltip(strings.directionDown));
     await tester.ensureVisible(stepper(strings.gap));
+    // Below no gap: overlapping.
+    await tapIn(stepper(strings.gap), Icons.remove);
+    expect(
+      find.descendant(of: stepper(strings.gap), matching: find.text('-0.5')),
+      findsOneWidget,
+    );
     await tester.enterText(
       find.descendant(
         of: stepper(strings.gap),

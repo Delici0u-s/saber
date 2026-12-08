@@ -194,15 +194,11 @@ void main() {
       (shape, size, turn) => expect(shape, isA<EllipseShape>()),
     );
 
-    _everyWay(
-      'a circle with its ends curling in',
-      () {
-        final arc = _regular(64).take(59).toList();
-        // Hooks turning back in towards the middle.
-        return [arc.first * 0.85, ...arc, arc.last * 0.85];
-      }(),
-      (shape, size, turn) => expect(shape, isA<EllipseShape>()),
-    );
+    _everyWay('a circle with its ends curling in', () {
+      final arc = _regular(64).take(59).toList();
+      // Hooks turning back in towards the middle.
+      return [arc.first * 0.85, ...arc, arc.last * 0.85];
+    }(), (shape, size, turn) => expect(shape, isA<EllipseShape>()));
 
     _everyWay(
       'a circle drawn on past its start',
@@ -221,15 +217,41 @@ void main() {
     );
 
     _everyWay(
-      'an ellipse is meant as a circle',
-      [for (final p in _regular(64)) Offset(p.dx, p.dy * 0.5)],
+      'a squashed circle is meant as one',
+      [for (final p in _regular(64)) Offset(p.dx, p.dy * 0.77)],
       closed: true,
       (shape, size, turn) {
         final circle = shape! as EllipseShape;
         expect(circle.u.distance, circle.v.distance);
-        expect(circle.u.distance, closeTo(size * 3 / 8, size * 0.05));
       },
     );
+
+    for (final ratio in [2.0, 4.0]) {
+      _everyWay(
+        'an ellipse $ratio times as long as wide',
+        [for (final p in _regular(64)) Offset(p.dx, p.dy / ratio)],
+        closed: true,
+        (shape, size, turn) {
+          final ellipse = shape! as EllipseShape;
+          final (a, b) = (ellipse.u.distance, ellipse.v.distance);
+          expect(max(a, b), closeTo(size / 2, size * 0.05));
+          expect(min(a, b), closeTo(size / 2 / ratio, size * 0.05));
+        },
+      );
+    }
+
+    _everyWay('an ellipse curling in at its end', () {
+      final arc = [
+        for (final p in _regular(64).take(59)) Offset(p.dx, p.dy * 0.5),
+      ];
+      // A gradual curl, turning in towards the middle.
+      final end = arc.last, along = arc.last - arc[arc.length - 2];
+      return [
+        ...arc,
+        end + along * 1.5 + end * -0.08,
+        end + along * 2 + end * -0.2,
+      ];
+    }(), (shape, size, turn) => expect(shape, isA<EllipseShape>()));
 
     _everyWay(
       'a teardrop is no shape',
@@ -247,11 +269,7 @@ void main() {
   });
 
   group('open', () {
-    _everyWay('a line', const [Offset.zero, Offset(1, 0)], (
-      shape,
-      size,
-      turn,
-    ) {
+    _everyWay('a line', const [Offset.zero, Offset(1, 0)], (shape, size, turn) {
       final path = shape! as PathShape;
       expect(path.closed, isFalse);
       expect(path.points.length, 2);
@@ -380,12 +398,12 @@ void main() {
       expect(shape.u.distance, shape.v.distance);
     });
 
-    test('without tidying, an ellipse stays one', () {
+    test('without tidying, a squashed circle stays an ellipse', () {
       final shape =
           _recognize(
                 _placed(
                   _drawn([
-                    for (final p in _regular(64)) Offset(p.dx, p.dy * 0.5),
+                    for (final p in _regular(64)) Offset(p.dx, p.dy * 0.8),
                   ], closed: true),
                   scale: 300,
                 ),
@@ -394,7 +412,7 @@ void main() {
               as EllipseShape;
       final (a, b) = (shape.u.distance, shape.v.distance);
       expect(max(a, b), closeTo(150, 15));
-      expect(min(a, b), closeTo(75, 15));
+      expect(min(a, b), closeTo(120, 15));
     });
 
     test('without tidying, shapes stay as drawn', () {

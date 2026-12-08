@@ -36,15 +36,17 @@ abstract final class ShapeRecognizer {
   /// twice as far: a corner turns all at once, a curve gradually.
   static const cornerConcentration = 0.75;
 
-  /// An ellipse has no corner turning more than this (radians), e.g. a
-  /// teardrop's point.
-  static const maxEllipseCorner = 60 * pi / 180;
+  /// An ellipse has no corner turning more than this (radians) more than
+  /// the ellipse fitted to it turns there, e.g. a teardrop's point (a narrow
+  /// ellipse's ends turn sharply, but so does the fitted one).
+  static const maxEllipseCorner = 50 * pi / 180;
 
   /// A closed shape's stroke may start or end with a hook (the pen curling
   /// as it lands or lifts) up to this share of the diagonal long, turning
-  /// more than [hookTurn]; it's left out.
+  /// more than [hookTurn] from the stroke after it; if the stroke as drawn
+  /// isn't a closed shape, it's tried without.
   static const hookLength = 0.15;
-  static const hookTurn = 75 * pi / 180;
+  static const hookTurn = 45 * pi / 180;
 
   /// A closed stroke comes back closer than this share of the diagonal to
   /// where it started (its end may stop short or go on past it).
@@ -95,6 +97,10 @@ abstract final class ShapeRecognizer {
   /// square.
   static const roundRatio = 0.88;
 
+  /// An ellipse whose axes are at least this share of each other is a
+  /// circle: hand-drawn circles come out squashed more than squares do.
+  static const circleRatio = 0.7;
+
   /// A star's inner corners are at most this share of its outer corners'
   /// distance from the middle.
   static const starRatio = 0.75;
@@ -102,7 +108,7 @@ abstract final class ShapeRecognizer {
   /// The shape [points] (a stroke [strokeSize] wide) were drawn as, or null
   /// if they're not one. [tidy] snaps it into its neat form: angles to
   /// steps of [angleStep], nearly regular polygons regular, nearly square
-  /// rectangles square and ellipses circles.
+  /// rectangles square and nearly round ellipses circles.
   static StrokeShape? recognize(
     List<Offset> points, {
     required double strokeSize,
@@ -119,12 +125,14 @@ abstract final class ShapeRecognizer {
       _length(points) / maxResampled,
     );
 
-    // A closed shape, without hooks at the ends; failing that, an open one.
-    final unhooked = _withoutHook(
+    // A closed shape as drawn, or without hooks at the ends; failing that,
+    // an open one.
+    List<Offset> unhooked() => _withoutHook(
       _withoutHook(points, diagonal).reversed.toList(),
       diagonal,
     ).reversed.toList();
-    return _closedShape(unhooked, spacing, diagonal, tidy) ??
+    return _closedShape(points, spacing, diagonal, tidy) ??
+        _closedShape(unhooked(), spacing, diagonal, tidy) ??
         _open(points, spacing, diagonal, tidy);
   }
 
@@ -199,16 +207,10 @@ abstract final class ShapeRecognizer {
     if (loop.length < 4 * strawWindow) return null;
 
     final corners = _corners(loop, diagonal, closed: true);
-    final pointed = corners.any(
-      (i) =>
-          _turn(
-            loop[(i - strawWindow) % loop.length],
-            loop[i],
-            loop[(i + strawWindow) % loop.length],
-          ).abs() >
-          maxEllipseCorner,
-    );
-    final ellipse = pointed ? null : _fitEllipse(loop);
+    final fitted = _fitEllipse(loop);
+    final ellipse = fitted != null && !_pointed(loop, corners, fitted.$1)
+        ? fitted
+        : null;
     final ellipseError = ellipse == null ? double.infinity : ellipse.$2;
     final polygon = [for (final i in corners) loop[i]];
     final polygonError = polygon.length >= 3 && polygon.length <= maxCorners
@@ -223,6 +225,38 @@ abstract final class ShapeRecognizer {
       return tidy ? _tidyEllipse(ellipse!.$1) : ellipse!.$1;
     }
     return null;
+  }
+
+  /// Whether one of [corners] of [loop] turns sharper than [ellipse] does
+  /// there, by more than [maxEllipseCorner].
+  static bool _pointed(
+    List<Offset> loop,
+    List<int> corners,
+    EllipseShape ellipse,
+  ) {
+    final (a, b) = (ellipse.u.distance, ellipse.v.distance);
+    // The point on the ellipse in the direction of [point] from its middle.
+    Offset onEllipse(Offset point) {
+      final d = point - ellipse.center;
+      final t = atan2(
+        _dot(d, ellipse.v) / (b * b),
+        _dot(d, ellipse.u) / (a * a),
+      );
+      return ellipse.center + ellipse.u * cos(t) + ellipse.v * sin(t);
+    }
+
+    for (final i in corners) {
+      final before = loop[(i - strawWindow) % loop.length];
+      final after = loop[(i + strawWindow) % loop.length];
+      final drawn = _turn(before, loop[i], after).abs();
+      final fitted = _turn(
+        onEllipse(before),
+        onEllipse(loop[i]),
+        onEllipse(after),
+      ).abs();
+      if (drawn - fitted > maxEllipseCorner) return true;
+    }
+    return false;
   }
 
   /// The ellipse closest to [loop] and how far [loop] is from it on
@@ -274,14 +308,24 @@ abstract final class ShapeRecognizer {
     return (ellipse, error / loop.length);
   }
 
-  /// A circle as big as [ellipse] on average: a circle drawn a bit squashed
-  /// is meant as one, and an ellipse is made by stretching it afterwards.
+  /// [ellipse] as a circle as big on average if its axes are at least
+  /// [circleRatio] of each other (a circle drawn a bit squashed is meant as
+  /// one), or else with its axes at a neat angle.
   static StrokeShape _tidyEllipse(EllipseShape ellipse) {
-    final r = (ellipse.u.distance + ellipse.v.distance) / 2;
+    final a = ellipse.u.distance, b = ellipse.v.distance;
+    if (min(a, b) >= circleRatio * max(a, b)) {
+      final r = (a + b) / 2;
+      return EllipseShape(
+        center: ellipse.center,
+        u: Offset(r, 0),
+        v: Offset(0, r),
+      );
+    }
+    final angle = _snapAngle(ellipse.u.direction);
     return EllipseShape(
       center: ellipse.center,
-      u: Offset(r, 0),
-      v: Offset(0, r),
+      u: Offset.fromDirection(angle, a),
+      v: Offset.fromDirection(angle + pi / 2, b),
     );
   }
 
