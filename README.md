@@ -88,6 +88,20 @@
 > - **A pattern per page:** *All pages / Page n* in the pattern menu; a page's own pattern,
 >   spacing, thickness and layout, marked in the page manager, whose button gives it the note's
 >   again. ([`b622fca`](https://github.com/Delici0u-s/saber/commit/b622fca6))
+> - **Free rotation:** selected ink and pictures turn by any angle; a *Rotation* field in the
+>   selection bar shows the turn from how they were, with a reset. Other Saber versions show
+>   pictures unturned. ([`67c2c20`](https://github.com/Delici0u-s/saber/commit/67c2c201))
+> - **Copy between notes:** *Copy* in the selection bar (Ctrl+C, Ctrl+X), *Paste* in the menu
+>   (Ctrl+V) in any note; a picture of it goes on the system clipboard too.
+>   ([`80e852b`](https://github.com/Delici0u-s/saber/commit/80e852b6))
+> - **Sharp imported PDFs:** pages render at the size they're shown, and the part on screen sharp
+>   when zoomed in. ([`ffad166`](https://github.com/Delici0u-s/saber/commit/ffad166d))
+> - **What the printer leaves out:** with a printer set up, a shaded strip where it won't print
+>   (on screen only), exports that print the rest true to size, a warning when something is in
+>   the strip, and *Fit everything* to shrink instead. ([`e00b10e`](https://github.com/Delici0u-s/saber/commit/e00b10ed))
+> - **Smaller PDF exports:** patterns, highlighter and pens as shapes, pictures as their own
+>   files, pixels only for pencil and typed text; *Best quality PDFs* in Settings for bigger,
+>   lossless files.
 > - **Finer ruler marks when zoomed in:** half and tenth millimetres (1/32 and 1/64 inch), and
 >   small mm labels between the cm labels.
 > - **Restyle selected strokes from the pen tabs:** with strokes selected, tap the pen, pencil or

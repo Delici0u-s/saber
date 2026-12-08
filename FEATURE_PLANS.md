@@ -935,9 +935,11 @@ Divide only takes a number of parts, not a length.
   columns/rows of that width/height in a box), what's left over at the end.
 
 
-## 18. Requests from 2026-12-08 (plans, for confirmation)
+## 18. Requests from 2026-12-08 (all built)
 
 ### 18a. Smaller PDF exports
+
+**Built:** patterns, highlighter (see-through, darkening) and pens as shapes; pictures as their own files (JPEG/PNG kept, or made smaller when they have more pixels than needed; SVG as shapes; turned pictures too); pencil, typed text and background pictures as pixels cut to where they are. Settings → *Best quality PDFs* keeps pictures as they are and draws pixels at twice the resolution. Without it, pencil is a JPEG with a lossless mask. Imported PDF pages stay pictures. Code: `EditorExporter.generatePdf`, test `test/pdf_export_test.dart`.
 
 **What happens now** (`lib/data/editor/editor_exporter.dart`): each page becomes one full-page
 screenshot at twice the page's resolution, stored losslessly. Only plain pen strokes go on top as
@@ -974,6 +976,8 @@ optional.
 
 ### 18b. Copying between notebooks
 
+**Built:** *Copy* in the selection bar, Ctrl+C / Ctrl+X, *Paste* in the menu or Ctrl+V; a picture goes on the system clipboard too. Code: `lib/data/editor/selection_clipboard.dart`, test `test/selection_clipboard_test.dart`.
+
 There is no copying of ink now: Duplicate stays in the same note, and pasting only takes pictures
 from the system clipboard.
 
@@ -989,6 +993,8 @@ from the system clipboard.
 
 ### 18c. Rotating in steps under 45°
 
+**Built (decided: free rotation):** ink and pictures turn by any angle; a *Rotation* field in the selection bar shows the turn from how they were, with a reset. Test `test/free_rotation_test.dart`.
+
 Ink already rotates in 1° steps; it only snaps to multiples of 15° when within 0.75° of one.
 Pictures can't be rotated at all, apart from quarter turns when the page is turned.
 
@@ -997,6 +1003,8 @@ If so, the plan is free rotation for pictures: an angle saved with the picture (
 it unrotated), drawn and exported turned, with the same rotate handle and snapping as ink.
 
 ### 18d. Millimetre paper
+
+**Built:** orange; the spacing's square in tenths, a medium line at the half and a frame. Test `test/millimetre_paper_test.dart`.
 
 A new pattern: fine lines every 1 mm, medium lines every 5 mm and bold lines every 10 mm, at true
 size (and true size in print, through the printer setting). Margins and where the pattern starts
@@ -1008,12 +1016,16 @@ patterns?
 
 ### 18e. A different pattern on some pages
 
+**Built:** *All pages / Page n* in the pattern menu; the page manager marks such pages. Code: `lib/data/editor/page_pattern.dart`, test `test/page_pattern_test.dart`.
+
 Each page can have its own pattern and layout, overriding the note's. The pattern menu gets a
 choice of *All pages* or *This page*. The page manager marks pages that have their own pattern,
 and offers *Use the note's pattern* to undo it. Saved with the page; older versions show the note's
 pattern on it.
 
 ### 18f. Showing what the printer leaves out
+
+**Built:** the shaded strip (on screen only), exports true to size, the warning with *Show me*, and *Fit everything*. Code: `lib/components/canvas/printer_strip.dart`, test `test/printer_strip_test.dart`.
 
 **The problem.** A printer can't print the edges of the paper, and what happens to them depends on
 the printer:

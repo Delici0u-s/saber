@@ -44,6 +44,46 @@ class CanvasBackgroundPainter extends CustomPainter {
   /// Whether to draw the background pattern in a preview mode (more opaque).
   final bool preview;
 
+  /// The pattern's lines and dots on a page of [size], each with the colour
+  /// and width it's drawn in (also for exports, see [EditorExporter]).
+  Iterable<({PatternElement element, Color color, double width})>
+  styledElements(Size size) sync* {
+    for (final element in getPatternElements(
+      pattern: backgroundPattern,
+      size: size,
+      lineHeight: lineHeight,
+      layout: patternLayout,
+    )) {
+      final Color color;
+      if (backgroundPattern == .millimetre) {
+        // Like the printed paper, whatever the theme's colour; solid, so
+        // crossings aren't darker than the lines.
+        color = Color.alphaBlend(
+          millimetreColor
+              .withInversion(invert)
+              .withValues(alpha: preview ? 1 : millimetreOpacity),
+          backgroundColor.withInversion(invert),
+        );
+      } else if (element.secondaryColor) {
+        color = secondaryColor.withValues(alpha: preview ? 0.5 : 0.2);
+      } else {
+        color = primaryColor.withValues(alpha: preview ? 0.5 : 0.2);
+      }
+      yield (
+        element: element,
+        color: color,
+        width:
+            lineThickness *
+            element.widthFactor *
+            patternLayout.printMagnify /
+            (backgroundPattern == .millimetre ? millimetreThinning : 1),
+      );
+    }
+  }
+
+  /// The radius of a dot drawn [width] wide.
+  static double dotRadius(double width) => width * 4 / 3;
+
   @override
   void paint(Canvas canvas, Size size) {
     final canvasRect = Offset.zero & size;
@@ -57,36 +97,14 @@ class CanvasBackgroundPainter extends CustomPainter {
       canvas.clipRect(canvasRect);
     }
 
-    for (final element in getPatternElements(
-      pattern: backgroundPattern,
-      size: size,
-      lineHeight: lineHeight,
-      layout: patternLayout,
-    )) {
-      if (backgroundPattern == .millimetre) {
-        // Like the printed paper, whatever the theme's colour; solid, so
-        // crossings aren't darker than the lines.
-        paint.color = Color.alphaBlend(
-          millimetreColor
-              .withInversion(invert)
-              .withValues(alpha: preview ? 1 : millimetreOpacity),
-          backgroundColor.withInversion(invert),
-        );
-      } else if (element.secondaryColor) {
-        paint.color = secondaryColor.withValues(alpha: preview ? 0.5 : 0.2);
-      } else {
-        paint.color = primaryColor.withValues(alpha: preview ? 0.5 : 0.2);
-      }
-
-      paint.strokeWidth =
-          lineThickness *
-          element.widthFactor *
-          patternLayout.printMagnify /
-          (backgroundPattern == .millimetre ? millimetreThinning : 1);
+    for (final (:element, :color, :width) in styledElements(size)) {
+      paint
+        ..color = color
+        ..strokeWidth = width;
       if (element.isLine) {
         canvas.drawLine(element.start, element.end, paint);
       } else {
-        canvas.drawCircle(element.start, paint.strokeWidth * 4 / 3, paint);
+        canvas.drawCircle(element.start, dotRadius(width), paint);
       }
     }
 

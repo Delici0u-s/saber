@@ -605,6 +605,12 @@ class _SettingsPageState extends State<SettingsPage> {
                   icon: Icons.numbers,
                   pref: stows.printPageIndicators,
                 ),
+                SettingsSwitch(
+                  title: t.settings.prefLabels.pdfBestQuality,
+                  subtitle: t.settings.prefDescriptions.pdfBestQuality,
+                  icon: Icons.high_quality,
+                  pref: stows.pdfBestQuality,
+                ),
                 SettingsSubtitle(
                   subtitle: t.settings.prefCategories.performance,
                 ),

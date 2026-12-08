@@ -110,7 +110,7 @@ class CircleStroke extends Stroke {
   }
 
   @override
-  String toSvgPath() {
+  String toSvgPath({bool sameWinding = false}) {
     return 'M${center.dx},${center.dy} m${-radius},0 a$radius,$radius 0 1,0 ${radius * 2},0 a$radius,$radius 0 1,0 ${-radius * 2},0';
   }
 

@@ -121,7 +121,7 @@ class RectangleStroke extends Stroke {
   }
 
   @override
-  String toSvgPath() {
+  String toSvgPath({bool sameWinding = false}) {
     return 'M${rect.left},${rect.top} '
         'L${rect.right},${rect.top} '
         'L${rect.right},${rect.bottom} '

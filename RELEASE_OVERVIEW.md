@@ -1,6 +1,6 @@
 # Release overview (2026-12-08)
 
-Everything in one place: what this round added, what's waiting for you, and what's planned. The
+Everything in one place: what this round added and what's planned. The
 details of each plan are in `FEATURE_PLANS.md` (section numbers in brackets); the full list of fork
 features since October is in `README.md`.
 
@@ -8,16 +8,6 @@ features since October is in `README.md`.
 > Everything below is pushed to `main` (Delici0u-s/saber). Tests: the full suite passes except
 > the 17 screenshot tests that already failed before (home, login, settings, glassy container,
 > sentry consent screenshots). Nothing was installed on the tablet or on Linux.
-
-## Being built (answered 2026-12-08)
-
-- [ ] **Free rotation (18c):** ink and pictures turn freely; a *Rotation* field in the selection
-      bar shows how far from how it was originally, with a reset.
-- [ ] **What the printer leaves out (18f):** a shaded strip where the printer can't print (on
-      screen only, when a printer is set up), exports that print the printable area true to size,
-      a warning when something lies in the strip, and *Fit everything* kept.
-- [ ] **PDF size (18a):** patterns, highlighter and pictures exported as what they are, pixels
-      only for pencil and typed text, and a *Smaller file / Best quality* choice.
 
 ## This round (2026-12-06 to 12-08)
 
@@ -50,6 +40,8 @@ features since October is in `README.md`.
 | Picture options | A *Picture options* button in the selection bar when one picture is selected, or long-press it. |
 | Adding pictures | They show straight away (no tap needed), quickly (a smaller copy replaces them when ready), in the middle of the view. |
 | Imported PDFs stay sharp | Pages render at the size they're shown; zoomed in, the part on screen is rendered sharp on top once zooming stops. |
+| Smaller PDF exports | Patterns, highlighter (see-through, as on screen) and pens are exported as shapes, pictures as their own files (SVGs as shapes), and only pencil and typed text as pixels, cut to where they are. Settings → *Best quality PDFs* keeps pictures as they are and doubles the resolution of the pixels, for bigger files. Imported PDF pages stay pictures. |
+| Turning freely | Ink and pictures selected together turn by any angle with the handle. A *Rotation* field in the selection bar (*⟳* row) shows how far from how they were originally, takes a typed angle, and has a reset. Older versions show pictures unturned. |
 | Copy between notes | *Copy* in the selection bar (or Ctrl+C, Ctrl+X to cut). *Paste* in the menu (⋮) or Ctrl+V puts it in the middle of the view, selected. A picture of it also goes on the system clipboard for other apps. |
 
 ### Patterns, ruler and printing
@@ -61,6 +53,7 @@ features since October is in `README.md`.
 | Millimetre paper | A new pattern: orange, the spacing's square divided into tenths with a medium line at the half and a frame. At the usual 10 mm spacing that's 1, 5 and 10 mm lines. |
 | A pattern per page | The pattern menu has *All pages / Page n*. On *Page n*, the pattern, spacing, thickness and layout change that page only; typed text and exports follow it. The page manager marks such pages, and its button gives them the note's pattern again. Older versions show the note's pattern. |
 | Printer setting | Settings → Printer (or the pattern menu): paper, margins, *Shrinks to fit* or *Cuts off*. Exports adjust the pattern so it prints true to size. |
+| What the printer leaves out | With a printer set up, a shaded strip shows on the page where it won't print (on screen only; can be turned off in the printer dialog). Exports print the rest true to size. If something lies in the strip, exporting asks first, with *Show me*. *Fit everything* (in the printer dialog) shrinks the whole page instead, as before. |
 | Screen density | Settings → *Measure…*: match an on-screen ruler to a real one with a slider, or type what you measured. |
 | Ruler | Opacity 0–100 %; can be pinned to the page (scrolls and zooms with it; not saved). |
 
@@ -70,12 +63,17 @@ features since October is in `README.md`.
 |---|---|---|
 | Loading a 40-page note with 12,000 strokes | 5 s | 0.5 s |
 | Fast drag on Repeat's gap (40 steps) | 1.5 s | 0.8 s |
+| PDF of an empty grid page | 140 KB | 1 KB |
+| PDF of a page of pen writing | 124 KB | 21 KB |
+| PDF of a page of highlighter | 145 KB | 12 KB |
+| PDF of the stress-test page (thousands of strokes) | 3.1 MB | 1.0 MB |
+| PDF of a pencil page | 1.24 MB | 0.92 MB |
+| PDF of a page with a large photo | the photo as pixels of the whole page | the photo's own file, made smaller only if it has more pixels than the page shows |
 
 ## Planned next
 
 From most to least asked for. Each gets a plan for you to confirm before it's built.
 
-- [ ] Section 18 above, once answered.
 - [ ] **Shapes (13):** filling shapes (E), then better shape recognition: corners, ellipses,
       arrows (B).
 - [ ] **More tools (11):** research what other apps offer (fill, eyedropper, compass, angle
@@ -94,5 +92,8 @@ From most to least asked for. Each gets a plan for you to confirm before it's bu
   buttons and labels until they're translated.
 - **Older versions of Saber** open notes from this round. They show default gaps for dotted lines,
   and equal margins on each side of the pattern (or none if they differ).
-- **Shrinking printers:** until 18f is built, writing prints slightly smaller than the pattern's
-  lines (the pattern alone is adjusted).
+- **Shrinking printers:** with *Fit everything* on, writing prints slightly smaller than the
+  pattern's lines (the pattern alone is adjusted). Off (the default), everything prints true to
+  size and the strip shows what's left out.
+- **Pencil in PDFs** is still pixels (its grain can't be drawn as shapes), so pencil-heavy pages
+  stay the biggest; with *Best quality PDFs* off it's stored as a JPEG.

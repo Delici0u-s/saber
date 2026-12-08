@@ -759,6 +759,9 @@ class Translations$settings$prefLabels$en {
 	/// en: 'Print page indicators'
 	String get printPageIndicators => 'Print page indicators';
 
+	/// en: 'Best quality PDFs'
+	String get pdfBestQuality => 'Best quality PDFs';
+
 	/// en: 'Auto-save'
 	String get autosave => 'Auto-save';
 
@@ -835,6 +838,9 @@ class Translations$settings$prefDescriptions$en {
 
 	/// en: 'Show page indicators in exports'
 	String get printPageIndicators => 'Show page indicators in exports';
+
+	/// en: 'PDF exports keep pictures as they are and draw pencil and typed text at double the resolution, for bigger files'
+	String get pdfBestQuality => 'PDF exports keep pictures as they are and draw pencil and typed text at double the resolution, for bigger files';
 
 	/// en: 'Auto-save after a short delay, or never'
 	String get autosave => 'Auto-save after a short delay, or never';

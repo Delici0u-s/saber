@@ -551,7 +551,10 @@ class Stroke {
     return path..close();
   }
 
-  String toSvgPath() {
+  /// Its outline as an SVG path, in PDF coordinates (y up from the page's
+  /// bottom). With [sameWinding], every outline goes round the same way, so
+  /// filling them together fills where they overlap once, not leaving holes.
+  String toSvgPath({bool sameWinding = false}) {
     String toSvgPoint(Offset point) {
       return '${point.dx} '
           '${page.size.height - point.dy}';
@@ -559,9 +562,11 @@ class Stroke {
 
     String toSvgOutline(List<Offset> polygon) {
       // Remove NaN points, and convert to SVG coordinates
-      final svgPoints = polygon
-          .where((offset) => offset.isFinite)
-          .map(toSvgPoint);
+      var finite = polygon.where((offset) => offset.isFinite).toList();
+      if (sameWinding && _signedArea(finite) < 0) {
+        finite = finite.reversed.toList();
+      }
+      final svgPoints = finite.map(toSvgPoint);
       return svgPoints.isNotEmpty ? 'M${svgPoints.join('L')}' : '';
     }
 
@@ -572,6 +577,17 @@ class Stroke {
           .join(' ');
     }
     return toSvgOutline(highQualityPolygon);
+  }
+
+  /// Twice the area inside [polygon], positive going one way round and
+  /// negative the other.
+  static double _signedArea(List<Offset> polygon) {
+    var area = 0.0;
+    for (var i = 0; i < polygon.length; i++) {
+      final a = polygon[i], b = polygon[(i + 1) % polygon.length];
+      area += a.dx * b.dy - b.dx * a.dy;
+    }
+    return area;
   }
 
   double get maxY {

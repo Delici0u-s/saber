@@ -11,7 +11,12 @@ class CanvasPreview extends StatelessWidget implements PreferredSizeWidget {
     this.pageIndex = 0,
     required this.height,
     required this.coreInfo,
+    this.showPageIndicator,
   });
+
+  /// Whether the page number shows; by default, as set for exports
+  /// ([Stows.printPageIndicators]).
+  final bool? showPageIndicator;
 
   final int pageIndex;
   final double? height;
@@ -28,7 +33,7 @@ class CanvasPreview extends StatelessWidget implements PreferredSizeWidget {
       pageIndex: pageIndex,
       width: preferredSize.width,
       height: preferredSize.height,
-      showPageIndicator: stows.printPageIndicators.value,
+      showPageIndicator: showPageIndicator ?? stows.printPageIndicators.value,
       coreInfo: coreInfo,
       currentStroke: null,
       currentStrokeDetectedShape: null,

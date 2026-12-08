@@ -115,6 +115,12 @@ class SvgEditorImage extends EditorImage {
     return json;
   }
 
+  /// The SVG's text (e.g. for exports).
+  Future<String> svgText() async => switch (_extractSvg()) {
+    (string: final string?, file: _) => string,
+    (string: null, file: final file) => await file!.readAsString(),
+  };
+
   ({String? string, File? file}) _extractSvg() => switch (svgLoader) {
     (final SvgStringLoader loader) => (
       string: loader.provideSvg(null),

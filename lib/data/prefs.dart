@@ -387,6 +387,15 @@ class Stows {
     volatile: !_isOnMainIsolate,
   );
 
+  /// Whether PDF exports keep pictures as they are and draw what can't be
+  /// drawn as shapes (pencil, typed text) at twice the resolution, for
+  /// bigger files (see [EditorExporter.generatePdf]).
+  final pdfBestQuality = PlainStow(
+    'pdfBestQuality',
+    false,
+    volatile: !_isOnMainIsolate,
+  );
+
   /// Whether pages show a shaded strip where the printer set up can't print
   /// (see [PrinterSetup.printedPart]).
   final showPrinterStrip = PlainStow(

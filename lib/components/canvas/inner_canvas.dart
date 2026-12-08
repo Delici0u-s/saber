@@ -70,10 +70,27 @@ class InnerCanvas extends StatefulWidget {
     EditorPage page,
   ) {
     final colorScheme = ColorScheme.of(context);
+    return backgroundPainterWith(
+      coreInfo,
+      page,
+      invert: invertIn(context),
+      primaryColor: pageColorIn(context, colorScheme.primary),
+      secondaryColor: pageColorIn(context, colorScheme.secondary),
+    );
+  }
+
+  /// [backgroundPainter] with its colours given (e.g. for exports).
+  static CanvasBackgroundPainter backgroundPainterWith(
+    EditorCoreInfo coreInfo,
+    EditorPage page, {
+    required bool invert,
+    required Color primaryColor,
+    required Color secondaryColor,
+  }) {
     final hasImage = page.backgroundImage != null;
     final pattern = coreInfo.patternOf(page);
     return CanvasBackgroundPainter(
-      invert: invertIn(context),
+      invert: invert,
       backgroundColor: hasImage
           ? Colors.white
           : coreInfo.backgroundColor ?? defaultBackgroundColor,
@@ -83,8 +100,8 @@ class InnerCanvas extends StatefulWidget {
       lineHeight: pattern.lineHeight,
       lineThickness: pattern.lineThickness,
       patternLayout: pattern.layout,
-      primaryColor: pageColorIn(context, colorScheme.primary),
-      secondaryColor: pageColorIn(context, colorScheme.secondary),
+      primaryColor: primaryColor,
+      secondaryColor: secondaryColor,
     );
   }
 

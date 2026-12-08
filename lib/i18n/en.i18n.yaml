@@ -127,6 +127,7 @@ settings:
     recentColorsDontSavePresets: Don't save preset colors in recent colors
     recentColorsLength: How many recent colors to store
     printPageIndicators: Print page indicators
+    pdfBestQuality: Best quality PDFs
     autosave: Auto-save
     syncOnSave: Sync on save
     screenDpi: Screen density
@@ -154,6 +155,7 @@ settings:
     autoDisableFingerDrawingWhenStylusDetected: Turn off finger drawing when a stylus is detected
     editorPromptRename: You can always rename notes later
     printPageIndicators: Show page indicators in exports
+    pdfBestQuality: PDF exports keep pictures as they are and draw pencil and typed text at double the resolution, for bigger files
     autosave: Auto-save after a short delay, or never
     syncOnSave: When a note is saved, also check the server for changes from other devices
     screenDpi: Pixels per inch used for 'real size' zoom. Auto uses the value reported by your device

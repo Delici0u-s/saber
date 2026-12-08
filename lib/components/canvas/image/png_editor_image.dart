@@ -3,6 +3,14 @@ part of 'editor_image.dart';
 class PngEditorImage extends EditorImage {
   ImageProvider imageProvider;
 
+  /// The picture's file as it's shown (e.g. for exports), or null if it
+  /// isn't held as one.
+  Future<Uint8List?> fileBytes() async => switch (imageProvider) {
+    final MemoryImage memory => memory.bytes,
+    final FileImage file => await file.file.readAsBytes(),
+    _ => null,
+  };
+
   new({
     required super.id,
     required super.assetCache,

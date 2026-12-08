@@ -1,26 +1,34 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:image/image.dart' as im;
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pool/pool.dart';
+import 'package:saber/components/canvas/_canvas_background_painter.dart';
 import 'package:saber/components/canvas/_circle_stroke.dart';
 import 'package:saber/components/canvas/_rectangle_stroke.dart';
 import 'package:saber/components/canvas/_stroke.dart';
 import 'package:saber/components/canvas/canvas_preview.dart';
+import 'package:saber/components/canvas/image/editor_image.dart';
 import 'package:saber/components/canvas/inner_canvas.dart';
 import 'package:saber/data/editor/editor_core_info.dart';
 import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/editor/printer_setup.dart';
 import 'package:saber/data/is_this_a_test.dart';
 import 'package:saber/data/prefs.dart';
+import 'package:saber/data/tools/highlighter.dart';
 import 'package:screenshot/screenshot.dart';
 
 abstract class EditorExporter {
+  static final log = Logger('EditorExporter');
+
   /// Most* strokes can be drawn to the PDF canvas as vector graphics.
   /// This function returns true if [stroke] is one of those strokes.
   ///
@@ -53,6 +61,22 @@ abstract class EditorExporter {
           index,
   ];
 
+  /// How sharp what's drawn as pixels in PDF exports is, in pixels per page
+  /// unit: by default (about 240 dpi on A4), and with
+  /// [Stows.pdfBestQuality].
+  static const smallerPixelRatio = 2.0, bestPixelRatio = 4.0;
+
+  /// How well JPEG pictures are kept when made smaller for an export.
+  static const smallerJpegQuality = 85;
+
+  /// A picture is kept as it is unless it has this much more resolution than
+  /// [smallerPixelRatio] needs.
+  static const _resizeSlack = 1.25;
+
+  /// The note as a PDF: each page's background, pattern, highlighter and
+  /// pens as shapes, its pictures as their own files, and only what can't
+  /// be drawn as shapes (pencil, typed text, a background picture) as
+  /// pixels, cut to where they are. See [Stows.pdfBestQuality].
   static Future<pw.Document> generatePdf(
     EditorCoreInfo coreInfo,
     BuildContext context,
@@ -64,49 +88,75 @@ abstract class EditorExporter {
       );
     }
 
-    final pdf = pw.Document();
-
     // The pattern as it should print on the printer set up.
     coreInfo = coreInfo.copyWith(
       printingOn: PrinterSetup.decode(stows.printerSetup.value),
     );
+    final best = stows.pdfBestQuality.value;
+    final pixelRatio = best ? bestPixelRatio : smallerPixelRatio;
 
-    // screenshot each page
     final pool = Pool((Platform.numberOfProcessors ~/ 2).clamp(1, 4));
-    final pageScreenshots = await Future.wait(
+    final parts = await Future.wait(
       List.generate(
         coreInfo.pages.length,
-        (pageIndex) => pool.withResource(() async {
-          final uiImage = await screenshotPage(
-            coreInfo: coreInfo,
-            pageIndex: pageIndex,
-          );
-          final byteData = await uiImage.toByteData(
-            format: ui.ImageByteFormat.rawRgba,
-          );
-          assert(
-            byteData != null,
-            'Judging by the code, this should never be null.',
-          );
-          final imImage = im.Image.fromBytes(
-            width: uiImage.width,
-            height: uiImage.height,
-            bytes: byteData!.buffer,
-            order: im.ChannelOrder.rgba,
-          );
-          uiImage.dispose();
-          return imImage;
-        }),
+        (pageIndex) => pool.withResource(
+          () => _pageParts(
+            coreInfo,
+            pageIndex,
+            pixelRatio: pixelRatio,
+            keepPictures: best,
+          ),
+        ),
       ),
     );
 
     // Drawn bigger about its middle by as much as the printer shrinks it, so
     // what's printed prints true to size (see [PrinterSetup.pageMagnify]).
     final magnify = coreInfo.printingOn?.pageMagnify ?? 1;
+    final theme = EditorExporterTheme.theme.colorScheme;
+    final pdf = pw.Document();
 
-    for (int pageIndex = 0; pageIndex < pageScreenshots.length; ++pageIndex) {
+    for (final (pageIndex, part) in parts.indexed) {
       final page = coreInfo.pages[pageIndex];
       final pageSize = page.size;
+      final backgroundColor = PdfColor.fromInt(
+        (page.backgroundImage != null
+                ? Colors.white
+                : coreInfo.backgroundColor ??
+                      InnerCanvas.defaultBackgroundColor)
+            .toARGB32(),
+      ).flatten();
+      final background = InnerCanvas.backgroundPainterWith(
+        coreInfo,
+        page,
+        invert: false,
+        primaryColor: theme.primary,
+        secondaryColor: theme.secondary,
+      );
+
+      pw.Widget placed(Rect rect, pw.Widget child, {double rotation = 0}) =>
+          pw.Positioned(
+            left: rect.left,
+            top: rect.top,
+            child: pw.SizedBox(
+              width: rect.width,
+              height: rect.height,
+              // Clockwise on the page is the other way in PDF coordinates.
+              child: rotation == 0
+                  ? child
+                  : pw.Transform.rotate(angle: -rotation, child: child),
+            ),
+          );
+      pw.Widget layer(_Layer layer, PdfDocument document) => placed(
+        layer.rect,
+        pw.Image(switch (layer.pixels) {
+          (image: final image?, jpegs: _) => pw.ImageImage(image),
+          (image: null, jpegs: final jpegs!) => pw.ImageProxy(
+            _withMask(document, jpegs),
+          ),
+        }, fit: .fill),
+      );
+
       pdf.addPage(
         pw.Page(
           pageFormat: PdfPageFormat(pageSize.width, pageSize.height),
@@ -114,70 +164,47 @@ abstract class EditorExporter {
             final content = pw.SizedBox(
               width: pageSize.width,
               height: pageSize.height,
-              child: pw.CustomPaint(
-                foregroundPainter: (PdfGraphics pdfGraphics, PdfPoint size) {
-                  final backgroundColor = PdfColor.fromInt(
-                    coreInfo.backgroundColor?.toARGB32() ??
-                        InnerCanvas.defaultBackgroundColor.toARGB32(),
-                  ).flatten();
-
-                  final strokes = page.strokes.where(
-                    (stroke) => !shouldRasterizeStroke(stroke),
-                  );
-                  for (final stroke in strokes) {
-                    final strokeColor = PdfColor.fromInt(
-                      stroke.color.toARGB32(),
-                    ).flatten(background: backgroundColor);
-
-                    /// Whether we need to fill the shape, or draw its stroke
-                    final bool shouldFillShape;
-                    if (stroke is CircleStroke) {
-                      shouldFillShape = false;
-                      pdfGraphics.drawEllipse(
-                        stroke.center.dx,
-                        pageSize.height - stroke.center.dy,
-                        stroke.radius,
-                        stroke.radius,
-                        clockwise: false,
-                      );
-                    } else if (stroke is RectangleStroke) {
-                      shouldFillShape = false;
-                      final strokeSize = stroke.options.size;
-                      pdfGraphics.drawRRect(
-                        stroke.rect.left,
-                        pageSize.height - stroke.rect.bottom,
-                        stroke.rect.width,
-                        stroke.rect.height,
-                        strokeSize / 4,
-                        strokeSize / 4,
-                      );
-                    } else {
-                      shouldFillShape = true;
-                      pdfGraphics.drawShape(stroke.toSvgPath());
-                    }
-
-                    if (shouldFillShape) {
-                      // fill
-                      pdfGraphics.setFillColor(strokeColor);
-                      pdfGraphics.fillPath();
-                    } else {
-                      // stroke
-                      pdfGraphics.setStrokeColor(strokeColor);
-                      pdfGraphics.setLineWidth(stroke.options.size);
-                      pdfGraphics.strokePath();
-                    }
-                  }
-                },
-                child: pw.Image(
-                  pw.ImageImage(pageScreenshots[pageIndex]),
-                  width: pageSize.width,
-                  height: pageSize.height,
-                ),
+              child: pw.Stack(
+                children: [
+                  pw.Positioned.fill(
+                    child: pw.CustomPaint(
+                      painter: (graphics, size) => _paintBackground(
+                        graphics,
+                        pageSize,
+                        background,
+                        backgroundColor,
+                      ),
+                    ),
+                  ),
+                  if (part.under case final under?)
+                    layer(under, context.document),
+                  for (final picture in part.pictures)
+                    placed(
+                      picture.rect,
+                      picture.widget,
+                      rotation: picture.rotation,
+                    ),
+                  pw.Positioned.fill(
+                    child: pw.CustomPaint(
+                      painter: (graphics, size) =>
+                          _paintHighlighter(graphics, page),
+                    ),
+                  ),
+                  if (part.pencil case final pencil?)
+                    layer(pencil, context.document),
+                  pw.Positioned.fill(
+                    child: pw.CustomPaint(
+                      painter: (graphics, size) =>
+                          _paintPens(graphics, page, backgroundColor),
+                    ),
+                  ),
+                ],
               ),
             );
-            if (magnify == 1) return content;
             return pw.ClipRect(
-              child: pw.Transform.scale(scale: magnify, child: content),
+              child: magnify == 1
+                  ? content
+                  : pw.Transform.scale(scale: magnify, child: content),
             );
           },
         ),
@@ -185,6 +212,399 @@ abstract class EditorExporter {
     }
 
     return pdf;
+  }
+
+  /// What of page [pageIndex] goes in the PDF as pixels or as its own
+  /// files (see [generatePdf]).
+  static Future<_PageParts> _pageParts(
+    EditorCoreInfo coreInfo,
+    int pageIndex, {
+    required double pixelRatio,
+    required bool keepPictures,
+  }) async {
+    final best = keepPictures;
+    final page = coreInfo.pages[pageIndex];
+    final pictures = <_Picture>[];
+    final drawnPictures = <EditorImage>[];
+    for (final image in page.images) {
+      final picture = await _embedded(
+        image,
+        pixelRatio: pixelRatio,
+        keepPictures: keepPictures,
+      );
+      if (picture != null) {
+        pictures.add(picture);
+      } else {
+        drawnPictures.add(image);
+      }
+    }
+    final pencil = [
+      for (final stroke in page.strokes)
+        if (stroke.toolId == .pencil) stroke,
+    ];
+    final withText = !page.quill.controller.document.isEmpty();
+    final indicator = stows.printPageIndicators.value;
+    return (
+      under:
+          page.backgroundImage != null ||
+              withText ||
+              drawnPictures.isNotEmpty ||
+              indicator
+          ? await _layer(
+              coreInfo,
+              pageIndex,
+              pixelRatio: pixelRatio,
+              images: drawnPictures,
+              withText: withText,
+              withBackgroundImage: true,
+              withIndicator: indicator,
+            )
+          : null,
+      pictures: pictures,
+      pencil: pencil.isNotEmpty
+          ? await _layer(
+              coreInfo,
+              pageIndex,
+              pixelRatio: pixelRatio,
+              strokes: pencil,
+              lossy: !best,
+            )
+          : null,
+    );
+  }
+
+  /// [image] as its own file in the PDF, or null if it has to be drawn as
+  /// pixels (e.g. cropped, turned a quarter, or a PDF page). Without
+  /// [keepPictures], bigger than [pixelRatio] needs is made smaller.
+  static Future<_Picture?> _embedded(
+    EditorImage image, {
+    required double pixelRatio,
+    required bool keepPictures,
+  }) async {
+    final whole =
+        image.srcRect.isEmpty ||
+        image.srcRect == Offset.zero & image.naturalSize;
+    if (!whole || image.quarterTurns != 0) return null;
+    try {
+      final pw.Widget widget;
+      switch (image) {
+        case final SvgEditorImage svg:
+          widget = pw.SvgImage(svg: await svg.svgText(), fit: .fill);
+        case final PngEditorImage png:
+          final bytes = await png.fileBytes();
+          if (bytes == null) return null;
+          final fitted = keepPictures
+              ? bytes
+              : await Isolate.run(
+                  () => _smallerPicture(
+                    bytes,
+                    Size(
+                      image.dstRect.width * pixelRatio,
+                      image.dstRect.height * pixelRatio,
+                    ),
+                  ),
+                );
+          widget = pw.Image(pw.MemoryImage(fitted), fit: .fill);
+        default:
+          return null;
+      }
+      return (widget: widget, rect: image.dstRect, rotation: image.rotation);
+    } on Object catch (e) {
+      log.warning('Picture drawn as pixels instead: $e');
+      return null;
+    }
+  }
+
+  /// [bytes] (a picture's file) as it is if it's a JPEG or PNG with no more
+  /// than about [size] pixels, else made that size (a JPEG stays one).
+  static Uint8List _smallerPicture(Uint8List bytes, Size size) {
+    final isJpeg = bytes.length > 2 && bytes[0] == 0xFF && bytes[1] == 0xD8;
+    final isPng = bytes.length > 4 && bytes[0] == 0x89 && bytes[1] == 0x50;
+    final decoded = im.decodeImage(bytes);
+    if (decoded == null) return bytes;
+    final tooBig =
+        decoded.width > size.width * _resizeSlack &&
+        decoded.height > size.height * _resizeSlack;
+    if (!tooBig && (isJpeg || isPng)) return bytes;
+    final fitted = tooBig
+        ? im.copyResize(
+            decoded,
+            width: size.width.ceil(),
+            height: size.height.ceil(),
+            interpolation: .average,
+          )
+        : decoded;
+    return isJpeg
+        ? im.encodeJpg(fitted, quality: smallerJpegQuality)
+        : im.encodePng(fitted);
+  }
+
+  /// Page [pageIndex] of [coreInfo] with only [strokes], [images], its typed
+  /// text ([withText]), its background picture ([withBackgroundImage]) and
+  /// its number ([withIndicator]), on nothing (no colour or pattern), as
+  /// pixels cut to where something is; null if nothing is.
+  static Future<_Layer?> _layer(
+    EditorCoreInfo coreInfo,
+    int pageIndex, {
+    required double pixelRatio,
+    List<Stroke> strokes = const [],
+    List<EditorImage> images = const [],
+    bool withText = false,
+    bool withBackgroundImage = false,
+    bool withIndicator = false,
+    bool lossy = false,
+  }) async {
+    final page = coreInfo.pages[pageIndex];
+    final layerPage = EditorPage(
+      size: page.size,
+      strokes: strokes,
+      images: images,
+      quill: withText ? page.quill.cloneForScreenshot() : null,
+      backgroundImage: withBackgroundImage ? page.backgroundImage : null,
+      pattern: coreInfo.patternOf(page).copyWith(pattern: .none),
+    );
+    final ui.Image screenshot;
+    try {
+      screenshot = await _screenshot(
+        coreInfo: coreInfo.copyWith(backgroundColor: Colors.transparent),
+        pageIndex: pageIndex,
+        page: layerPage,
+        pixelRatio: pixelRatio,
+        showPageIndicator: withIndicator,
+      );
+    } finally {
+      layerPage.disposeClonedData();
+    }
+    final bytes = (await screenshot.toByteData(format: .rawStraightRgba))!;
+    final width = screenshot.width, height = screenshot.height;
+    screenshot.dispose();
+    final cut = await Isolate.run(() => _cut(bytes, width, height, lossy));
+    if (cut == null) return null;
+    final (:pixels, :drawn) = cut;
+    return (
+      pixels: pixels,
+      rect: Rect.fromLTWH(
+        drawn.left * page.size.width / width,
+        drawn.top * page.size.height / height,
+        drawn.width * page.size.width / width,
+        drawn.height * page.size.height / height,
+      ),
+    );
+  }
+
+  /// [jpegs]' colour, see-through as its mask says. (A mask must be grey,
+  /// which JPEGs from `package:image` never are, so it's kept lossless.)
+  static PdfImage _withMask(PdfDocument document, _Jpegs jpegs) {
+    final color = PdfImage.jpeg(document, image: jpegs.color);
+    // The see-through part of an image that's black where it isn't; the
+    // black image itself is left out of the file.
+    final masked = PdfImage.fromImage(document, image: jpegs.mask)
+      ..inUse = false;
+    return color..params['/SMask'] = masked.params['/SMask']!;
+  }
+
+  /// The [width]×[height] RGBA [bytes] cut to where something is (as
+  /// [_Jpegs] if [lossy]), or null if nothing is.
+  static ({_Pixels pixels, _Area drawn})? _cut(
+    ByteData bytes,
+    int width,
+    int height,
+    bool lossy,
+  ) {
+    final whole = im.Image.fromBytes(
+      width: width,
+      height: height,
+      bytes: bytes.buffer,
+      order: im.ChannelOrder.rgba,
+    );
+    final drawn = _drawnArea(whole);
+    if (drawn == null) return null;
+    final image = im.copyCrop(
+      whole,
+      x: drawn.left,
+      y: drawn.top,
+      width: drawn.width,
+      height: drawn.height,
+    );
+    if (!lossy) return (pixels: (image: image, jpegs: null), drawn: drawn);
+    // Where nothing is, the colour of what is, so the JPEG doesn't smear
+    // a dark fringe round the strokes.
+    var r = 0, g = 0, b = 0, count = 0;
+    for (final pixel in image) {
+      if (pixel.a == 0) continue;
+      r += pixel.r.toInt();
+      g += pixel.g.toInt();
+      b += pixel.b.toInt();
+      count++;
+    }
+    final color = im.Image(width: image.width, height: image.height);
+    final mask = im.Image(
+      width: image.width,
+      height: image.height,
+      numChannels: 4,
+    );
+    for (final pixel in image) {
+      final a = pixel.a.toInt();
+      if (a == 0) {
+        color.setPixelRgb(pixel.x, pixel.y, r ~/ count, g ~/ count, b ~/ count);
+      } else {
+        color.setPixelRgb(pixel.x, pixel.y, pixel.r, pixel.g, pixel.b);
+      }
+      mask.setPixelRgba(pixel.x, pixel.y, 0, 0, 0, a);
+    }
+    return (
+      pixels: (
+        image: null,
+        jpegs: (
+          color: im.encodeJpg(color, quality: smallerJpegQuality),
+          mask: mask,
+        ),
+      ),
+      drawn: drawn,
+    );
+  }
+
+  /// The pixels of [image] that aren't see-through, or null if none.
+  static _Area? _drawnArea(im.Image image) {
+    var left = image.width, top = image.height, right = -1, bottom = -1;
+    for (final pixel in image) {
+      if (pixel.a == 0) continue;
+      if (pixel.x < left) left = pixel.x;
+      if (pixel.x > right) right = pixel.x;
+      if (pixel.y < top) top = pixel.y;
+      if (pixel.y > bottom) bottom = pixel.y;
+    }
+    if (right < 0) return null;
+    return (
+      left: left,
+      top: top,
+      width: right - left + 1,
+      height: bottom - top + 1,
+    );
+  }
+
+  /// [background]'s colour and pattern on a page of [pageSize], as shapes.
+  static void _paintBackground(
+    PdfGraphics graphics,
+    Size pageSize,
+    CanvasBackgroundPainter background,
+    PdfColor backgroundColor,
+  ) {
+    graphics
+      ..setFillColor(backgroundColor)
+      ..drawRect(0, 0, pageSize.width, pageSize.height)
+      ..fillPath();
+    double y(double onPage) => pageSize.height - onPage;
+    graphics.saveContext();
+    // The pattern stays on the page, as on screen.
+    graphics
+      ..drawRect(0, 0, pageSize.width, pageSize.height)
+      ..clipPath();
+    for (final (:element, :color, :width) in background.styledElements(
+      pageSize,
+    )) {
+      final pdfColor = PdfColor.fromInt(color.toARGB32())
+          .flatten(background: backgroundColor);
+      if (element.isLine) {
+        graphics
+          ..setStrokeColor(pdfColor)
+          ..setLineWidth(width)
+          ..moveTo(element.start.dx, y(element.start.dy))
+          ..lineTo(element.end.dx, y(element.end.dy))
+          ..strokePath();
+      } else {
+        final radius = CanvasBackgroundPainter.dotRadius(width);
+        graphics
+          ..setFillColor(pdfColor)
+          ..drawEllipse(element.start.dx, y(element.start.dy), radius, radius)
+          ..fillPath();
+      }
+    }
+    graphics.restoreContext();
+  }
+
+  /// [page]'s highlighter strokes as shapes: each colour see-through and
+  /// darkening what's under it, overlaps of a colour not darker (as on
+  /// screen, see [CanvasPainter]).
+  static void _paintHighlighter(PdfGraphics graphics, EditorPage page) {
+    final byColor = <int, List<Stroke>>{};
+    for (final stroke in page.strokes) {
+      if (stroke.toolId != .highlighter) continue;
+      (byColor[stroke.color.withValues(alpha: 1).toARGB32()] ??= []).add(
+        stroke,
+      );
+    }
+    for (final MapEntry(key: color, value: strokes) in byColor.entries) {
+      graphics
+        ..saveContext()
+        ..setGraphicState(
+          const PdfGraphicState(
+            fillOpacity: Highlighter.alpha / 255,
+            blendMode: .darken,
+          ),
+        )
+        ..setFillColor(PdfColor.fromInt(color));
+      for (final stroke in strokes) {
+        graphics.drawShape(stroke.toSvgPath(sameWinding: true));
+      }
+      graphics
+        ..fillPath()
+        ..restoreContext();
+    }
+  }
+
+  /// [page]'s strokes other than highlighter and pencil, as shapes.
+  static void _paintPens(
+    PdfGraphics pdfGraphics,
+    EditorPage page,
+    PdfColor backgroundColor,
+  ) {
+    final pageSize = page.size;
+    final strokes = page.strokes.where(
+      (stroke) => !shouldRasterizeStroke(stroke),
+    );
+    for (final stroke in strokes) {
+      final strokeColor = PdfColor.fromInt(stroke.color.toARGB32())
+          .flatten(background: backgroundColor);
+
+      /// Whether we need to fill the shape, or draw its stroke
+      final bool shouldFillShape;
+      if (stroke is CircleStroke) {
+        shouldFillShape = false;
+        pdfGraphics.drawEllipse(
+          stroke.center.dx,
+          pageSize.height - stroke.center.dy,
+          stroke.radius,
+          stroke.radius,
+          clockwise: false,
+        );
+      } else if (stroke is RectangleStroke) {
+        shouldFillShape = false;
+        final strokeSize = stroke.options.size;
+        pdfGraphics.drawRRect(
+          stroke.rect.left,
+          pageSize.height - stroke.rect.bottom,
+          stroke.rect.width,
+          stroke.rect.height,
+          strokeSize / 4,
+          strokeSize / 4,
+        );
+      } else {
+        shouldFillShape = true;
+        pdfGraphics.drawShape(stroke.toSvgPath());
+      }
+
+      if (shouldFillShape) {
+        // fill
+        pdfGraphics.setFillColor(strokeColor);
+        pdfGraphics.fillPath();
+      } else {
+        // stroke
+        pdfGraphics.setStrokeColor(strokeColor);
+        pdfGraphics.setLineWidth(stroke.options.size);
+        pdfGraphics.strokePath();
+      }
+    }
   }
 
   /// Returns a screenshot of the page at [pageIndex] in [coreInfo].
@@ -206,7 +626,31 @@ abstract class EditorExporter {
     final page = coreInfo.pages[pageIndex].cloneForRasterization(
       rasterizeAllStrokes: rasterizeAllStrokes,
     );
+    try {
+      return await _screenshot(
+        coreInfo: coreInfo,
+        pageIndex: pageIndex,
+        page: page,
+        targetSize: targetSize,
+        cropHeight: cropHeight,
+        pixelRatio: pixelRatio,
+      );
+    } finally {
+      page.disposeClonedData();
+    }
+  }
 
+  /// [page] drawn as page [pageIndex] of [coreInfo]. The caller disposes
+  /// [page] and the returned image.
+  static Future<ui.Image> _screenshot({
+    required EditorCoreInfo coreInfo,
+    required int pageIndex,
+    required EditorPage page,
+    Size? targetSize,
+    double? cropHeight,
+    required double pixelRatio,
+    bool? showPageIndicator,
+  }) async {
     final imagesToLoad = [
       ?page.backgroundImage,
       ...page.images,
@@ -226,6 +670,7 @@ abstract class EditorExporter {
             pageIndex: pageIndex,
             height: cropHeight,
             coreInfo: coreInfo,
+            showPageIndicator: showPageIndicator,
           ),
         ),
         pixelRatio: pixelRatio,
@@ -234,10 +679,29 @@ abstract class EditorExporter {
       );
     } finally {
       for (final image in imagesToLoad) unawaited(image.loadOut());
-      page.disposeClonedData();
     }
   }
 }
+
+/// What of a page goes in a PDF other than as shapes (see
+/// [EditorExporter.generatePdf]).
+typedef _PageParts = ({_Layer? under, List<_Picture> pictures, _Layer? pencil});
+
+/// Pixels to put at [rect] on the page.
+typedef _Layer = ({_Pixels pixels, Rect rect});
+
+/// Pixels as an image, or as JPEGs to keep them small.
+typedef _Pixels = ({im.Image? image, _Jpegs? jpegs});
+
+/// A picture as a JPEG of its colours and, in [im.Image]'s alpha, how
+/// see-through it is.
+typedef _Jpegs = ({Uint8List color, im.Image mask});
+
+/// Part of a picture, in its pixels.
+typedef _Area = ({int left, int top, int width, int height});
+
+/// A picture's own file, to put at [rect] turned by [rotation].
+typedef _Picture = ({pw.Widget widget, Rect rect, double rotation});
 
 /// Applies a consistent theme to its [child] so that exports
 /// look the same regardless of the user's current theme or device.

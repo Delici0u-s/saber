@@ -1,0 +1,268 @@
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as im;
+import 'package:material_ui/material_ui.dart';
+import 'package:pdf/pdf.dart';
+import 'package:perfect_freehand/perfect_freehand.dart';
+import 'package:saber/components/canvas/_asset_cache.dart';
+import 'package:saber/components/canvas/_stroke.dart';
+import 'package:saber/components/canvas/image/editor_image.dart';
+import 'package:saber/components/canvas/pencil_shader.dart';
+import 'package:saber/data/editor/editor_core_info.dart';
+import 'package:saber/data/editor/editor_exporter.dart';
+import 'package:saber/data/editor/page.dart';
+import 'package:saber/data/file_manager/file_manager.dart';
+import 'package:saber/data/flavor_config.dart';
+import 'package:saber/data/prefs.dart';
+import 'package:saber/data/tools/stroke_properties.dart';
+import 'package:saber/i18n/strings.g.dart';
+import 'package:sbn/canvas_background_pattern.dart';
+import 'package:sbn/has_size.dart';
+import 'package:sbn/tool_id.dart';
+
+import 'utils/test_mock_channel_handlers.dart';
+
+void main() {
+  FlavorConfig.setup();
+  const pageSize = EditorPage.defaultSize;
+
+  late BuildContext context;
+  setUpAll(() async {
+    setupMockPathProvider();
+    await FileManager.init(shouldWatchRootDirectory: false);
+    await PencilShader.init();
+    StrokeOptionsExtension.setDefaults();
+    FileManager.shouldUseRawFilePath = true;
+  });
+
+  Future<void> setUp(WidgetTester tester) async {
+    await tester.pumpWidget(
+      TranslationProvider(
+        child: MaterialApp(
+          home: Builder(
+            builder: (c) {
+              context = c;
+              return const SizedBox();
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// [note] exported, with the images it holds.
+  Future<List<PdfImage>> imagesOf(
+    WidgetTester tester,
+    EditorCoreInfo note, {
+    bool best = false,
+  }) async {
+    stows.pdfBestQuality.value = best;
+    addTearDown(() => stows.pdfBestQuality.value = false);
+    return (await tester.runAsync(() async {
+      final pdf = await EditorExporter.generatePdf(note, context);
+      await pdf.save();
+      return pdf.document.objects.whereType<PdfImage>().toList();
+    }))!;
+  }
+
+  Stroke stroke(ToolId tool, Iterable<Offset> points, {double size = 6}) {
+    final stroke = Stroke(
+      color: Colors.black,
+      pressureEnabled: false,
+      options: StrokeOptions(size: size),
+      pageIndex: 0,
+      page: const HasSize(pageSize),
+      toolId: tool,
+    );
+    for (final point in points) {
+      stroke.addPoint(point);
+    }
+    return stroke;
+  }
+
+  final squiggle = [
+    for (var i = 0; i < 20; i++) Offset(100 + i * 10.0, 200 + 30 * sin(i / 2)),
+  ];
+
+  /// A noisy (so it doesn't compress away) JPEG [width] by [height].
+  Uint8List jpeg(int width, int height) {
+    final image = im.Image(width: width, height: height);
+    final random = Random(1);
+    for (final pixel in image) {
+      pixel
+        ..r = random.nextInt(256)
+        ..g = random.nextInt(256)
+        ..b = random.nextInt(256);
+    }
+    return im.encodeJpg(image);
+  }
+
+  EditorImage picture(Uint8List bytes, Size natural, Rect at) => PngEditorImage(
+    id: 1,
+    extension: '.jpg',
+    imageProvider: MemoryImage(bytes),
+    pageIndex: 0,
+    pageSize: pageSize,
+    onMoveImage: null,
+    onDeleteImage: null,
+    onMiscChange: null,
+    assetCache: AssetCache(),
+    dstRect: at,
+    naturalSize: natural,
+  );
+
+  EditorCoreInfo noteWith({
+    List<Stroke> strokes = const [],
+    List<EditorImage> images = const [],
+    CanvasBackgroundPattern pattern = .grid,
+  }) => EditorCoreInfo(filePath: '/pdf_export')
+    ..backgroundPattern = pattern
+    ..pages.addAll([
+      EditorPage(strokes: [...strokes], images: [...images]),
+      // The empty last page, which isn't exported.
+      EditorPage(),
+    ]);
+
+  for (final pattern in CanvasBackgroundPattern.values) {
+    testWidgets('$pattern, pens and highlighter as shapes', (tester) async {
+      await setUp(tester);
+      final note = noteWith(
+        pattern: pattern,
+        strokes: [
+          stroke(.fountainPen, squiggle),
+          stroke(.ballpointPen, squiggle.map((p) => p.translate(0, 100))),
+          stroke(.highlighter, squiggle.map((p) => p.translate(0, 200))),
+          stroke(.highlighter, squiggle.map((p) => p.translate(5, 205))),
+        ],
+      );
+      expect(await imagesOf(tester, note), isEmpty);
+    });
+  }
+
+  testWidgets('pencil as pixels only where it is', (tester) async {
+    await setUp(tester);
+    final pencil = stroke(.pencil, squiggle);
+    final bounds = pencil.lowQualityPath.getBounds();
+    final note = noteWith(strokes: [pencil]);
+
+    for (final best in [false, true]) {
+      final ratio = best
+          ? EditorExporter.bestPixelRatio
+          : EditorExporter.smallerPixelRatio;
+      final images = await imagesOf(tester, note, best: best);
+      // A JPEG or a lossless image, with its mask.
+      final shown = [
+        for (final image in images)
+          if (image.inUse && image.params['/SMask'] != null) image,
+      ];
+      expect(shown, hasLength(1), reason: 'best: $best');
+      final image = shown.single;
+      expect(image.width, lessThan(pageSize.width * ratio / 2));
+      expect(image.width, greaterThanOrEqualTo(bounds.width * ratio * 0.9));
+      expect(
+        image.params['/Filter'].toString(),
+        best ? isNot(contains('DCT')) : contains('DCT'),
+        reason: 'best: $best',
+      );
+    }
+  });
+
+  testWidgets('a JPEG made smaller, or kept as it is for best quality', (
+    tester,
+  ) async {
+    await setUp(tester);
+    const natural = Size(2400, 1800);
+    const at = Rect.fromLTWH(100, 100, 300, 225);
+    final bytes = jpeg(natural.width.toInt(), natural.height.toInt());
+    final note = noteWith(images: [picture(bytes, natural, at)]);
+
+    final smaller = await imagesOf(tester, note);
+    expect(
+      smaller.single.width,
+      (at.width * EditorExporter.smallerPixelRatio).ceil(),
+    );
+    expect(smaller.single.params['/Filter'].toString(), contains('DCT'));
+
+    final best = await imagesOf(tester, note, best: true);
+    expect(best.single.width, natural.width);
+    expect(best.single.params['/Filter'].toString(), contains('DCT'));
+  });
+
+  testWidgets('a picture with no more pixels than needed, as it is', (
+    tester,
+  ) async {
+    await setUp(tester);
+    const at = Rect.fromLTWH(100, 100, 300, 225);
+    final natural = at.size * EditorExporter.smallerPixelRatio;
+    final bytes = jpeg(natural.width.toInt(), natural.height.toInt());
+    final images = await imagesOf(
+      tester,
+      noteWith(images: [picture(bytes, natural, at)]),
+    );
+    expect(images.single.width, natural.width);
+  });
+
+  testWidgets('a turned picture is still its own file', (tester) async {
+    await setUp(tester);
+    const natural = Size(300, 200);
+    final image = picture(
+      jpeg(300, 200),
+      natural,
+      const Rect.fromLTWH(200, 300, 300, 200),
+    )..rotation = 0.4;
+    final images = await imagesOf(tester, noteWith(images: [image]));
+    expect(images.single.width, natural.width);
+  });
+
+  testWidgets('many pages, each with only what it has', (tester) async {
+    await setUp(tester);
+    final note = EditorCoreInfo(filePath: '/pdf_export_many')
+      ..pages.addAll([
+        for (var i = 0; i < 12; i++)
+          EditorPage(
+            strokes: [stroke(i.isEven ? .fountainPen : .pencil, squiggle)],
+          ),
+      ]);
+    final images = await imagesOf(tester, note, best: true);
+    // Only the pencil pages have pixels.
+    expect(
+      images.where((i) => i.inUse && i.params['/SMask'] != null),
+      hasLength(6),
+    );
+  });
+
+  test('highlighter outlines all go the same way round', () {
+    // A loop: its outline pieces turn both ways unless made the same.
+    final loop = [
+      for (var i = 0; i <= 40; i++)
+        Offset(300 + 80 * cos(i / 3), 300 + 80 * sin(i / 3)),
+    ];
+    final highlight = Stroke(
+      color: Colors.yellow,
+      pressureEnabled: false,
+      options: StrokeOptions(size: 20),
+      pageIndex: 0,
+      page: const HasSize(pageSize),
+      toolId: .highlighter,
+    );
+    loop.forEach(highlight.addPoint);
+    final path = highlight.toSvgPath(sameWinding: true);
+    final turns = <bool>{};
+    for (final outline in path.split('M').where((p) => p.trim().isNotEmpty)) {
+      final points = [
+        for (final pair in outline.trim().split('L'))
+          if (pair.trim().split(' ') case [final x, final y])
+            Offset(double.parse(x), double.parse(y)),
+      ];
+      var area = 0.0;
+      for (var i = 0; i < points.length; i++) {
+        final a = points[i], b = points[(i + 1) % points.length];
+        area += a.dx * b.dy - b.dx * a.dy;
+      }
+      if (area != 0) turns.add(area > 0);
+    }
+    expect(turns, hasLength(1));
+  });
+}
