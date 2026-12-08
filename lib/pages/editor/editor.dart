@@ -45,7 +45,6 @@ import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/editor/pattern_layout.dart';
 import 'package:saber/data/editor/selection_transform.dart';
 import 'package:saber/data/editor/shape_handles.dart';
-import 'package:saber/data/extensions/change_notifier_extensions.dart';
 import 'package:saber/data/extensions/matrix4_extensions.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/nextcloud/saber_syncer.dart';
@@ -795,9 +794,6 @@ class EditorState extends State<Editor> {
       return false;
     }
 
-    CanvasImage.activeListener
-        .notifyListenersPlease(); // un-select active image
-
     _lastSeenPointerCountTimer?.cancel();
     if (lastSeenPointerCount >= 2) {
       // was a zoom gesture, ignore
@@ -837,6 +833,28 @@ class EditorState extends State<Editor> {
 
   static const changePageThreshold = 50.0;
 
+  /// [offset] cut short so [bounds] moved by it keeps some of itself on a
+  /// page of [pageSize] (see [CanvasImage.keptOnPage]), but free to go past
+  /// the top or bottom if there's a page above ([pageAbove]) or below
+  /// ([pageBelow]) to go onto.
+  @visibleForTesting
+  static Offset keptOnPage(
+    Rect bounds,
+    Offset offset,
+    Size pageSize, {
+    required bool pageAbove,
+    required bool pageBelow,
+  }) {
+    final moved = bounds.shift(offset);
+    final kept = CanvasImage.keptOnPage(moved, pageSize);
+    final freeUp = pageAbove && moved.top < kept.top;
+    final freeDown = pageBelow && moved.top > kept.top;
+    return Offset(
+      kept.left - bounds.left,
+      freeUp || freeDown ? offset.dy : kept.top - bounds.top,
+    );
+  }
+
   /// Outlines the eraser on [page] at [center], or hides it if null.
   void _setEraserOutline(EditorPage page, Offset? center) {
     page.eraserOutline = center == null
@@ -872,7 +890,13 @@ class EditorState extends State<Editor> {
         ? ruler.snapFor(details.focalPoint)
         : null;
     final position = page.renderBox!.globalToLocal(
-      _alongRuler(details.focalPoint, page),
+      currentTool is Select
+          // What's grabbed is where it was pressed (see
+          // [CanvasGestureDetectorState.pressPosition]): e.g. the middle of
+          // a selection too small to grab past its handles.
+          ? _canvasGestureDetectorKey.currentState?.pressPosition ??
+                details.focalPoint
+          : _alongRuler(details.focalPoint, page),
     );
     history.canRedo = false;
 
@@ -1002,6 +1026,19 @@ class EditorState extends State<Editor> {
         final selected =
             select.selectResult.box?.rect ??
             select.selectResult.path.getBounds();
+        // Some of it stays on the page, unless it's going onto another.
+        offset = keptOnPage(
+          // What's selected, not its box's margin.
+          SelectionBox.boundsOf(
+                select.selectResult.strokes,
+                select.selectResult.images,
+              ) ??
+              selected,
+          offset,
+          page.size,
+          pageAbove: select.selectResult.pageIndex > 0,
+          pageBelow: select.selectResult.pageIndex < coreInfo.pages.length - 1,
+        );
         final selectionY = selected.center.dy + offset.dy;
         if (selectionY > page.size.height + changePageThreshold / 2) {
           // Selection is dragged past the bottom of the original page
@@ -1431,6 +1468,52 @@ class EditorState extends State<Editor> {
   }
 
   /// What the selection can be divided as (see [Divisible]), if it can.
+  /// Makes [image] [page]'s background, the one before going back to being
+  /// a picture on it.
+  void _setAsBackground(EditorPage page, EditorImage image) {
+    setState(() {
+      if (page.backgroundImage case final previous?) page.images.add(previous);
+      page.images.remove(image);
+      page.backgroundImage = image;
+      // The background isn't moved as a selection.
+      if (currentTool case final Select select
+          when select.selectResult.images.contains(image)) {
+        select.unselect();
+      }
+    });
+    autosaveAfterDelay();
+  }
+
+  /// Opens the options of the selected picture (see
+  /// [CanvasImage.showOptions]), if that's all that's selected; null if
+  /// not.
+  VoidCallback? get _selectedImageOptions {
+    final select = currentTool;
+    if (select is! Select || !select.doneSelecting) return null;
+    final result = select.selectResult;
+    if (result.strokes.isNotEmpty || result.images.length != 1) return null;
+    final image = result.images.single;
+    final page = coreInfo.pages[result.pageIndex];
+    return () async {
+      await CanvasImage.showOptions(
+        context,
+        filePath: coreInfo.filePath,
+        image: image,
+        redraw: () => setState(() {}),
+        setAsBackground: (image) => _setAsBackground(page, image),
+      );
+      if (!mounted || !identical(select.selectResult, result)) return;
+      // e.g. cropped or deleted there.
+      setState(() {
+        if (page.images.contains(image)) {
+          _fitSelectionBox(select);
+        } else {
+          select.unselect();
+        }
+      });
+    };
+  }
+
   Divisible? get _divisibleSelection {
     if (currentTool case final Select select when select.doneSelecting) {
       return Divisible.of(
@@ -3228,6 +3311,7 @@ class EditorState extends State<Editor> {
           finishSelectionThickness: _finishSelectionThickness,
           duplicateSelection: () => _selectionOwner._duplicateSelection(),
           deleteSelection: () => _selectionOwner._deleteSelection(),
+          selectedImageOptions: _selectionOwner._selectedImageOptions,
           selectionAdditions: SelectionAdditions(
             divisible: _selectionOwner._divisibleSelection,
             previewDivide: _selectionOwner._selectionAdditions.previewDivide,
@@ -3609,20 +3693,7 @@ class EditorState extends State<Editor> {
         if (selectResult.pageIndex != pageIndex) return null;
         return selectResult;
       }(),
-      setAsBackground: (EditorImage image) {
-        if (page.backgroundImage != null) {
-          // restore previous background image as normal image
-          page.images.add(page.backgroundImage!);
-        }
-        page.images.remove(image);
-        page.backgroundImage = image;
-
-        CanvasImage.activeListener
-            .notifyListenersPlease(); // un-select active image
-
-        autosaveAfterDelay();
-        setState(() {});
-      },
+      setAsBackground: (image) => _setAsBackground(page, image),
       currentTool: currentTool,
       currentScale: _transformationController.value.approxScale,
       overlay: zoomWindow.visible && zoomWindow.pageIndex == pageIndex

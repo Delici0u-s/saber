@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/canvas/canvas_image.dart';
 import 'package:saber/components/canvas/image/editor_image.dart';
 import 'package:saber/components/canvas/interactive_canvas.dart';
+import 'package:saber/data/editor/selection_transform.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/flavor_config.dart';
 import 'package:saber/data/tools/select_box.dart';
@@ -65,8 +66,7 @@ void main() {
 
       // Pictures are moved with the selection tool.
       state.currentTool = SelectBox.currentSelect;
-      // A picture near the bottom of the first page, picked up as when it's
-      // just been added.
+      // A picture near the bottom of the first page.
       final picture = SvgEditorImage(
         id: state.coreInfo.nextImageId++,
         assetCache: state.coreInfo.assetCache,
@@ -80,7 +80,6 @@ void main() {
         onDeleteImage: state.onDeleteImage,
         onMiscChange: null,
       );
-      picture.newImage = true;
       picture.dstRect =
           Offset(
             first.size.width / 2 - size.width / 2,
@@ -101,21 +100,41 @@ void main() {
           .renderBox!
           .localToGlobal(picture.dstRect.center);
 
-      /// Picks the picture up (not selecting it, which moves it as a
-      /// selection), as when it's just been added.
+      /// Selects the picture by tapping it (unless it is already), to drag
+      /// it as a selection.
       Future<void> pickUp() async {
+        // Only if not selected: test taps all have the same time stamp, so
+        // a second would be a double tap, which switches to erasing.
+        final selection = SelectBox.currentSelect;
+        if (!selection.doneSelecting ||
+            selection.selectResult.images.singleOrNull != picture ||
+            selection.selectResult.pageIndex != picture.pageIndex) {
+          selection.unselect();
+          await tester.tapAt(middleOnScreen());
+          await tester.pumpAndSettle();
+        }
+        expect(SelectBox.currentSelect.selectResult.images, [picture]);
+      }
+
+      /// Where to drag the selected picture from: its middle, or its move
+      /// handle if it's too small on screen to grab inside.
+      Offset grabOnScreen() {
         final page = state.coreInfo.pages[picture.pageIndex];
-        page.images.remove(picture);
-        tester.element(find.byType(Editor)).markNeedsBuild();
-        await tester.pump();
-        picture.newImage = true;
-        page.images.add(picture);
-        tester.element(find.byType(Editor)).markNeedsBuild();
-        await tester.pumpAndSettle();
+        final box = SelectBox.currentSelect.selectResult.box!;
+        // The box is a margin of screen pixels around the picture.
+        final pixel =
+            (box.rect.width - picture.dstRect.width) / 2 / SelectionBox.margin;
+        final onScreen = box.copyWith(pixel: pixel);
+        final middle = picture.dstRect.center;
+        return page.renderBox!.localToGlobal(
+          onScreen.handleAt(middle) == null
+              ? middle
+              : onScreen.handlePosition(SelectionHandle.move),
+        );
       }
 
       Future<void> drag(Offset by) async {
-        final from = middleOnScreen();
+        final from = grabOnScreen();
         final gesture = await tester.startGesture(from);
         for (var t = 1; t <= 10; t++) {
           await gesture.moveTo(from + by * (t / 10));
@@ -125,11 +144,41 @@ void main() {
         await tester.pumpAndSettle();
       }
 
+      await pickUp();
+      // One set of handles, the selection's: the picture has none.
+      expect(
+        find.descendant(
+          of: find.byType(CanvasImage),
+          matching: find.byType(MouseRegion),
+        ),
+        findsNothing,
+      );
+      // Its options, from the selection bar or a long press.
+      Future<void> close() async {
+        Navigator.of(tester.element(find.text(t.editor.imageOptions.title)))
+            .pop();
+        await tester.pumpAndSettle();
+      }
+
+      final options = find.byTooltip(t.editor.imageOptions.title);
+      expect(options, findsOneWidget);
+      await tester.tap(options);
+      await tester.pumpAndSettle();
+      expect(find.text(t.editor.imageOptions.title), findsOneWidget);
+      await close();
+      await tester.longPressAt(middleOnScreen());
+      await tester.pumpAndSettle();
+      expect(find.text(t.editor.imageOptions.title), findsOneWidget);
+      await close();
+      expect(find.text(t.editor.imageOptions.title), findsNothing);
+
       // A drag that leaves its middle on the page: still on it.
+      await pickUp();
       await drag(const Offset(0, -3 * kPanSlop));
       expect(picture.pageIndex, 0);
       expect(picture.dstRect.top, lessThan(start.top));
       final beforeDrop = picture.dstRect;
+      await pickUp();
 
       // Dragged until its middle is past the bottom: onto the next page,
       // where it was dropped on screen.

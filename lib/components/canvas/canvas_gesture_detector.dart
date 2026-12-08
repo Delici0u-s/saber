@@ -578,7 +578,14 @@ class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
   ({Offset position, Duration downTime, Duration time, PointerDeviceKind kind})?
   _lastTap;
 
+  /// Where (globally) the last pointer went down: a gesture only starts
+  /// once it has moved a little, but what it's for (e.g. a selection's
+  /// handle) is where it was pressed.
+  Offset? get pressPosition => _pressPosition;
+  Offset? _pressPosition;
+
   void _trackTap(PointerEvent event) {
+    if (event is PointerDownEvent) _pressPosition = event.position;
     switch (event) {
       case PointerDownEvent():
         // A second finger (e.g. pinching) isn't a tap.

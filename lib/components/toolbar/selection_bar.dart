@@ -25,6 +25,9 @@ class SelectionBar extends StatefulWidget {
   /// Dividing and repeating the selection.
   final SelectionAdditions additions;
 
+  /// Opens the selected picture's options, if a picture alone is selected.
+  final VoidCallback? imageOptions;
+
   const new({
     super.key,
     required this.duplicateSelection,
@@ -32,6 +35,7 @@ class SelectionBar extends StatefulWidget {
     required this.changeThickness,
     required this.finishThickness,
     required this.additions,
+    this.imageOptions,
   });
 
   @override
@@ -184,6 +188,13 @@ class _SelectionBarState extends State<SelectionBar> {
     );
     final children = switch (_adding) {
       null => [
+        if (widget.imageOptions case final imageOptions?)
+          IconButton(
+            onPressed: imageOptions,
+            style: buttonStyle,
+            tooltip: t.editor.imageOptions.title,
+            icon: const Icon(Icons.tune),
+          ),
         IconButton(
           onPressed: widget.duplicateSelection,
           style: buttonStyle,
