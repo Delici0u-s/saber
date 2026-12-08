@@ -105,6 +105,9 @@ class PatternLayout {
   /// How much − and + change a length in mm in the menus.
   static const mmStep = 0.5;
 
+  /// How much dragging across a length in mm changes it in the menus.
+  static const mmFineStep = 0.1;
+
   /// The spacing for a note whose whole-unit spacing is [lineHeight].
   double spacingFor(int lineHeight) => spacing ?? lineHeight.toDouble();
 

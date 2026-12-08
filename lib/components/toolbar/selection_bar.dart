@@ -396,6 +396,7 @@ class _SelectionBarState extends State<SelectionBar> {
           suffix: t.editor.rulerOptions.mm,
           value: _repeat.gapMm,
           step: PatternLayout.mmStep,
+          fineStep: PatternLayout.mmFineStep,
           min: 0,
           decimals: 1,
           onChanged: (gapMm) => _setRepeat((

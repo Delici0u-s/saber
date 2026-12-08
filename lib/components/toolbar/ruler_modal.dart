@@ -128,6 +128,7 @@ class _MarkSpacingField extends StatelessWidget {
       suffix: t.editor.rulerOptions.mm,
       value: mm,
       step: PatternLayout.mmStep,
+      fineStep: PatternLayout.mmFineStep,
       min: PatternLayout.mmStep,
       decimals: 1,
       onChanged: (mm) => stows.rulerMarkSpacingMm.value = mm,

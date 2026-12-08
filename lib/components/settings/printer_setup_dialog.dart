@@ -60,6 +60,7 @@ class _PrinterSetupDialogState extends State<PrinterSetupDialog> {
         label: label,
         suffix: t.editor.rulerOptions.mm,
         step: PatternLayout.mmStep,
+        fineStep: PatternLayout.mmFineStep,
         min: 0,
         value: value,
         onChanged: (value) {

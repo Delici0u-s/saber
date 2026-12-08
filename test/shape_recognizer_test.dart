@@ -189,6 +189,28 @@ void main() {
     });
 
     _everyWay(
+      'a circle stopping a tenth short of its start',
+      _regular(64).take(59).toList(),
+      (shape, size, turn) => expect(shape, isA<EllipseShape>()),
+    );
+
+    _everyWay(
+      'a circle drawn on past its start',
+      _regular(64),
+      closed: true,
+      overshoot: 0.25,
+      (shape, size, turn) => expect(shape, isA<EllipseShape>()),
+    );
+
+    _everyWay(
+      'a square drawn on past its start',
+      _regular(4),
+      closed: true,
+      overshoot: 0.2,
+      (shape, size, turn) => expect(_corners(shape), 4),
+    );
+
+    _everyWay(
       'an ellipse',
       [for (final p in _regular(64)) Offset(p.dx, p.dy * 0.5)],
       closed: true,

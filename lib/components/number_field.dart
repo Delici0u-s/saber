@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 /// set when what's typed is a number.
 ///
 /// With a [step], it can also be changed without the keyboard: with its
-/// − and + buttons, or by dragging across it sideways (a step per
+/// − and + buttons, or by dragging across it sideways (a [fineStep] per
 /// [NumberStepping.dragPerStep]).
 class NumberField extends StatefulWidget {
   const new({
@@ -17,6 +17,7 @@ class NumberField extends StatefulWidget {
     this.suffixIcon,
     this.decimals = defaultDecimals,
     this.step,
+    this.fineStep,
     this.min,
     this.max,
   });
@@ -32,6 +33,9 @@ class NumberField extends StatefulWidget {
 
   /// How much − and + (and dragging) change the value, or null for neither.
   final double? step;
+
+  /// How much dragging changes the value, if finer than [step].
+  final double? fineStep;
 
   /// The range − and + (and dragging) keep to.
   final double? min, max;
@@ -66,6 +70,7 @@ class _NumberFieldState extends State<NumberField> {
     final step? => NumberStepping(
       value: widget.value,
       step: step,
+      fineStep: widget.fineStep,
       min: widget.min,
       max: widget.max,
       onChanged: widget.onChanged,
@@ -125,6 +130,7 @@ class NumberStepper extends StatefulWidget {
     required this.value,
     required this.onChanged,
     required this.step,
+    this.fineStep,
     this.min,
     this.max,
     this.decimals = 0,
@@ -135,6 +141,9 @@ class NumberStepper extends StatefulWidget {
   final double value;
   final ValueChanged<double> onChanged;
   final double step;
+
+  /// How much dragging changes the value, if finer than [step].
+  final double? fineStep;
   final double? min, max;
   final int decimals;
   final String? suffix;
@@ -168,6 +177,7 @@ class _NumberStepperState extends State<NumberStepper> {
     final stepping = NumberStepping(
       value: widget.value,
       step: widget.step,
+      fineStep: widget.fineStep,
       min: widget.min,
       max: widget.max,
       onChanged: widget.onChanged,
@@ -237,22 +247,26 @@ class _NumberStepperState extends State<NumberStepper> {
 }
 
 /// Changing [value] by [step]s, within [min] and [max]: buttons, and
-/// dragging sideways.
+/// dragging sideways by [fineStep]s.
 class NumberStepping {
   const new({
     required this.value,
     required this.step,
     required this.onChanged,
+    double? fineStep,
     this.min,
     this.max,
-  });
+  }) : fineStep = fineStep ?? step;
 
-  final double value, step;
+  final double value, step, fineStep;
   final double? min, max;
   final ValueChanged<double> onChanged;
 
   /// How far a drag goes for a step, in logical pixels.
   static const dragPerStep = 12.0;
+
+  /// How close to a whole number the steps per unit must be to count as one.
+  static const _wholeTolerance = 1e-9;
 
   /// [value] within [min] and [max] (either may be missing).
   double clamp(double value) {
@@ -261,8 +275,27 @@ class NumberStepping {
     return value;
   }
 
-  /// [value] moved by [steps], onto a whole number of steps.
-  double stepped(int steps) => clamp(((value / step).round() + steps) * step);
+  /// [value] moved by [steps] of [by] (or [step]), onto a whole number of
+  /// them: the first step from between two goes to the next one that way.
+  double stepped(int steps, {double? by}) {
+    final size = by ?? step;
+    final at = value / size;
+    final count =
+        switch (steps.sign) {
+          1 => (at + _wholeTolerance).floor(),
+          -1 => (at - _wholeTolerance).ceil(),
+          _ => at.round(),
+        } +
+        steps;
+    // Divided by a whole number of steps per unit where there is one, so
+    // e.g. 0.1 steps give 1.4 and not 1.4000000000000001.
+    final perUnit = 1 / size;
+    return clamp(
+      (perUnit - perUnit.round()).abs() < _wholeTolerance
+          ? count / perUnit.round()
+          : count * size,
+    );
+  }
 
   /// A − (for [direction] -1) or + button.
   Widget button(BuildContext context, int direction) {
@@ -346,15 +379,16 @@ class _DragToStepState extends State<_DragToStep> {
                   ((details.globalPosition.dx - start.x) /
                           NumberStepping.dragPerStep)
                       .truncate();
+              final stepping = widget.stepping;
               final value = NumberStepping(
                 value: start.value,
-                step: widget.stepping.step,
-                min: widget.stepping.min,
-                max: widget.stepping.max,
-                onChanged: widget.stepping.onChanged,
-              ).stepped(steps);
-              if (steps != 0 && value != widget.stepping.value) {
-                widget.stepping.onChanged(value);
+                step: stepping.step,
+                min: stepping.min,
+                max: stepping.max,
+                onChanged: stepping.onChanged,
+              ).stepped(steps, by: stepping.fineStep);
+              if (steps != 0 && value != stepping.value) {
+                stepping.onChanged(value);
               }
             },
       onHorizontalDragEnd: (_) => _start = null,

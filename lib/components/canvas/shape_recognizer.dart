@@ -40,9 +40,9 @@ abstract final class ShapeRecognizer {
   /// teardrop's point.
   static const maxEllipseCorner = 60 * pi / 180;
 
-  /// The ends of a closed stroke are closer than this share of the
-  /// diagonal.
-  static const closedGap = 0.2;
+  /// A closed stroke comes back closer than this share of the diagonal to
+  /// where it started (its end may stop short or go on past it).
+  static const closedGap = 0.25;
 
   /// A shape is kept only if the ink is, on average, closer to it than
   /// this share of the diagonal.
@@ -113,32 +113,40 @@ abstract final class ShapeRecognizer {
       _length(points) / maxResampled,
     );
 
+    // Where it comes back closest to its start, after the far side.
+    var far = 0;
+    for (var i = 1; i < points.length; i++) {
+      if ((points[i] - points.first).distance >
+          (points[far] - points.first).distance) {
+        far = i;
+      }
+    }
+    var back = points.length - 1;
+    for (var i = far; i < points.length; i++) {
+      if ((points[i] - points.first).distance <
+          (points[back] - points.first).distance) {
+        back = i;
+      }
+    }
     final closed =
-        (points.first - points.last).distance < closedGap * diagonal &&
-        _length(points) > 2 * diagonal;
-    return closed
-        ? _closed(points, spacing, diagonal, tidy)
-        : _open(points, spacing, diagonal, tidy);
+        (points[back] - points.first).distance < closedGap * diagonal;
+    // A stroke there and back again is no closed shape, but may be open one.
+    return (closed ? _closed(points, back, spacing, diagonal, tidy) : null) ??
+        _open(points, spacing, diagonal, tidy);
   }
 
   // Closed shapes.
 
+  /// The closed shape [points] were drawn as, cut off at [end] where they
+  /// came back to the start.
   static StrokeShape? _closed(
     List<Offset> points,
+    int end,
     double spacing,
     double diagonal,
     bool tidy,
   ) {
-    // Cut off where the end went past the start, then join the ends.
-    final tailStart = points.length * 3 ~/ 4;
-    var cut = points.length - 1;
-    for (var i = tailStart; i < points.length; i++) {
-      if ((points[i] - points.first).distance <
-          (points[cut] - points.first).distance) {
-        cut = i;
-      }
-    }
-    final loop = _resample([...points.take(cut + 1), points.first], spacing)
+    final loop = _resample([...points.take(end + 1), points.first], spacing)
       ..removeLast();
     if (loop.length < 4 * strawWindow) return null;
 

@@ -585,6 +585,7 @@ class _PatternLayoutSection extends StatelessWidget {
           label: strings.spacing,
           suffix: 'mm',
           step: PatternLayout.mmStep,
+          fineStep: PatternLayout.mmFineStep,
           min: PatternLayout.spacingRangeMm.min,
           max: PatternLayout.spacingRangeMm.max,
           value: mm(spacing),
@@ -599,6 +600,7 @@ class _PatternLayoutSection extends StatelessWidget {
           label: strings.fromTop,
           suffix: 'mm',
           step: PatternLayout.mmStep,
+          fineStep: PatternLayout.mmFineStep,
           min: 0,
           value: mm(start.dy),
           onChanged: (value) => setPatternLayout(
@@ -609,6 +611,7 @@ class _PatternLayoutSection extends StatelessWidget {
           label: strings.fromLeft,
           suffix: 'mm',
           step: PatternLayout.mmStep,
+          fineStep: PatternLayout.mmFineStep,
           min: 0,
           value: mm(start.dx),
           onChanged: (value) => setPatternLayout(
@@ -650,6 +653,7 @@ class _PatternLayoutSection extends StatelessWidget {
                     label: label,
                     suffix: t.editor.rulerOptions.mm,
                     step: PatternLayout.mmStep,
+                    fineStep: PatternLayout.mmFineStep,
                     min: 0,
                     value: mm(value),
                     onChanged: (value) {

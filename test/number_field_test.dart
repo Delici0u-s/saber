@@ -33,6 +33,18 @@ void main() {
     expect(changed, isNull);
   });
 
+  test('fine steps for dragging, exactly', () {
+    final stepping = NumberStepping(
+      value: 1.3,
+      step: 0.5,
+      fineStep: 0.1,
+      onChanged: (_) {},
+    );
+    expect(stepping.stepped(1), 1.5);
+    expect(stepping.stepped(1, by: stepping.fineStep), 1.4);
+    expect(stepping.stepped(-13, by: stepping.fineStep), 0);
+  });
+
   testWidgets('drag to step, tap to type, − and +', (tester) async {
     var value = 5.0;
     await tester.pumpWidget(
