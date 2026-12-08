@@ -29,6 +29,9 @@ void main() {
       .map((e) => Rect.fromPoints(e.start, e.end))
       .reduce((a, b) => a.expandToInclude(b));
 
+  /// How many whole squares fit in [length] (allowing for rounding).
+  int fits(double length) => ((length + 1e-6) / square).floor();
+
   String kindOf(PatternElement e) =>
       e.isMajor ? 'bold' : (e.isMedium ? 'medium' : 'fine');
 
@@ -54,7 +57,7 @@ void main() {
       ]) {
         final squares = length / square;
         expect(squares, moreOrLessEquals(squares.roundToDouble()));
-        expect(squares.round(), ((page - 2 * margin) / square).floor());
+        expect(squares.round(), fits(page - 2 * margin));
       }
       expect(grid.center.dx, moreOrLessEquals(size.width / 2));
       expect(grid.center.dy, moreOrLessEquals(size.height / 2));
@@ -75,11 +78,11 @@ void main() {
       expect(byY[grid.top], 'bold');
       expect(byY[grid.bottom], 'bold');
 
-      // Medium lines stand out from the fine ones, bold ones from both.
+      // Each kind clearly thicker than the one below.
       double widthOf(String kind) =>
           elements.firstWhere((e) => kindOf(e) == kind).widthFactor;
       expect(widthOf('medium'), greaterThan(widthOf('fine') * 2));
-      expect(widthOf('bold'), greaterThan(widthOf('medium')));
+      expect(widthOf('bold'), greaterThanOrEqualTo(widthOf('medium') * 2));
 
       // The thickest lines drawn last.
       final factors = elements.map((e) => e.widthFactor).toList();
@@ -103,17 +106,24 @@ void main() {
     }
   });
 
-  test('the pattern\'s own margins replace the default one', () {
-    const padding = EdgeInsets.fromLTRB(5, 5, 5, 5);
+  test('the pattern\'s own margins add to the default one', () {
+    const padding = EdgeInsets.fromLTRB(40, 10, 0, 25);
     final grid = gridOf(
       paper(
         EditorPage.defaultSize,
         layout: PatternLayout(spacing: square, padding: padding),
       ),
     );
-    final inside = padding.deflateRect(Offset.zero & EditorPage.defaultSize);
-    expect((grid.width / square).round(), (inside.width / square).floor());
-    expect(grid.left, lessThan(margin));
+    final inside = EdgeInsets.fromLTRB(
+      padding.left + margin,
+      padding.top + margin,
+      padding.right + margin,
+      padding.bottom + margin,
+    ).deflateRect(Offset.zero & EditorPage.defaultSize);
+    expect((grid.width / square).round(), fits(inside.width));
+    expect((grid.height / square).round(), fits(inside.height));
+    expect(grid.center.dx, moreOrLessEquals(inside.center.dx));
+    expect(grid.center.dy, moreOrLessEquals(inside.center.dy));
   });
 
   test('a page too small for a centimetre: nothing drawn', () {

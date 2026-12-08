@@ -317,29 +317,35 @@ class CanvasBackgroundPainter extends CustomPainter {
   /// across a big one, and every how many a medium line is.
   static const millimetreDivisions = 10, millimetreMediumEvery = 5;
 
-  /// The least space [CanvasBackgroundPattern.millimetre] paper leaves
-  /// along each edge of the page, in millimetres, unless the pattern's own
-  /// margins ([PatternLayout.padding]) are set.
-  static const millimetreMarginMm = 10.0;
+  /// How thick [CanvasBackgroundPattern.millimetre] paper's fine, medium
+  /// and bold lines are, as [PatternElement.weight]s: each kind clearly
+  /// thicker than the one below, like the printed paper.
+  static const millimetreFineWeight = 0.5,
+      millimetreMediumWeight = 1.25,
+      millimetreBoldWeight = 2.5;
 
-  /// The biggest grid of whole [square]s inside [area] (and, unless the
-  /// pattern's margins are set, [millimetreMarginMm] from the edges of a
-  /// page of [size]), centred in it.
+  /// The space [CanvasBackgroundPattern.millimetre] paper leaves along each
+  /// edge of the page, in millimetres, on top of the pattern's own margins
+  /// ([PatternLayout.padding]).
+  static const millimetreMarginMm = 15.0;
+
+  /// The biggest grid of whole [square]s inside [area], at least
+  /// [millimetreMarginMm] more than the pattern's own margins from the
+  /// edges of a page of [size], centred in it.
   static Rect _millimetreGrid(
     Rect area,
     Size size,
     PatternLayout layout,
     double square,
   ) {
-    if (layout.padding == EdgeInsets.zero) {
-      final margin = EditorPage.mmToExactUnits(millimetreMarginMm);
-      area = Rect.fromLTRB(
-        max(area.left, margin),
-        max(area.top, margin),
-        min(area.right, size.width - margin),
-        min(area.bottom, size.height - margin),
-      );
-    }
+    final margin = EditorPage.mmToExactUnits(millimetreMarginMm);
+    final padding = layout.padding;
+    area = Rect.fromLTRB(
+      max(area.left, padding.left + margin),
+      max(area.top, padding.top + margin),
+      min(area.right, size.width - padding.right - margin),
+      min(area.bottom, size.height - padding.bottom - margin),
+    );
     // A little slack, so a square that fits exactly isn't lost to rounding.
     int across(double length) => ((length + _edgeSlack) / square).floor();
     return Rect.fromCenter(
@@ -369,6 +375,11 @@ class CanvasBackgroundPainter extends CustomPainter {
         isMajor: i == 0,
         isFine: i % millimetreMediumEvery != 0,
         isMedium: i != 0 && i % millimetreMediumEvery == 0,
+        weight: i == 0
+            ? millimetreBoldWeight
+            : i % millimetreMediumEvery == 0
+            ? millimetreMediumWeight
+            : millimetreFineWeight,
       );
     }
 
@@ -490,13 +501,14 @@ class PatternElement {
   final bool isFine;
 
   /// Whether this is a line between the main ones and the fine ones (e.g.
-  /// every 5 mm on millimetre paper), drawn [mediumWidthFactor] times as
-  /// thick, so it stands out from the fine ones.
+  /// every 5 mm on millimetre paper).
   final bool isMedium;
 
-  static const majorWidthFactor = 2.0,
-      mediumWidthFactor = 1.5,
-      fineWidthFactor = 0.5;
+  /// How much thicker than the pattern's line thickness it's drawn, if not
+  /// as its kind says (see [widthFactor]).
+  final double? weight;
+
+  static const majorWidthFactor = 2.0, fineWidthFactor = 0.5;
 
   const new(
     this.start,
@@ -506,14 +518,15 @@ class PatternElement {
     this.isMajor = false,
     this.isFine = false,
     this.isMedium = false,
+    this.weight,
   });
 
   /// How much thicker than the pattern's line thickness it's drawn.
-  double get widthFactor => isMajor
-      ? majorWidthFactor
-      : isMedium
-      ? mediumWidthFactor
-      : isFine
-      ? fineWidthFactor
-      : 1;
+  double get widthFactor =>
+      weight ??
+      (isMajor
+          ? majorWidthFactor
+          : isFine
+          ? fineWidthFactor
+          : 1);
 }
