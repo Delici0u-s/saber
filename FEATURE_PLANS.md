@@ -1115,6 +1115,139 @@ model for both: **the printable area is what prints at true size.**
 Steps 1–3 belong together; step 4 is a later option. *Fit everything* (today's shrinking, where
 writing prints slightly small) stays available for whoever prefers it.
 
+## 19. Requests from 2026-12-09 (plans, for confirmation)
+
+**Built already (fixes):**
+- Circles drawn with a gap of about a tenth, or drawn on past their start, are recognised. A stroke
+  counts as closed where it comes back near its start after its far side.
+- Number boxes in mm: dragging across them moves 0.1 mm a step, − and + stay 0.5 mm.
+
+### 19a. Fill any closed area (a real paint bucket)
+
+**Now:** only the inside of one shape can be filled; freehand loops, areas closed by several
+strokes and halves of a crossed shape can't.
+
+**Plan:**
+- **Finding the area:** a tap draws the ink near it into a hidden picture of the page.
+  Small gaps are closed by thickening the ink by a few stroke widths. The area around the tap is
+  flooded, shrunk back by the same amount, and its outline traced and smoothed into a path.
+  If the area runs off the page (nothing closes it), nothing is filled.
+- **Where it's saved:**
+  - If the area is exactly the inside of one stroke (a shape, or now also a freehand loop) the fill
+    belongs to that stroke, as now: it moves, turns and reshapes with it.
+  - Otherwise (between several strokes, or one half of a circle with a line through it) it's a fill
+    of its own, under all ink. The lasso picks it up with what's around it.
+- **Engineering:** the flood fill and outline tracing are their own module (`FillArea`), tested on
+  pictures: rings, gaps, crossed shapes, nested shapes, open shapes, and a full page of
+  handwriting (for speed). The resolution and gap closing are constants in one place. PDF export
+  draws both kinds as vector shapes (as fills are now).
+
+### 19b. Erasing fills
+
+- The eraser (either mode) touching a fill inside its outline removes only the fill; touching the
+  outline erases as before. Each is one undo step.
+- An eraser filter *Fills* (see 19h) erases nothing but fills.
+- Later, if wanted: the area eraser cutting a hole out of a fill instead of removing it whole.
+
+### 19c. Fill colour from the outline
+
+- The fill tab gets a choice: **Picked colour** (as now) or **From outline**.
+- From outline: the colour of the stroke around the area. Where several strokes of different
+  colours close it, it's their blend, each counting by how much of the border it makes. The
+  opacity slider applies either way.
+
+### 19d. Arcs and curves as shapes
+
+**Now:** free curves are possible but hidden: drag a side's middle handle to add a corner, then
+long-press it → *Smooth*.
+
+**Plan:**
+- **Sides can be arcs:** each side of a shape is straight or a true circular arc, saved as how far
+  it bulges. A half circle is one straight side and one arc; a pie slice two straight sides and one
+  arc.
+- **Editing:** dragging a side's middle handle bends it into an arc through the finger. Adding a
+  corner moves to long-pressing the middle handle → *Add corner*. Dragging it back level makes the
+  side straight again.
+- **Placing:** a new *Arc* entry in Insert → Shapes. Dragging from one end to the other gives a
+  half circle arc. It can take arrow heads, like lines.
+- **Recognising (hold to shape / Auto):** each piece between corners is tried as a line, then as an
+  arc. This gives arcs, half circles, pie slices, D shapes and rounded rectangles. Waves and
+  S-curves stay ink.
+- **Older versions** and saved notes: an arc side opened in older Saber shows as straight; nothing
+  is lost when it's opened again here.
+
+### 19e. Combining shapes (intersection, union, cut out)
+
+- Select two or more closed shapes; the selection bar gets **Combine**, with three choices: *Join*
+  (union), *Overlap* (intersection) and *Cut out* (the top shape cut out of the others).
+- The result is one shape. Its corners are the originals' corners plus where the outlines cross,
+  and curved parts stay arcs (19d), so it can still be edited.
+- Needs 19d first. With 19a, crossed shapes can already be *filled* in parts without this.
+
+### 19f. Fewer toolbar buttons
+
+The writing group has 7 buttons: pen, pencil, highlighter, fill, colour, select and eraser.
+- **Fill joins the highlighter's button** (recommended): its tab holds highlighter, tape and fill,
+  and the button shows the one in use, as it does for tape now. 7 → 6.
+- **Pencil joins the pen's button** (optional): the pen tab holds fountain pen, ballpoint and
+  pencil. 6 → 5, but switching between pen and pencil takes two taps.
+- **Customise toolbar** (10a, later): choose in the settings which buttons sit in the bar and which
+  in a group.
+- The tools in 19h add no toolbar buttons: the eraser filter goes in the eraser tab, the eyedropper
+  in the colour bar, insert space in the select tab, the compass in the ruler's picker, and the
+  equation box in Insert.
+
+### 19g. A shorter shapes bar
+
+Now: *Auto* plus 10 shapes, then corners, size, line style and opacity.
+- *Triangle* becomes *Polygon* with 3 corners (the corner count is remembered).
+- *Arrow* and *Double arrow* become **ends** on *Line* and *Arc* (none, one or both), as one small
+  picker that shows only for those two.
+- **Result:** Auto · Line · Arc · Rectangle · Ellipse · Parallelogram · Polygon · Star · Axes,
+  9 buttons instead of 11, even with the new arc.
+- Notes or settings saved with *triangle* or *arrow* open as the new equivalents.
+- **Alternative** (fewer buttons, one more tap): one button showing the current shape, which opens a
+  grid of all of them.
+
+### 19h. More tools (first the most useful, each built and tested on its own)
+
+1. **Eraser filter:** a choice in the eraser tab: *Everything* · *Pens* · *Highlighter & tape* ·
+   *Fills*. It's remembered, and applies to both eraser modes. Scribble-to-erase and double-tap
+   erase keep erasing everything. Small.
+2. **Eyedropper:** a pipette button at the end of the colour bar. The next tap on the page takes the
+   colour of what's under it: a stroke's colour, a fill's colour or a picture's pixel. That colour
+   becomes the current one and goes into the recent colours. Small.
+3. **Insert or remove space:** a third mode in the select tab. Drag down from a line to push
+   everything below it down; drag up to pull it up (only into empty space). Medium.
+4. **Compass:** a fourth instrument in the ruler's picker. Set the centre and the radius, then draw
+   along it; it makes arc shapes (19d), so it comes after them. Medium.
+5. **Equation box:** see 19i. Medium.
+
+### 19i. Equation box: typing, pasting and importing
+
+- **Saved as LaTeX** (the common format) inside the note. Rendered on the device with a pure Dart
+  KaTeX renderer (`flutter_math_fork`), so it works offline and on every platform.
+- **Typing:** a box from Insert opens a field with a live preview and a small row of common symbols
+  (fraction, root, power, index, Greek letters) for writing without knowing LaTeX.
+- **Pasting:** LaTeX pastes as is. MathML (from websites and Word's *Copy as MathML*) is converted
+  where it can be. Word and LibreOffice can also copy LaTeX directly.
+- **Imported PDFs:** their equations are already drawn as part of the page, so nothing changes;
+  you can write or place boxes on top.
+- **Notes from other apps** (if importers come later, e.g. Xournal++, which also saves LaTeX):
+  their LaTeX becomes equation boxes.
+- **PDF export:** first as a sharp picture at the export resolution. Later as real vector text,
+  together with typed text as PDF text, since both need fonts embedded in the PDF.
+- **Later:** handwritten maths to LaTeX (ink recognition), as part of *handwriting to text*.
+
+### 19j. Suggested order
+
+1. Toolbar and shapes bar trimming (19f, 19g without the arc). Small, and it makes room for what
+   comes next.
+2. The eraser filter and the eyedropper (19h 1–2). Small.
+3. Fill any closed area, fill colour from the outline, erasing fills (19a–c). Large.
+4. Arcs (19d), then combining shapes (19e) and the compass (19h 4).
+5. Insert space and the equation box (19h 3, 19i).
+
 ## Order
 
 1. ~~Opacity, scribble to erase~~ (built)
