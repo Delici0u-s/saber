@@ -9,6 +9,15 @@ features since October is in `README.md`.
 > the 17 screenshot tests that already failed before (home, login, settings, glassy container,
 > sentry consent screenshots). Nothing was installed on the tablet or on Linux.
 
+## Next release: wording
+
+Only these two go in the next release's notes (the rest of this round waits until you've tested it):
+
+```text
+• New millimetre paper pattern: orange, like the printed paper, with 1, 5 and 10 mm lines at the usual 10 mm spacing. The spacing setting sets the size of the big squares, which are divided into tenths.
+• Any page can have its own pattern: choose "Page n" instead of "All pages" in the pattern menu to change that page's pattern, spacing, line thickness and layout. Typed text and exports follow it. The page manager marks these pages, and its button gives them the note's pattern again.
+```
+
 ## This round (2026-12-06 to 12-08)
 
 ### Writing and drawing
