@@ -81,7 +81,7 @@ void main() {
 
   test('a tiny and a huge page: still a frame, nothing outside', () {
     for (final size in [const Size(5, 5), const Size(4000, 300)]) {
-      final layout = const PatternLayout(
+      const layout = const PatternLayout(
         spacing: 40,
         start: Offset.zero,
         padding: EdgeInsets.zero,
