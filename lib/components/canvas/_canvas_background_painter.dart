@@ -33,6 +33,14 @@ class CanvasBackgroundPainter extends CustomPainter {
   final PatternLayout patternLayout;
   final Color primaryColor, secondaryColor;
 
+  /// The orange of printed millimetre paper, and how opaque its lines are.
+  static const millimetreColor = Color(0xFFE8782A);
+  static const millimetreOpacity = 0.6;
+
+  /// How much thinner than the line thickness millimetre paper's medium
+  /// lines are, since it has ten times as many lines as a grid.
+  static const millimetreThinning = 3.0;
+
   /// Whether to draw the background pattern in a preview mode (more opaque).
   final bool preview;
 
@@ -55,17 +63,26 @@ class CanvasBackgroundPainter extends CustomPainter {
       lineHeight: lineHeight,
       layout: patternLayout,
     )) {
-      if (element.secondaryColor) {
+      if (backgroundPattern == .millimetre) {
+        // Like the printed paper, whatever the theme's colour; solid, so
+        // crossings aren't darker than the lines.
+        paint.color = Color.alphaBlend(
+          millimetreColor
+              .withInversion(invert)
+              .withValues(alpha: preview ? 1 : millimetreOpacity),
+          backgroundColor.withInversion(invert),
+        );
+      } else if (element.secondaryColor) {
         paint.color = secondaryColor.withValues(alpha: preview ? 0.5 : 0.2);
       } else {
         paint.color = primaryColor.withValues(alpha: preview ? 0.5 : 0.2);
       }
 
       paint.strokeWidth =
-          (element.isMajor
-              ? lineThickness * PatternElement.majorWidthFactor
-              : lineThickness.toDouble()) *
-          patternLayout.printMagnify;
+          lineThickness *
+          element.widthFactor *
+          patternLayout.printMagnify /
+          (backgroundPattern == .millimetre ? millimetreThinning : 1);
       if (element.isLine) {
         canvas.drawLine(element.start, element.end, paint);
       } else {
@@ -261,7 +278,75 @@ class CanvasBackgroundPainter extends CustomPainter {
         }
       case .log:
         yield* _logElements(area, layout, spacing: spacing, start: start);
+      case .millimetre:
+        yield* _millimetreElements(
+          area,
+          spacing: spacing,
+          start: start,
+          alignedFrom: alignedFrom,
+        );
     }
+  }
+
+  /// How many fine squares [CanvasBackgroundPattern.millimetre] paper has
+  /// across a big one, and every how many a medium line is.
+  static const millimetreDivisions = 10, millimetreMediumEvery = 5;
+
+  /// [CanvasBackgroundPattern.millimetre] paper in [area]: big squares
+  /// [spacing] wide from [start] ([PatternElement.isMajor]), divided into
+  /// [millimetreDivisions] fine ones ([PatternElement.isFine]), with a
+  /// medium line every [millimetreMediumEvery].
+  static Iterable<PatternElement> _millimetreElements(
+    Rect area, {
+    required double spacing,
+    required Offset start,
+    required double Function(double at, double min) alignedFrom,
+  }) sync* {
+    final fine = spacing / millimetreDivisions;
+    // Counted from a big square's line, so the bold ones fall on [start].
+    PatternElement line(Offset from, Offset to, int index) {
+      final i = index % millimetreDivisions;
+      return PatternElement(
+        from,
+        to,
+        isMajor: i == 0,
+        isFine: i % millimetreMediumEvery != 0,
+      );
+    }
+
+    // From the first fine line inside the area, numbered from [start].
+    Iterable<(double, int)> lines(
+      double startAt,
+      double from,
+      double to,
+    ) sync* {
+      final first = ((from - startAt) / fine).ceil();
+      for (var i = first; ; i++) {
+        final at = startAt + i * fine;
+        // A little slack, so the edge's line isn't lost to rounding.
+        if (at > to + _edgeSlack) return;
+        yield (min(at, to), i);
+      }
+    }
+
+    final startX = alignedFrom(start.dx, area.left);
+    final elements = [
+      for (final (y, i) in lines(start.dy, area.top, area.bottom))
+        line(Offset(area.left, y), Offset(area.right, y), i),
+      for (final (x, i) in lines(startX, area.left, area.right))
+        line(Offset(x, area.top), Offset(x, area.bottom), i),
+      // A frame round it, like the printed paper.
+      for (final (from, to) in [
+        (area.topLeft, area.topRight),
+        (area.bottomLeft, area.bottomRight),
+        (area.topLeft, area.bottomLeft),
+        (area.topRight, area.bottomRight),
+      ])
+        PatternElement(from, to, isMajor: true),
+    ];
+    // Thickest last, so thin lines don't cut through them.
+    elements.sort((a, b) => a.widthFactor.compareTo(b.widthFactor));
+    yield* elements;
   }
 
   /// [CanvasBackgroundPattern.log] paper in [area]: logarithmic axes (see
@@ -350,7 +435,11 @@ class PatternElement {
   /// [majorWidthFactor] times as thick.
   final bool isMajor;
 
-  static const majorWidthFactor = 2.0;
+  /// Whether this is one of many fine lines between the main ones (e.g. on
+  /// millimetre paper), drawn [fineWidthFactor] times as thick.
+  final bool isFine;
+
+  static const majorWidthFactor = 2.0, fineWidthFactor = 0.5;
 
   const new(
     this.start,
@@ -358,5 +447,13 @@ class PatternElement {
     this.isLine = true,
     this.secondaryColor = false,
     this.isMajor = false,
+    this.isFine = false,
   });
+
+  /// How much thicker than the pattern's line thickness it's drawn.
+  double get widthFactor => isMajor
+      ? majorWidthFactor
+      : isFine
+      ? fineWidthFactor
+      : 1;
 }

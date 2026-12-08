@@ -537,6 +537,7 @@ editor:
       tablature: Tablature
       cornell: Cornell
       log: Log paper
+      millimetre: Millimetre paper
   photoPdfError:
     title: Error
     message: "PDF files cannot be added as image. Use \"@:editor.menu.import > PDF\" for that."

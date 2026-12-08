@@ -67,8 +67,9 @@ void _testPatternWithLineHeight(
     }
 
     // Log paper is spaced logarithmically and fills the page: see
-    // pattern_layout_test.dart.
-    if (pattern == .log) return;
+    // pattern_layout_test.dart. Millimetre paper fills it too: see
+    // millimetre_paper_test.dart.
+    if (pattern == .log || pattern == .millimetre) return;
 
     // Check we have 2 lineHeights of space at the top
     for (final element in elements) {

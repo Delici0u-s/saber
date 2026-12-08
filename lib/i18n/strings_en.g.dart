@@ -2211,6 +2211,9 @@ class Translations$editor$menu$bgPatterns$en {
 
 	/// en: 'Log paper'
 	String get log => 'Log paper';
+
+	/// en: 'Millimetre paper'
+	String get millimetre => 'Millimetre paper';
 }
 
 // Path: editor.menu.patternLayout.printableArea
