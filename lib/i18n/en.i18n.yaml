@@ -425,6 +425,11 @@ editor:
     setAsBackground: Set as background
     removeAsBackground: Remove as background
     delete: Delete
+  unprinted:
+    title: Some of it won't be printed
+    message: "On pages $pages, something is in the shaded edge, where your printer won't print it."
+    showMe: Show me
+    exportAnyway: Export anyway
   selectionBar:
     delete: Delete
     duplicate: Duplicate
@@ -513,8 +518,11 @@ editor:
         shrink: Shrinks to fit
         cut: Cuts off
         modeDescription: What your printer does with the margins
-        resultShrink: Pages print at $scale of their size, so exported patterns are drawn that much bigger.
-        resultCut: Exported patterns stay inside the part that's printed.
+        fitEverything: Fit everything (writing prints a little small)
+        resultShrink: Pages print at $scale of their size, so exports draw them that much bigger. The middle prints true to size; the shaded edges are left out.
+        resultFitEverything: Pages print at $scale of their size, writing too; exported patterns are drawn that much bigger so they print true to size.
+        resultCut: Exported patterns stay inside the part that's printed; the shaded edges are left out.
+        showStrip: Shade what isn't printed on pages
         invalid: The margins leave no room on the paper.
         clear: Not set up
         apply: Use this

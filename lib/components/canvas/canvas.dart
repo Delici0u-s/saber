@@ -9,6 +9,7 @@ import 'package:saber/components/canvas/_canvas_painter.dart';
 import 'package:saber/components/canvas/_stroke.dart';
 import 'package:saber/components/canvas/image/editor_image.dart';
 import 'package:saber/components/canvas/inner_canvas.dart';
+import 'package:saber/components/canvas/printer_strip.dart';
 import 'package:saber/components/canvas/select_result.dart';
 import 'package:saber/data/editor/editor_core_info.dart';
 import 'package:saber/data/editor/page.dart';
@@ -159,6 +160,9 @@ class Canvas extends StatelessWidget {
                               currentTool.toolId == ToolId.select,
                           currentScale: currentScale,
                           screenScale: screenScale,
+                        ),
+                        Positioned.fill(
+                          child: PrinterStrip(pageSize: page.size),
                         ),
                         Positioned.fill(
                           child: IgnorePointer(

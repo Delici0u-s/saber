@@ -139,11 +139,27 @@ class _PrinterSetupDialogState extends State<PrinterSetupDialog> {
                 () => printer = printer.copyWith(mode: selected.single),
               ),
             ),
+            if (printer.mode == .shrink)
+              CheckboxListTile(
+                contentPadding: .zero,
+                value: printer.fitEverything,
+                title: Text(strings.fitEverything),
+                onChanged: (value) => setState(
+                  () => printer = printer.copyWith(fitEverything: value),
+                ),
+              ),
             const SizedBox(height: 8),
             Text(
               !printer.isValid
                   ? strings.invalid
                   : switch (printer.mode) {
+                      .shrink when printer.fitEverything =>
+                        strings.resultFitEverything(
+                          scale: formatNumber(
+                            printer.scale,
+                            PrinterSetupDialog.scaleDecimals,
+                          ),
+                        ),
                       .shrink => strings.resultShrink(
                         scale: formatNumber(
                           printer.scale,
@@ -153,6 +169,16 @@ class _PrinterSetupDialogState extends State<PrinterSetupDialog> {
                       .cut => strings.resultCut,
                     },
               style: TextTheme.of(context).titleSmall,
+            ),
+            // Takes effect straight away, like other display settings.
+            ValueListenableBuilder(
+              valueListenable: stows.showPrinterStrip,
+              builder: (context, show, _) => CheckboxListTile(
+                contentPadding: .zero,
+                value: show,
+                title: Text(strings.showStrip),
+                onChanged: (value) => stows.showPrinterStrip.value = value!,
+              ),
             ),
           ],
         ),

@@ -107,13 +107,19 @@ class PatternLayout {
 
   /// This layout for an export to print on [printer] (with [mmToUnits]
   /// converting its margins to page units): drawn bigger by as much as the
-  /// printer shrinks pages (or by this note's own [printScale]), or kept
-  /// clear of the margins it leaves out.
+  /// printer shrinks it when it fits everything (or by this note's own
+  /// [printScale]), or kept clear of the margins it leaves out. (Otherwise
+  /// the whole page is drawn bigger, see [PrinterSetup.pageMagnify].)
   PatternLayout forPrinting(
     PrinterSetup printer, {
     required double Function(double mm) mmToUnits,
   }) {
-    final scale = printScale != 1 ? printScale : printer.scale;
+    // When the whole page is drawn bigger, the pattern already is.
+    final scale = printer.pageMagnify != 1
+        ? 1.0
+        : printScale != 1
+        ? printScale
+        : printer.patternScale;
     final cut = printer.cutMargins;
     final margins = EdgeInsets.fromLTRB(
       mmToUnits(cut.left),

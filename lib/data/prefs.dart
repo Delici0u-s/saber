@@ -387,6 +387,14 @@ class Stows {
     volatile: !_isOnMainIsolate,
   );
 
+  /// Whether pages show a shaded strip where the printer set up can't print
+  /// (see [PrinterSetup.printedPart]).
+  final showPrinterStrip = PlainStow(
+    'showPrinterStrip',
+    true,
+    volatile: !_isOnMainIsolate,
+  );
+
   /// How solid a ruler's body is (0 to 1), so the page shows through it.
   final rulerOpacity = PlainStow(
     'rulerOpacity',

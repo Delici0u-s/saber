@@ -14,6 +14,7 @@ import 'package:saber/components/canvas/_stroke.dart';
 import 'package:saber/components/canvas/canvas_preview.dart';
 import 'package:saber/components/canvas/inner_canvas.dart';
 import 'package:saber/data/editor/editor_core_info.dart';
+import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/editor/printer_setup.dart';
 import 'package:saber/data/is_this_a_test.dart';
 import 'package:saber/data/prefs.dart';
@@ -29,6 +30,28 @@ abstract class EditorExporter {
   static bool shouldRasterizeStroke(Stroke stroke) {
     return stroke.toolId == .highlighter || stroke.toolId == .pencil;
   }
+
+  /// The indices of [coreInfo]'s pages with ink or pictures (on the page)
+  /// where [printer] won't print (see [PrinterSetup.printedPart]).
+  static List<int> pagesWithUnprinted(
+    EditorCoreInfo coreInfo,
+    PrinterSetup printer,
+  ) => [
+    for (final (index, page) in coreInfo.pages.indexed)
+      if (printer.printedPart(page.size, EditorPage.mmToExactUnits)
+          case final printed?)
+        if ([
+          for (final stroke in page.strokes) stroke.lowQualityPath.getBounds(),
+          for (final image in page.images) image.bounds,
+        ].any((bounds) {
+          // Only what's on the page shows at all.
+          final shown = bounds.intersect(Offset.zero & page.size);
+          if (shown.width < 0 || shown.height < 0) return false;
+          return !printed.contains(shown.topLeft) ||
+              !printed.contains(shown.bottomRight);
+        }))
+          index,
+  ];
 
   static Future<pw.Document> generatePdf(
     EditorCoreInfo coreInfo,
@@ -77,6 +100,10 @@ abstract class EditorExporter {
       ),
     );
 
+    // Drawn bigger about its middle by as much as the printer shrinks it, so
+    // what's printed prints true to size (see [PrinterSetup.pageMagnify]).
+    final magnify = coreInfo.printingOn?.pageMagnify ?? 1;
+
     for (int pageIndex = 0; pageIndex < pageScreenshots.length; ++pageIndex) {
       final page = coreInfo.pages[pageIndex];
       final pageSize = page.size;
@@ -84,7 +111,7 @@ abstract class EditorExporter {
         pw.Page(
           pageFormat: PdfPageFormat(pageSize.width, pageSize.height),
           build: (pw.Context context) {
-            return pw.SizedBox(
+            final content = pw.SizedBox(
               width: pageSize.width,
               height: pageSize.height,
               child: pw.CustomPaint(
@@ -147,6 +174,10 @@ abstract class EditorExporter {
                   height: pageSize.height,
                 ),
               ),
+            );
+            if (magnify == 1) return content;
+            return pw.ClipRect(
+              child: pw.Transform.scale(scale: magnify, child: content),
             );
           },
         ),

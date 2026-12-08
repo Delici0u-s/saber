@@ -329,6 +329,7 @@ class Translations$editor$en {
 	late final Translations$editor$selectOptions$en selectOptions = Translations$editor$selectOptions$en.internal(_root);
 	late final Translations$editor$colors$en colors = Translations$editor$colors$en.internal(_root);
 	late final Translations$editor$imageOptions$en imageOptions = Translations$editor$imageOptions$en.internal(_root);
+	late final Translations$editor$unprinted$en unprinted = Translations$editor$unprinted$en.internal(_root);
 	late final Translations$editor$selectionBar$en selectionBar = Translations$editor$selectionBar$en.internal(_root);
 	late final Translations$editor$shapes$en shapes = Translations$editor$shapes$en.internal(_root);
 	late final Translations$editor$menu$en menu = Translations$editor$menu$en.internal(_root);
@@ -1557,6 +1558,27 @@ class Translations$editor$imageOptions$en {
 	String get delete => 'Delete';
 }
 
+// Path: editor.unprinted
+class Translations$editor$unprinted$en {
+	Translations$editor$unprinted$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Some of it won't be printed'
+	String get title => 'Some of it won\'t be printed';
+
+	/// en: 'On pages $pages, something is in the shaded edge, where your printer won't print it.'
+	String message({required Object pages}) => 'On pages ${pages}, something is in the shaded edge, where your printer won\'t print it.';
+
+	/// en: 'Show me'
+	String get showMe => 'Show me';
+
+	/// en: 'Export anyway'
+	String get exportAnyway => 'Export anyway';
+}
+
 // Path: editor.selectionBar
 class Translations$editor$selectionBar$en {
 	Translations$editor$selectionBar$en.internal(this._root);
@@ -2298,11 +2320,20 @@ class Translations$editor$menu$patternLayout$printableArea$en {
 	/// en: 'What your printer does with the margins'
 	String get modeDescription => 'What your printer does with the margins';
 
-	/// en: 'Pages print at $scale of their size, so exported patterns are drawn that much bigger.'
-	String resultShrink({required Object scale}) => 'Pages print at ${scale} of their size, so exported patterns are drawn that much bigger.';
+	/// en: 'Fit everything (writing prints a little small)'
+	String get fitEverything => 'Fit everything (writing prints a little small)';
 
-	/// en: 'Exported patterns stay inside the part that's printed.'
-	String get resultCut => 'Exported patterns stay inside the part that\'s printed.';
+	/// en: 'Pages print at $scale of their size, so exports draw them that much bigger. The middle prints true to size; the shaded edges are left out.'
+	String resultShrink({required Object scale}) => 'Pages print at ${scale} of their size, so exports draw them that much bigger. The middle prints true to size; the shaded edges are left out.';
+
+	/// en: 'Pages print at $scale of their size, writing too; exported patterns are drawn that much bigger so they print true to size.'
+	String resultFitEverything({required Object scale}) => 'Pages print at ${scale} of their size, writing too; exported patterns are drawn that much bigger so they print true to size.';
+
+	/// en: 'Exported patterns stay inside the part that's printed; the shaded edges are left out.'
+	String get resultCut => 'Exported patterns stay inside the part that\'s printed; the shaded edges are left out.';
+
+	/// en: 'Shade what isn't printed on pages'
+	String get showStrip => 'Shade what isn\'t printed on pages';
 
 	/// en: 'The margins leave no room on the paper.'
 	String get invalid => 'The margins leave no room on the paper.';

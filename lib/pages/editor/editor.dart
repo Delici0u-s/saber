@@ -44,6 +44,7 @@ import 'package:saber/data/editor/editor_history.dart';
 import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/editor/page_pattern.dart';
 import 'package:saber/data/editor/pattern_layout.dart';
+import 'package:saber/data/editor/printer_setup.dart';
 import 'package:saber/data/editor/selection_clipboard.dart';
 import 'package:saber/data/editor/selection_transform.dart';
 import 'package:saber/data/editor/shape_handles.dart';
@@ -3337,6 +3338,7 @@ class EditorState extends State<Editor> {
   }
 
   Future exportAsPdf(BuildContext context) async {
+    if (!await _confirmUnprinted(context) || !context.mounted) return;
     final pdf = await EditorExporter.generatePdf(coreInfo, context);
     final bytes = await pdf.save();
     if (!context.mounted) return;
@@ -3345,6 +3347,46 @@ class EditorState extends State<Editor> {
       bytes,
       context: context,
     );
+  }
+
+  /// If any page has something where the printer set up won't print,
+  /// asks whether to export anyway; *Show me* goes to the first such page.
+  /// Returns whether to export.
+  Future<bool> _confirmUnprinted(BuildContext context) async {
+    final pages = EditorExporter.pagesWithUnprinted(
+      coreInfo,
+      PrinterSetup.decode(stows.printerSetup.value),
+    );
+    if (pages.isEmpty) return true;
+    final strings = t.editor.unprinted;
+    final export = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(strings.title),
+        content: Text(
+          strings.message(pages: pages.map((index) => index + 1).join(', ')),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(strings.showMe),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(strings.exportAnyway),
+          ),
+        ],
+      ),
+    );
+    if (export == false && mounted) {
+      CanvasGestureDetector.scrollToPage(
+        pageIndex: pages.first,
+        pages: coreInfo.pages,
+        screenWidth: MediaQuery.sizeOf(this.context).width,
+        transformationController: _transformationController,
+      );
+    }
+    return export ?? false;
   }
 
   /// Exports the current note as an SBA (Saber Archive) file.

@@ -286,10 +286,19 @@ void main() {
 
     double units(double mm) => mm;
 
-    test('shrunk by the printer, lines print true to size and place', () {
+    test('fitting everything, lines print true to size and place', () {
       const printer = PrinterSetup(
         paper: Size(1000, 1400),
         margins: EdgeInsets.all(25),
+        fitEverything: true,
+      );
+      // Otherwise the whole page is drawn bigger, the pattern with it.
+      expect(
+        PatternLayout.none.forPrinting(
+          printer.copyWith(fitEverything: false),
+          mmToUnits: units,
+        ),
+        PatternLayout.none,
       );
       final scale = printer.scale;
       final printed = elements(
@@ -317,11 +326,22 @@ void main() {
       const printer = PrinterSetup(
         paper: Size(100, 100),
         margins: EdgeInsets.all(5),
+        fitEverything: true,
       );
       const layout = PatternLayout(printScale: 0.97);
       final printed = layout.forPrinting(printer, mmToUnits: units);
       expect(printed.printMagnify, moreOrLessEquals(1 / 0.97));
       expect(printed.printScale, 1);
+      // Unless the whole page is drawn bigger: the pattern already is.
+      expect(
+        layout
+            .forPrinting(
+              printer.copyWith(fitEverything: false),
+              mmToUnits: units,
+            )
+            .printMagnify,
+        1,
+      );
       expect(
         PatternLayout.none.forPrinting(PrinterSetup.none, mmToUnits: units),
         PatternLayout.none,
