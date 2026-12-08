@@ -71,6 +71,7 @@ class InnerCanvas extends StatefulWidget {
   ) {
     final colorScheme = ColorScheme.of(context);
     final hasImage = page.backgroundImage != null;
+    final pattern = coreInfo.patternOf(page);
     return CanvasBackgroundPainter(
       invert: invertIn(context),
       backgroundColor: hasImage
@@ -78,10 +79,10 @@ class InnerCanvas extends StatefulWidget {
           : coreInfo.backgroundColor ?? defaultBackgroundColor,
       backgroundPattern: hasImage
           ? CanvasBackgroundPattern.none
-          : coreInfo.backgroundPattern,
-      lineHeight: coreInfo.lineHeight,
-      lineThickness: coreInfo.lineThickness,
-      patternLayout: coreInfo.patternLayout,
+          : pattern.pattern,
+      lineHeight: pattern.lineHeight,
+      lineThickness: pattern.lineThickness,
+      patternLayout: pattern.layout,
       primaryColor: pageColorIn(context, colorScheme.primary),
       secondaryColor: pageColorIn(context, colorScheme.secondary),
     );
@@ -111,6 +112,8 @@ class _InnerCanvasState extends State<InnerCanvas> {
     }
 
     final page = widget.coreInfo.pages[widget.pageIndex];
+    // Typed text lines up with this page's pattern.
+    final lineHeight = widget.coreInfo.patternOf(page).lineHeight;
 
     final quillEditor = widget.coreInfo.pages.isNotEmpty
         ? QuillEditor(
@@ -120,7 +123,7 @@ class _InnerCanvasState extends State<InnerCanvas> {
               customStyles: SaberQuillStyles.get(
                 invert: invert,
                 secondary: colorScheme.secondary,
-                lineHeight: widget.coreInfo.lineHeight,
+                lineHeight: lineHeight,
               ),
               scrollable: false,
               autoFocus: false,
@@ -131,10 +134,10 @@ class _InnerCanvasState extends State<InnerCanvas> {
               showCursor: true,
               keyboardAppearance: invert ? .dark : .light,
               padding: .only(
-                top: widget.coreInfo.lineHeight * 1.2,
-                left: widget.coreInfo.lineHeight * 0.5,
-                right: widget.coreInfo.lineHeight * 0.5,
-                bottom: widget.coreInfo.lineHeight * 0.5,
+                top: lineHeight * 1.2,
+                left: lineHeight * 0.5,
+                right: lineHeight * 0.5,
+                bottom: lineHeight * 0.5,
               ),
               showCodeBlockLineNumbers: false,
             ),

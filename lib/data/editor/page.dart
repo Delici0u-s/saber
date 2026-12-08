@@ -11,6 +11,7 @@ import 'package:saber/components/canvas/image/editor_image.dart';
 import 'package:saber/components/canvas/inner_canvas.dart';
 import 'package:saber/components/canvas/pencil_shader.dart';
 import 'package:saber/data/editor/editor_exporter.dart';
+import 'package:saber/data/editor/page_pattern.dart';
 import 'package:saber/data/tools/laser_pointer.dart';
 import 'package:sbn/has_size.dart';
 
@@ -116,6 +117,10 @@ class EditorPage extends ChangeNotifier implements HasSize {
 
   EditorImage? backgroundImage;
 
+  /// This page's own pattern, or null for the note's (see
+  /// [EditorCoreInfo.patternOf]). Older versions show the note's.
+  PagePattern? pattern;
+
   bool get isEmpty =>
       strokes.isEmpty &&
       images.isEmpty &&
@@ -173,6 +178,7 @@ class EditorPage extends ChangeNotifier implements HasSize {
     List<EditorImage>? images,
     QuillStruct? quill,
     this.backgroundImage,
+    this.pattern,
   }) : assert(
          (size == null) || (width == null && height == null),
          "size and width/height shouldn't both be specified",
@@ -195,6 +201,7 @@ class EditorPage extends ChangeNotifier implements HasSize {
     required int fileVersion,
     required String sbnPath,
     required AssetCache assetCache,
+    required PagePattern notePattern,
   }) {
     final size = Size(json['w'] ?? defaultWidth, json['h'] ?? defaultHeight);
     return EditorPage(
@@ -231,8 +238,18 @@ class EditorPage extends ChangeNotifier implements HasSize {
               assetCache: assetCache,
             )
           : null,
+      pattern: switch (json[patternKey]) {
+        final Map pattern => PagePattern.fromJson(
+          Map<String, dynamic>.from(pattern),
+          fallback: notePattern,
+        ),
+        _ => null,
+      },
     );
   }
+
+  /// Where [pattern] is saved in the page's JSON.
+  static const patternKey = 'pt';
 
   Map<String, dynamic> toJson(OrderedAssetCache assets) => {
     'w': size.width,
@@ -244,6 +261,7 @@ class EditorPage extends ChangeNotifier implements HasSize {
     if (!quill.controller.document.isEmpty())
       'q': quill.controller.document.toDelta().toJson(),
     if (backgroundImage != null) 'b': backgroundImage?.toJson(assets),
+    if (pattern case final pattern?) patternKey: pattern.toJson(),
   };
 
   /// Compares two strokes by pen type, then highlighter color.
@@ -382,6 +400,7 @@ class EditorPage extends ChangeNotifier implements HasSize {
     images: images ?? this.images,
     quill: quill ?? this.quill,
     backgroundImage: backgroundImage ?? this.backgroundImage,
+    pattern: pattern,
   );
 
   /// Clones this page for use in a screenshot.

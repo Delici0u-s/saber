@@ -1739,6 +1739,11 @@ class Translations$editor$menu$en {
 	String get watchServerReadOnly => 'Editing is disabled while watching the server';
 
 	late final Translations$editor$menu$boxFits$en boxFits = Translations$editor$menu$boxFits$en.internal(_root);
+
+	/// en: 'Own pattern ($pattern): use the note's'
+	String ownPattern({required Object pattern}) => 'Own pattern (${pattern}): use the note\'s';
+
+	late final Translations$editor$menu$patternFor$en patternFor = Translations$editor$menu$patternFor$en.internal(_root);
 	late final Translations$editor$menu$bgPatterns$en bgPatterns = Translations$editor$menu$bgPatterns$en.internal(_root);
 }
 
@@ -2172,6 +2177,21 @@ class Translations$editor$menu$boxFits$en {
 
 	/// en: 'Contain'
 	String get contain => 'Contain';
+}
+
+// Path: editor.menu.patternFor
+class Translations$editor$menu$patternFor$en {
+	Translations$editor$menu$patternFor$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'All pages'
+	String get allPages => 'All pages';
+
+	/// en: 'Page $page'
+	String thisPage({required Object page}) => 'Page ${page}';
 }
 
 // Path: editor.menu.bgPatterns

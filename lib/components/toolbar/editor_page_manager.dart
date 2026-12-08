@@ -5,6 +5,7 @@ import 'package:saber/components/canvas/canvas_preview.dart';
 import 'package:saber/components/theming/adaptive_icon.dart';
 import 'package:saber/components/theming/saber_theme.dart';
 import 'package:saber/data/editor/editor_core_info.dart';
+import 'package:saber/i18n/extensions/canvas_background_pattern_localized.dart';
 import 'package:saber/i18n/strings.g.dart';
 
 class EditorPageManager extends StatefulWidget {
@@ -19,6 +20,7 @@ class EditorPageManager extends StatefulWidget {
     required this.rotatePage,
     required this.stretchPage,
     required this.deletePage,
+    required this.useNotePattern,
     required this.transformationController,
   });
 
@@ -32,6 +34,9 @@ class EditorPageManager extends StatefulWidget {
   final void Function(int) rotatePage;
   final void Function(int) stretchPage;
   final void Function(int) deletePage;
+
+  /// Shows the note's pattern on a page that has its own again.
+  final void Function(int) useNotePattern;
 
   final TransformationController transformationController;
 
@@ -71,8 +76,25 @@ class _EditorPageManagerState extends State<EditorPageManager> {
                   Row(
                     mainAxisAlignment: .spaceAround,
                     children: [
-                      Text(
-                        '${pageIndex + 1} / ${widget.coreInfo.pages.length}',
+                      Column(
+                        mainAxisSize: .min,
+                        children: [
+                          Text(
+                            '${pageIndex + 1} / ${widget.coreInfo.pages.length}',
+                          ),
+                          // Only on pages with their own pattern, marking them.
+                          if (widget.coreInfo.pages[pageIndex].pattern
+                              case final pattern?)
+                            IconButton(
+                              tooltip: t.editor.menu.ownPattern(
+                                pattern: pattern.pattern.localizedName,
+                              ),
+                              icon: const Icon(Icons.texture),
+                              onPressed: () => setState(() {
+                                widget.useNotePattern(pageIndex);
+                              }),
+                            ),
+                        ],
                       ),
                       ConstrainedBox(
                         constraints: BoxConstraints(

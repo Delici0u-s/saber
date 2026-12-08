@@ -289,7 +289,8 @@ class ZoomWindowPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = ColorScheme.of(context);
     final strings = t.editor.zoomWindow;
-    final lineHeight = coreInfo.lineHeight.toDouble();
+    // Steps by the line height of the page it's on.
+    final lineHeight = coreInfo.lineHeightOn(zoomWindow.pageIndex).toDouble();
     return ListenableBuilder(
       listenable: zoomWindow,
       builder: (context, _) => Material(

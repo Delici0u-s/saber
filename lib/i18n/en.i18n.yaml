@@ -526,6 +526,10 @@ editor:
       fill: Stretch
       cover: Cover
       contain: Contain
+    ownPattern: "Own pattern ($pattern): use the note's"
+    patternFor:
+      allPages: All pages
+      thisPage: Page $page
     bgPatterns:
       none: Blank
       college: College-ruled

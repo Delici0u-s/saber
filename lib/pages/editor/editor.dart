@@ -42,6 +42,7 @@ import 'package:saber/data/editor/editor_core_info.dart';
 import 'package:saber/data/editor/editor_exporter.dart';
 import 'package:saber/data/editor/editor_history.dart';
 import 'package:saber/data/editor/page.dart';
+import 'package:saber/data/editor/page_pattern.dart';
 import 'package:saber/data/editor/pattern_layout.dart';
 import 'package:saber/data/editor/selection_transform.dart';
 import 'package:saber/data/editor/shape_handles.dart';
@@ -629,6 +630,10 @@ class EditorState extends State<Editor> {
         case .backgroundPattern:
           coreInfo.backgroundPattern = item.backgroundPatternChange!.previous;
 
+        case .pagePattern:
+          coreInfo.pages[item.pageIndex].pattern =
+              item.pagePatternChange!.previous;
+
         case .replaceImage:
           for (var i = 0; i < item.images.length; ++i) {
             _swapImage(item.replacementImages[i], item.images[i]);
@@ -709,6 +714,10 @@ class EditorState extends State<Editor> {
           item.copyWith(
             backgroundPatternChange: item.backgroundPatternChange!.reverse(),
           ),
+        );
+      case .pagePattern:
+        undo(
+          item.copyWith(pagePatternChange: item.pagePatternChange!.reverse()),
         );
       case .replaceImage:
         undo(
@@ -1196,7 +1205,7 @@ class EditorState extends State<Editor> {
         box.globalToLocal(area.topLeft),
         box.globalToLocal(area.bottomRight),
       ).intersect(Offset.zero & page.size),
-      lineHeight: coreInfo.lineHeight.toDouble(),
+      lineHeight: coreInfo.patternOf(page).lineHeight.toDouble(),
     );
   }
 
@@ -1407,7 +1416,9 @@ class EditorState extends State<Editor> {
             wasPen &&
             inMargin &&
             zoomWindow.autoAdvance) {
-          zoomWindow.forward(coreInfo.lineHeight.toDouble());
+          zoomWindow.forward(
+            coreInfo.lineHeightOn(zoomWindow.pageIndex).toDouble(),
+          );
         }
       default:
     }
@@ -2753,7 +2764,9 @@ class EditorState extends State<Editor> {
     // Also once the note is being closed (see [_cleanUpAsync]): the note
     // counts as saved, so it may be closed while this is still being made.
     final page = coreInfo.pages.first;
-    final previewHeight = page.previewHeight(lineHeight: coreInfo.lineHeight);
+    final previewHeight = page.previewHeight(
+      lineHeight: coreInfo.patternOf(page).lineHeight,
+    );
     final thumbnailSize = Size(720, 720 * previewHeight / page.size.width);
     final thumbnail = await EditorExporter.screenshotPage(
       coreInfo: coreInfo,
@@ -3617,6 +3630,8 @@ class EditorState extends State<Editor> {
         stows.lastLineThickness.value = lineThickness;
         autosaveAfterDelay();
       }),
+      setPagePattern: (pattern) =>
+          setState(() => setPagePattern(currentPageIndex, pattern)),
       removeBackgroundImage: () => setState(() {
         if (coreInfo.readOnly) return;
 
@@ -3703,6 +3718,30 @@ class EditorState extends State<Editor> {
     );
   }
 
+  /// Gives page [pageIndex] its own [pattern], or the note's again if null.
+  /// Changing which pattern it is, or whether it has its own, can be undone;
+  /// like the note's, its spacing and layout can't.
+  @visibleForTesting
+  void setPagePattern(int pageIndex, PagePattern? pattern) {
+    if (coreInfo.readOnly) return;
+    final page = coreInfo.pages[pageIndex];
+    final previous = page.pattern;
+    if (previous == pattern) return;
+    page.pattern = pattern;
+    if (previous?.pattern != pattern?.pattern) {
+      history.recordChange(
+        EditorHistoryItem(
+          type: .pagePattern,
+          pageIndex: pageIndex,
+          pagePatternChange: Change(previous: previous, current: pattern),
+          strokes: const [],
+          images: const [],
+        ),
+      );
+    }
+    autosaveAfterDelay();
+  }
+
   Widget pageManager(BuildContext context) {
     return EditorPageManager(
       coreInfo: coreInfo,
@@ -3749,6 +3788,8 @@ class EditorState extends State<Editor> {
       clearPage: clearPage,
       rotatePage: rotatePage,
       stretchPage: stretchPage,
+      useNotePattern: (pageIndex) =>
+          setState(() => setPagePattern(pageIndex, null)),
       deletePage: (int pageIndex) => setState(() {
         if (coreInfo.readOnly) return;
         final page = coreInfo.pages.removeAt(pageIndex);

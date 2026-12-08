@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/canvas/_stroke.dart';
 import 'package:saber/components/canvas/image/editor_image.dart';
 import 'package:saber/data/editor/page.dart';
+import 'package:saber/data/editor/page_pattern.dart';
 import 'package:sbn/canvas_background_pattern.dart';
 import 'package:sbn/change.dart';
 
@@ -167,6 +168,7 @@ class EditorHistoryItem {
     this.quillChange,
     this.colorChange,
     this.backgroundPatternChange,
+    this.pagePatternChange,
     this.imageRectChange,
     this.quarterTurns,
     this.backgroundFitChange,
@@ -207,6 +209,10 @@ class EditorHistoryItem {
          'Background pattern change must be provided for backgroundPattern',
        ),
        assert(
+         type != .pagePattern || pagePatternChange != null,
+         'Page pattern change must be provided for pagePattern',
+       ),
+       assert(
          type != .replaceImage || replacementImages.length == images.length,
          'Each image needs a replacement for replaceImage',
        ),
@@ -245,6 +251,10 @@ class EditorHistoryItem {
   final Map<Stroke, Change<Color>>? colorChange;
   final Change<CanvasBackgroundPattern>? backgroundPatternChange;
 
+  /// For [EditorHistoryItemType.pagePattern]: page [pageIndex]'s own
+  /// pattern before and after (null: the note's).
+  final Change<PagePattern?>? pagePatternChange;
+
   /// For [EditorHistoryItemType.transform] and
   /// [EditorHistoryItemType.reshapePage]: where each of [images] was and
   /// went.
@@ -273,6 +283,7 @@ class EditorHistoryItem {
     DocChange? quillChange,
     Map<Stroke, Change<Color>>? colorChange,
     Change<CanvasBackgroundPattern>? backgroundPatternChange,
+    Change<PagePattern?>? pagePatternChange,
     Map<EditorImage, Change<Rect>>? imageRectChange,
     int? quarterTurns,
     Change<BoxFit>? backgroundFitChange,
@@ -292,6 +303,7 @@ class EditorHistoryItem {
       colorChange: colorChange ?? this.colorChange,
       backgroundPatternChange:
           backgroundPatternChange ?? this.backgroundPatternChange,
+      pagePatternChange: pagePatternChange ?? this.pagePatternChange,
       imageRectChange: imageRectChange ?? this.imageRectChange,
       quarterTurns: quarterTurns ?? this.quarterTurns,
       backgroundFitChange: backgroundFitChange ?? this.backgroundFitChange,
@@ -315,6 +327,10 @@ enum EditorHistoryItemType {
   quillUndoneChange,
   changeColor,
   backgroundPattern,
+
+  /// Page [pageIndex] given its own pattern, or the note's again (see
+  /// [EditorHistoryItem.pagePatternChange]).
+  pagePattern,
   replaceImage,
 
   /// Resizing, rotating or changing the thickness of a selection: [strokes]

@@ -14,7 +14,9 @@ import 'package:saber/components/canvas/_stroke.dart';
 import 'package:saber/components/canvas/image/editor_image.dart';
 import 'package:saber/data/codecs/bson_reader.dart';
 import 'package:saber/data/editor/page.dart';
+import 'package:saber/data/editor/page_pattern.dart';
 import 'package:saber/data/editor/pattern_layout.dart';
+import 'package:saber/data/editor/printer_setup.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/flavor_config.dart';
 import 'package:saber/data/list_eq.dart';
@@ -76,6 +78,40 @@ class EditorCoreInfo {
 
   /// Exactly where the [backgroundPattern] goes (see [PatternLayout]).
   PatternLayout patternLayout;
+
+  /// The printer an export is for, whose pattern is adjusted to print true
+  /// to size (see [PatternLayout.forPrinting]); null on screen. Not saved.
+  PrinterSetup? printingOn;
+
+  /// The note's pattern, used on pages without their own.
+  PagePattern get notePattern => PagePattern(
+    pattern: backgroundPattern,
+    lineHeight: lineHeight,
+    lineThickness: lineThickness,
+    layout: patternLayout,
+  );
+
+  /// The line height on page [pageIndex] (see [patternOf]), or the note's
+  /// if there's no such page.
+  int lineHeightOn(int pageIndex) => switch (pages.elementAtOrNull(pageIndex)) {
+    final page? => patternOf(page).lineHeight,
+    null => lineHeight,
+  };
+
+  /// The pattern drawn on [page]: its own or the note's, adjusted for
+  /// [printingOn].
+  PagePattern patternOf(EditorPage page) {
+    final pattern = page.pattern ?? notePattern;
+    final printer = printingOn;
+    if (printer == null) return pattern;
+    return pattern.copyWith(
+      layout: pattern.layout.forPrinting(
+        printer,
+        mmToUnits: EditorPage.mmToExactUnits,
+      ),
+    );
+  }
+
   List<EditorPage> pages;
 
   /// Stores the current page index so that it can be restored when the file is reloaded.
@@ -180,19 +216,25 @@ class EditorCoreInfo {
     }
 
     final assetCache = AssetCache();
+    // Notes saved without a layout were drawn the usual way.
+    final notePattern = PagePattern.fromJson(
+      json,
+      fallback: PagePattern(
+        pattern: CanvasBackgroundPattern.fromName(null),
+        lineHeight: stows.lastLineHeight.value,
+        lineThickness: stows.lastLineThickness.value,
+      ),
+    );
 
     return EditorCoreInfo._(
         filePath: filePath,
         readOnlyReason: readOnlyReason,
         nextImageId: json['ni'] as int? ?? 0,
         backgroundColor: backgroundColor,
-        backgroundPattern: CanvasBackgroundPattern.fromName(
-          json['p'] as String?,
-        ),
-        lineHeight: json['l'] as int? ?? stows.lastLineHeight.value,
-        lineThickness: json['lt'] as int? ?? stows.lastLineThickness.value,
-        // Notes saved without one were drawn the usual way.
-        patternLayout: PatternLayout.fromJson(json),
+        backgroundPattern: notePattern.pattern,
+        lineHeight: notePattern.lineHeight,
+        lineThickness: notePattern.lineThickness,
+        patternLayout: notePattern.layout,
         pages: _parsePagesJson(
           json['z'] as List?,
           inlineAssets: inlineAssets,
@@ -201,6 +243,7 @@ class EditorCoreInfo {
           fileVersion: fileVersion,
           sbnPath: filePath,
           assetCache: assetCache,
+          notePattern: notePattern,
         ),
         initialPageIndex: json['c'] as int?,
         assetCache: assetCache,
@@ -248,6 +291,7 @@ class EditorCoreInfo {
     required int fileVersion,
     required String sbnPath,
     required AssetCache assetCache,
+    required PagePattern notePattern,
   }) {
     if (pages == null || pages.isEmpty) return [];
     if (pages[0] is List) {
@@ -272,6 +316,7 @@ class EditorCoreInfo {
               fileVersion: fileVersion,
               sbnPath: sbnPath,
               assetCache: assetCache,
+              notePattern: notePattern,
             ),
           )
           .toList();
@@ -496,10 +541,7 @@ class EditorCoreInfo {
       'v': sbnVersion,
       'ni': nextImageId,
       'b': backgroundColor?.toARGB32(),
-      'p': backgroundPattern.name,
-      'l': lineHeight,
-      'lt': lineThickness,
-      ...patternLayout.toJson(),
+      ...notePattern.toJson(),
       'z': pages.map((EditorPage page) => page.toJson(assets)).toList(),
       'c': initialPageIndex,
     };
@@ -634,6 +676,7 @@ class EditorCoreInfo {
     int? lineThickness,
     PatternLayout? patternLayout,
     List<EditorPage>? pages,
+    PrinterSetup? printingOn,
   }) {
     return EditorCoreInfo._(
       filePath: filePath ?? this.filePath,
@@ -647,6 +690,6 @@ class EditorCoreInfo {
       pages: pages ?? this.pages,
       initialPageIndex: initialPageIndex,
       assetCache: assetCache,
-    );
+    )..printingOn = printingOn ?? this.printingOn;
   }
 }

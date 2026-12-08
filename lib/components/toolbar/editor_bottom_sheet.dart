@@ -7,6 +7,7 @@ import 'package:saber/components/number_field.dart';
 import 'package:saber/components/settings/printer_setup_dialog.dart';
 import 'package:saber/data/editor/editor_core_info.dart';
 import 'package:saber/data/editor/page.dart';
+import 'package:saber/data/editor/page_pattern.dart';
 import 'package:saber/data/editor/pattern_layout.dart';
 import 'package:saber/data/editor/printer_setup.dart';
 import 'package:saber/data/extensions/list_extensions.dart';
@@ -26,6 +27,7 @@ class EditorBottomSheet extends StatefulWidget {
     required this.setLineHeight,
     required this.setLineThickness,
     required this.setPatternLayout,
+    required this.setPagePattern,
     required this.removeBackgroundImage,
     required this.redrawImage,
     required this.clearPage,
@@ -47,6 +49,9 @@ class EditorBottomSheet extends StatefulWidget {
   final void Function(int) setLineHeight;
   final void Function(int) setLineThickness;
   final void Function(PatternLayout) setPatternLayout;
+
+  /// Gives the current page its own pattern, or the note's again if null.
+  final void Function(PagePattern?) setPagePattern;
   final VoidCallback removeBackgroundImage;
   final VoidCallback redrawImage;
   final VoidCallback clearPage;
@@ -68,9 +73,52 @@ class EditorBottomSheet extends StatefulWidget {
 class _EditorBottomSheetState extends State<EditorBottomSheet> {
   static const imageBoxFits = <BoxFit>[.fill, .cover, .contain];
 
+  EditorPage? get _page =>
+      widget.coreInfo.pages.getOrNull(widget.currentPageIndex ?? -1);
+
+  /// Whether the pattern options change the current page only (see
+  /// [EditorPage.pattern]) instead of the whole note: to start with, if it
+  /// has its own.
+  late var _thisPage = _page?.pattern != null;
+
+  /// The pattern the options show and change.
+  PagePattern get _pattern => switch (_page) {
+    final page? when _thisPage => widget.coreInfo.patternOf(page),
+    _ => widget.coreInfo.notePattern,
+  };
+
+  void _setPattern(CanvasBackgroundPattern pattern) => _thisPage
+      ? widget.setPagePattern(_pattern.copyWith(pattern: pattern))
+      : widget.setBackgroundPattern(pattern);
+
+  void _setLineHeight(int lineHeight) => _thisPage
+      ? widget.setPagePattern(
+          _pattern.copyWith(
+            lineHeight: lineHeight,
+            // A whole-unit spacing replaces an exact one.
+            layout: _pattern.layout.withoutSpacing(),
+          ),
+        )
+      : widget.setLineHeight(lineHeight);
+
+  void _setLineThickness(int lineThickness) => _thisPage
+      ? widget.setPagePattern(_pattern.copyWith(lineThickness: lineThickness))
+      : widget.setLineThickness(lineThickness);
+
+  void _setLayout(PatternLayout layout) => _thisPage
+      ? widget.setPagePattern(
+          _pattern.copyWith(
+            layout: layout,
+            // The nearest whole unit, for typed text.
+            lineHeight: layout.spacing?.round(),
+          ),
+        )
+      : widget.setPatternLayout(layout);
+
   @override
   Widget build(BuildContext context) {
-    final page = widget.coreInfo.pages.getOrNull(widget.currentPageIndex ?? -1);
+    final page = _page;
+    final pattern = _pattern;
     final pageSize = page?.size ?? EditorPage.defaultSize;
     final backgroundImage = page?.backgroundImage;
 
@@ -160,14 +208,13 @@ class _EditorBottomSheetState extends State<EditorBottomSheet> {
                             backgroundColor:
                                 widget.coreInfo.backgroundColor ??
                                 InnerCanvas.defaultBackgroundColor,
-                            backgroundPattern:
-                                widget.coreInfo.backgroundPattern,
+                            backgroundPattern: pattern.pattern,
                             backgroundImage: backgroundImage,
                             overrideBoxFit: boxFit,
                             pageSize: pageSize,
-                            lineHeight: widget.coreInfo.lineHeight,
-                            patternLayout: widget.coreInfo.patternLayout,
-                            lineThickness: widget.coreInfo.lineThickness,
+                            lineHeight: pattern.lineHeight,
+                            patternLayout: pattern.layout,
+                            lineThickness: pattern.lineThickness,
                           ),
                           Positioned(
                             bottom: previewSize.height * 0.1,
@@ -202,6 +249,29 @@ class _EditorBottomSheetState extends State<EditorBottomSheet> {
               t.editor.menu.backgroundPattern,
               style: TextTheme.of(context).titleMedium,
             ),
+            if (page != null)
+              Padding(
+                padding: const .symmetric(vertical: 8),
+                child: SegmentedButton<bool>(
+                  segments: [
+                    ButtonSegment(
+                      value: false,
+                      label: Text(t.editor.menu.patternFor.allPages),
+                    ),
+                    ButtonSegment(
+                      value: true,
+                      label: Text(
+                        t.editor.menu.patternFor.thisPage(
+                          page: widget.currentPageIndex! + 1,
+                        ),
+                      ),
+                    ),
+                  ],
+                  selected: {_thisPage},
+                  onSelectionChanged: (selected) =>
+                      setState(() => _thisPage = selected.single),
+                ),
+              ),
             SizedBox(
               height: previewSize.height,
               child: ListView.separated(
@@ -214,14 +284,12 @@ class _EditorBottomSheetState extends State<EditorBottomSheet> {
                   return InkWell(
                     borderRadius: const .all(.circular(8)),
                     onTap: () => setState(() {
-                      widget.setBackgroundPattern(backgroundPattern);
+                      _setPattern(backgroundPattern);
                     }),
                     child: Stack(
                       children: [
                         CanvasBackgroundPreview(
-                          selected:
-                              widget.coreInfo.backgroundPattern ==
-                              backgroundPattern,
+                          selected: pattern.pattern == backgroundPattern,
                           invert: widget.invert,
                           backgroundColor:
                               widget.coreInfo.backgroundColor ??
@@ -229,9 +297,9 @@ class _EditorBottomSheetState extends State<EditorBottomSheet> {
                           backgroundPattern: backgroundPattern,
                           backgroundImage: null, // focus on background pattern
                           pageSize: pageSize,
-                          lineHeight: widget.coreInfo.lineHeight,
-                          patternLayout: widget.coreInfo.patternLayout,
-                          lineThickness: widget.coreInfo.lineThickness,
+                          lineHeight: pattern.lineHeight,
+                          patternLayout: pattern.layout,
+                          lineThickness: pattern.lineThickness,
                         ),
                         Positioned(
                           bottom: previewSize.height * 0.1,
@@ -249,14 +317,12 @@ class _EditorBottomSheetState extends State<EditorBottomSheet> {
                 },
               ),
             ),
-            if (widget.coreInfo.backgroundPattern == .log)
+            if (pattern.pattern == .log)
               _LogPatternOptions(
-                layout: widget.coreInfo.patternLayout,
-                page:
-                    widget.coreInfo.pages.firstOrNull?.size ??
-                    EditorPage.defaultSize,
+                layout: pattern.layout,
+                page: pageSize,
                 setPatternLayout: (layout) =>
-                    setState(() => widget.setPatternLayout(layout)),
+                    setState(() => _setLayout(layout)),
               ),
             const SizedBox(height: 16),
             Text(
@@ -270,18 +336,18 @@ class _EditorBottomSheetState extends State<EditorBottomSheet> {
             Row(
               children: [
                 Text(
-                  '${widget.coreInfo.lineHeight} '
-                  '(${EditorPage.unitsToMm(widget.coreInfo.lineHeight).toStringAsFixed(1)} mm)',
+                  '${pattern.lineHeight} '
+                  '(${EditorPage.unitsToMm(pattern.lineHeight).toStringAsFixed(1)} mm)',
                 ),
                 Expanded(
                   child: Slider(
-                    value: widget.coreInfo.lineHeight.toDouble(),
+                    value: pattern.lineHeight.toDouble(),
                     min: Stows.lineHeightRange.min.toDouble(),
                     max: Stows.lineHeightRange.max.toDouble(),
                     divisions:
                         Stows.lineHeightRange.max - Stows.lineHeightRange.min,
                     onChanged: (double value) => setState(() {
-                      widget.setLineHeight(value.round());
+                      _setLineHeight(value.round());
                     }),
                   ),
                 ),
@@ -299,16 +365,14 @@ class _EditorBottomSheetState extends State<EditorBottomSheet> {
                       selected:
                           EditorPage.mmToUnits(
                             EditorPage.unitsToMm(
-                              widget.coreInfo.patternLayout.spacingFor(
-                                widget.coreInfo.lineHeight,
-                              ),
+                              pattern.layout.spacingFor(pattern.lineHeight),
                             ),
                           ) ==
                           units,
                       // Exactly [mm] apart.
                       onSelected: (_) => setState(() {
-                        widget.setPatternLayout(
-                          widget.coreInfo.patternLayout.copyWith(
+                        _setLayout(
+                          pattern.layout.copyWith(
                             spacing: EditorPage.mmToExactUnits(mm),
                           ),
                         );
@@ -326,17 +390,17 @@ class _EditorBottomSheetState extends State<EditorBottomSheet> {
             ),
             Row(
               children: [
-                Text(widget.coreInfo.lineThickness.toString()),
+                Text(pattern.lineThickness.toString()),
                 Expanded(
                   child: Slider(
-                    value: widget.coreInfo.lineThickness.toDouble(),
+                    value: pattern.lineThickness.toDouble(),
                     min: Stows.lineThicknessRange.min.toDouble(),
                     max: Stows.lineThicknessRange.max.toDouble(),
                     divisions:
                         Stows.lineThicknessRange.max -
                         Stows.lineThicknessRange.min,
                     onChanged: (double value) => setState(() {
-                      widget.setLineThickness(value.round());
+                      _setLineThickness(value.round());
                     }),
                   ),
                 ),
@@ -345,9 +409,9 @@ class _EditorBottomSheetState extends State<EditorBottomSheet> {
             _PatternLayoutSection(
               // Stays open when the log options appear above it.
               key: const ValueKey(_PatternLayoutSection),
-              coreInfo: widget.coreInfo,
-              setPatternLayout: (layout) =>
-                  setState(() => widget.setPatternLayout(layout)),
+              pattern: pattern,
+              pageSize: pageSize,
+              setPatternLayout: (layout) => setState(() => _setLayout(layout)),
             ),
             const SizedBox(height: 16),
             Text(
@@ -458,19 +522,20 @@ class _PermanentTooltip extends StatelessWidget {
 class _PatternLayoutSection extends StatelessWidget {
   const new({
     super.key,
-    required this.coreInfo,
+    required this.pattern,
+    required this.pageSize,
     required this.setPatternLayout,
   });
 
-  final EditorCoreInfo coreInfo;
+  final PagePattern pattern;
+  final Size pageSize;
   final ValueChanged<PatternLayout> setPatternLayout;
 
   @override
   Widget build(BuildContext context) {
-    final layout = coreInfo.patternLayout;
+    final layout = pattern.layout;
     final strings = t.editor.menu.patternLayout;
-    final pageSize = coreInfo.pages.firstOrNull?.size ?? EditorPage.defaultSize;
-    final spacing = layout.spacingFor(coreInfo.lineHeight);
+    final spacing = layout.spacingFor(pattern.lineHeight);
     final start = layout.startFor(spacing);
     final padding = layout.padding;
     double mm(double units) => EditorPage.unitsToMm(units);
