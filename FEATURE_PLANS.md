@@ -898,7 +898,7 @@ stays hidden under the toolbar there.
 
 ## 17. Requests from 2026-12-07
 
-### 17a. Printer setup as a general setting (plan, for confirmation)
+### 17a. ~~Printer setup as a general setting~~ (built 2026-12-07)
 
 Your idea: the printable area isn't really about one note's pattern but about the printer, and
 printers do one of two things with their margins: **shrink** the page to fit inside them, or
@@ -919,7 +919,7 @@ printers do one of two things with their margins: **shrink** the page to fit ins
   or as is).
 
 
-### 17b. Divide and Repeat, second round (plan, for confirmation)
+### 17b. ~~Divide and Repeat, second round~~ (built 2026-12-08: grid with directions, one gap, divide by mm; no drag handle, as decided)
 
 After testing: Divide works, Repeat doesn't; Repeat only goes right or down, one way at a time;
 Divide only takes a number of parts, not a length.
@@ -934,6 +934,112 @@ Divide only takes a number of parts, not a length.
 - **Divide by length:** *Parts* or *Every … mm*: marks every so many mm along the line (or
   columns/rows of that width/height in a box), what's left over at the end.
 
+
+## 18. Requests from 2026-12-08 (plans, for confirmation)
+
+### 18a. Smaller PDF exports
+
+**What happens now** (`lib/data/editor/editor_exporter.dart`): each page becomes one full-page
+screenshot at twice the page's resolution, stored losslessly. Only plain pen strokes go on top as
+vector lines. Everything else is pixels in that screenshot: the pattern, pictures, highlighter,
+pencil and typed text. Measured on single pages:
+
+| Page | PDF size |
+|---|---|
+| Empty, no pattern | 22 KB |
+| Lined | 22 KB |
+| Grid | 136 KB |
+| Dots | 41 KB |
+| 23 pencil strokes | 1.2 MB |
+
+A photo is drawn again at twice the page's resolution and stored without loss. A 0.5 MB JPEG can
+then take several MB in the PDF, and it gets blurrier at the same time.
+
+**Plan:** put things into the PDF as what they are, not as pixels:
+
+1. **Patterns as vector lines.** Grid and dot pages shrink to a few KB, and the lines stay sharp at
+   any zoom or print size.
+2. **Pictures as their own files.** JPEGs go in unchanged, PNGs compressed, and SVGs as vectors,
+   each placed and cropped where it sits on the page. A photo page is then about the size of the
+   photo, at its full resolution.
+3. **Highlighter as vectors with transparency.** PDFs do support transparency; the comment saying
+   otherwise is out of date.
+4. **Only pencil strokes (their texture) and typed text stay pixels**, covering just their own
+   area, and only on pages that have them. A page with nothing like that needs no picture at all.
+5. **An export choice**, *Smaller file* or *Best quality*, which only sets the resolution and JPEG
+   quality used for whatever still has to be pixels.
+
+Steps 1–4 make files smaller and sharper at the same time, so they need no setting. Step 5 is
+optional.
+
+### 18b. Copying between notebooks
+
+There is no copying of ink now: Duplicate stays in the same note, and pasting only takes pictures
+from the system clipboard.
+
+**Plan:**
+
+- **Copy** (and **Cut**) in the selection bar, plus Ctrl+C / Ctrl+X. This keeps the selection (ink,
+  shapes, pictures and their files) in Saber's own clipboard.
+- **Paste** in the other note, from *Insert* or with Ctrl+V. It goes in the middle of the view on
+  the current page, selected so it can be moved straight away. It works between any two notes,
+  including side by side, until the app is closed.
+- **Optionally:** copy also puts a picture of the selection on the system clipboard, so it can be
+  pasted into other apps.
+
+### 18c. Rotating in steps under 45°
+
+Ink already rotates in 1° steps; it only snaps to multiples of 15° when within 0.75° of one.
+Pictures can't be rotated at all, apart from quarter turns when the page is turned.
+
+**Question:** was it pictures (or a selection with a picture in it, which has no rotate handle)?
+If so, the plan is free rotation for pictures: an angle saved with the picture (older versions show
+it unrotated), drawn and exported turned, with the same rotate handle and snapping as ink.
+
+### 18d. Millimetre paper
+
+A new pattern: fine lines every 1 mm, medium lines every 5 mm and bold lines every 10 mm, at true
+size (and true size in print, through the printer setting). Margins and where the pattern starts
+work as for grid paper.
+
+**Questions:** should the spacing setting change the fine step (1 mm by default), or be fixed? And
+should it use the classic orange or green colour, or the note's pattern colour like the other
+patterns?
+
+### 18e. A different pattern on some pages
+
+Each page can have its own pattern and layout, overriding the note's. The pattern menu gets a
+choice of *All pages* or *This page*. The page manager marks pages that have their own pattern,
+and offers *Use the note's pattern* to undo it. Saved with the page; older versions show the note's
+pattern on it.
+
+### 18f. Showing what the printer leaves out
+
+**The problem.** A printer can't print the edges of the paper, and what happens to them depends on
+the printer:
+
+- **Cuts off:** anything written in the margins is lost.
+- **Shrinks to fit:** nothing is lost, but the whole page prints smaller. The pattern is drawn
+  bigger to make up for that, so the lines come out true to size, but the writing doesn't. Writing
+  then no longer sits exactly on its lines, more so towards the edges.
+
+Hiding these differences with tricks would always leave one of them wrong. The proper fix is one
+model for both: **the printable area is what prints at true size.**
+
+1. **On the page, a shaded strip** shows where the printer can't print. It's drawn only when a
+   printer is set up, never exported, and can be turned off. You see what will be lost while
+   writing, not after printing.
+2. **Exports map the printable area to true size.** For a shrinking printer, the whole page (ink,
+   pictures and pattern alike) is drawn bigger about its middle, by exactly as much as the printer
+   shrinks it. Writing then prints true to size and stays on its lines; only what's in the shaded
+   strip falls outside. A cutting printer needs no change.
+3. **A warning on export** if anything lies in the shaded strip, saying which pages, with *Export
+   anyway* or *Show me*.
+4. **For pages meant to be printed, optionally:** new pages can be made the size of the printable
+   area instead of the paper, so there's no strip at all.
+
+Steps 1–3 belong together; step 4 is a later option. *Fit everything* (today's shrinking, where
+writing prints slightly small) stays available for whoever prefers it.
 
 ## Order
 
@@ -951,3 +1057,5 @@ Divide only takes a number of parts, not a length.
 11. Section 16 (2026-11-15, 2026-12-06): the bugs 16a (Recent), 16k (undo of deleted
     pictures), 16m (handles outside the page), 16n (zooming out) and 16j (scribble to erase)
     first (all done; 16a waits for your `--verbose` logs); 16l built; 16b–16h built 2026-12-06; 16i waits for your choice
+12. ~~Section 17~~ (built 2026-12-07/08)
+13. Section 18 (2026-12-08): plans waiting for your answers (see `RELEASE_OVERVIEW.md`)
