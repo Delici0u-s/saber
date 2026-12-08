@@ -17,6 +17,9 @@ class SelectionBar extends StatefulWidget {
   final VoidCallback duplicateSelection;
   final VoidCallback deleteSelection;
 
+  /// Copies the selection to paste into any note.
+  final VoidCallback copySelection;
+
   /// Scales the selected strokes' widths by a factor, relative to their
   /// widths when the slider was grabbed; [finishThickness] when it's let go.
   final ValueChanged<double> changeThickness;
@@ -32,6 +35,7 @@ class SelectionBar extends StatefulWidget {
     super.key,
     required this.duplicateSelection,
     required this.deleteSelection,
+    required this.copySelection,
     required this.changeThickness,
     required this.finishThickness,
     required this.additions,
@@ -203,6 +207,12 @@ class _SelectionBarState extends State<SelectionBar> {
             icon: Icons.content_copy,
             cupertinoIcon: CupertinoIcons.doc_on_clipboard,
           ),
+        ),
+        IconButton(
+          onPressed: widget.copySelection,
+          style: buttonStyle,
+          tooltip: strings.copy,
+          icon: const Icon(Icons.copy_all),
         ),
         IconButton(
           onPressed: widget.deleteSelection,

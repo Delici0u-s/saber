@@ -60,6 +60,7 @@ class Toolbar extends StatefulWidget {
     required this.pickPhoto,
     required this.paste,
     required this.duplicateSelection,
+    required this.copySelection,
     required this.changeSelectionThickness,
     this.restyleSelection,
     required this.finishSelectionThickness,
@@ -102,6 +103,9 @@ class Toolbar extends StatefulWidget {
   final VoidCallback paste;
 
   final VoidCallback duplicateSelection;
+
+  /// Copies the selection to paste into any note.
+  final VoidCallback copySelection;
 
   /// See [SelectionBar.changeThickness].
   final ValueChanged<double> changeSelectionThickness;
@@ -751,6 +755,7 @@ class _ToolbarState extends State<Toolbar> {
                   .selectMode => SelectModal(setTool: widget.setTool),
                   .select => SelectionBar(
                     duplicateSelection: widget.duplicateSelection,
+                    copySelection: widget.copySelection,
                     additions: widget.selectionAdditions,
                     changeThickness: widget.changeSelectionThickness,
                     finishThickness: widget.finishSelectionThickness,

@@ -44,6 +44,7 @@ import 'package:saber/data/editor/editor_history.dart';
 import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/editor/page_pattern.dart';
 import 'package:saber/data/editor/pattern_layout.dart';
+import 'package:saber/data/editor/selection_clipboard.dart';
 import 'package:saber/data/editor/selection_transform.dart';
 import 'package:saber/data/editor/shape_handles.dart';
 import 'package:saber/data/extensions/matrix4_extensions.dart';
@@ -361,15 +362,8 @@ class EditorState extends State<Editor> {
       createPage(-1);
     } else {
       for (final page in coreInfo.pages) {
-        page.backgroundImage?.onMoveImage = onMoveImage;
-        page.backgroundImage?.onDeleteImage = onDeleteImage;
-        page.backgroundImage?.onMiscChange = autosaveAfterDelay;
-        for (final image in page.images) {
-          image.onMoveImage = onMoveImage;
-          image.onDeleteImage = onDeleteImage;
-          image.onMiscChange = autosaveAfterDelay;
-          image.onReplaceImage = onReplaceImage;
-        }
+        if (page.backgroundImage case final image?) _attachImage(image);
+        page.images.forEach(_attachImage);
       }
     }
 
@@ -402,7 +396,7 @@ class EditorState extends State<Editor> {
 
   void _setState() => setState(() {});
 
-  Keybinding? _ctrlZ, _ctrlY, _ctrlShiftZ;
+  Keybinding? _ctrlZ, _ctrlY, _ctrlShiftZ, _ctrlC, _ctrlX;
   void _assignKeybindings() {
     _ctrlZ = Keybinding([
       KeyCode.ctrl,
@@ -417,6 +411,14 @@ class EditorState extends State<Editor> {
       KeyCode.shift,
       KeyCode.from(LogicalKeyboardKey.keyZ),
     ], inclusive: true);
+    _ctrlC = Keybinding([
+      KeyCode.ctrl,
+      KeyCode.from(LogicalKeyboardKey.keyC),
+    ], inclusive: true);
+    _ctrlX = Keybinding([
+      KeyCode.ctrl,
+      KeyCode.from(LogicalKeyboardKey.keyX),
+    ], inclusive: true);
     // Every editor binds them; only one acts on them, see [_shortcutTarget].
     void ifTarget(VoidCallback action) {
       final target = _shortcutTarget;
@@ -429,6 +431,9 @@ class EditorState extends State<Editor> {
     Keybinder.bind(_ctrlZ!, () => ifTarget(undo));
     Keybinder.bind(_ctrlY!, () => ifTarget(redo));
     Keybinder.bind(_ctrlShiftZ!, () => ifTarget(redo));
+    // Only with something selected (typed text copies itself).
+    Keybinder.bind(_ctrlC!, () => ifTarget(() => copySelection()));
+    Keybinder.bind(_ctrlX!, () => ifTarget(() => copySelection(cut: true)));
   }
 
   /// The editor keyboard shortcuts (undo, redo) act on, when two are open
@@ -439,6 +444,8 @@ class EditorState extends State<Editor> {
     if (_ctrlZ != null) Keybinder.remove(_ctrlZ!);
     if (_ctrlY != null) Keybinder.remove(_ctrlY!);
     if (_ctrlShiftZ != null) Keybinder.remove(_ctrlShiftZ!);
+    if (_ctrlC != null) Keybinder.remove(_ctrlC!);
+    if (_ctrlX != null) Keybinder.remove(_ctrlX!);
   }
 
   /// Creates pages until the given page index exists,
@@ -1432,6 +1439,84 @@ class EditorState extends State<Editor> {
       _ => null,
     };
     return owner is EditorState && owner.mounted ? owner : this;
+  }
+
+  /// Lets this editor know when [image] is moved, deleted, replaced or
+  /// changed.
+  void _attachImage(EditorImage image) => image
+    ..onMoveImage = onMoveImage
+    ..onDeleteImage = onDeleteImage
+    ..onMiscChange = autosaveAfterDelay
+    ..onReplaceImage = onReplaceImage;
+
+  /// Puts what's selected on [SelectionClipboard], to paste into any note,
+  /// and a picture of it on the system clipboard; with [cut], also deletes
+  /// it.
+  @visibleForTesting
+  Future<void> copySelection({bool cut = false}) async {
+    final owner = _selectionOwner;
+    if (owner != this) return owner.copySelection(cut: cut);
+    final select = currentTool;
+    if (select is! Select || !select.doneSelecting) return;
+    final clip = await SelectionClipboard.of(
+      select.selectResult.strokes,
+      select.selectResult.images,
+    );
+    if (clip == null || !mounted) return;
+    SelectionClipboard.current = clip;
+    if (cut) _deleteSelection();
+    unawaited(
+      clip
+          .putOnSystemClipboard(coreInfo)
+          .catchError(
+            (Object e) => log.warning('Picture not copied for other apps: $e'),
+          ),
+    );
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        content: Text(
+          cut ? t.editor.selectionBar.cutDone : t.editor.selectionBar.copied,
+        ),
+      ),
+    );
+  }
+
+  /// Pastes [SelectionClipboard.current] in the middle of the view,
+  /// selected.
+  @visibleForTesting
+  void pasteSelection() {
+    final clip = SelectionClipboard.current;
+    if (clip == null || coreInfo.readOnly) return;
+    final (pageIndex, middle) = _middleOfView;
+    createPage(pageIndex);
+    final page = coreInfo.pages[pageIndex];
+    final pasted = clip.pasteInto(coreInfo, pageIndex: pageIndex, at: middle);
+    pasted.images.forEach(_attachImage);
+    setState(() {
+      pasted.strokes.forEach(page.insertStroke);
+      page.images.addAll(pasted.images);
+      final select = Select.current;
+      currentTool = select;
+      select.selectResult = SelectResult(
+        pageIndex: pageIndex,
+        strokes: pasted.strokes,
+        images: pasted.images,
+        path: Path()
+          ..addRect(SelectionBox.boundsOf(pasted.strokes, pasted.images)!),
+        pageIndexStart: pageIndex,
+      )..owner = this;
+      select.doneSelecting = true;
+      _fitSelectionBox(select);
+    });
+    history.recordChange(
+      EditorHistoryItem(
+        type: .draw,
+        pageIndex: pageIndex,
+        strokes: pasted.strokes,
+        images: pasted.images,
+      ),
+    );
+    autosaveAfterDelay();
   }
 
   void _duplicateSelection() {
@@ -3137,8 +3222,18 @@ class EditorState extends State<Editor> {
       Formats.webp: '.webp',
     };
 
+    // Saber's own when the system clipboard holds its picture, or nothing
+    // else to paste (e.g. text); never into typed text.
+    final ownClip =
+        SelectionClipboard.current != null && currentTool != Tool.textEditing;
     final reader = await SystemClipboard.instance?.read();
-    if (reader == null) return;
+    if (reader == null) {
+      if (ownClip) pasteSelection();
+      return;
+    }
+    if (ownClip && reader.canProvide(SelectionClipboard.systemFormat)) {
+      return pasteSelection();
+    }
 
     final List<_PhotoInfo> photoInfos = [];
     final List<ReadProgress> progresses = [];
@@ -3174,6 +3269,7 @@ class EditorState extends State<Editor> {
       await Future.delayed(const Duration(milliseconds: 50));
     }
 
+    if (photoInfos.isEmpty && ownClip) return pasteSelection();
     await _pickPhotos(photoInfos);
   }
 
@@ -3323,6 +3419,7 @@ class EditorState extends State<Editor> {
           changeSelectionThickness: _changeSelectionThickness,
           finishSelectionThickness: _finishSelectionThickness,
           duplicateSelection: () => _selectionOwner._duplicateSelection(),
+          copySelection: copySelection,
           deleteSelection: () => _selectionOwner._deleteSelection(),
           selectedImageOptions: _selectionOwner._selectedImageOptions,
           selectionAdditions: SelectionAdditions(
@@ -3653,6 +3750,7 @@ class EditorState extends State<Editor> {
       }),
       pickPhotos: _pickPhotos,
       importPdf: importPdf,
+      pasteSelection: pasteSelection,
       openNoteSideBySide: _openNoteSideBySide,
       openPdfSideBySide: _openPdfSideBySide,
       canRasterPdf: Editor.canRasterPdf,

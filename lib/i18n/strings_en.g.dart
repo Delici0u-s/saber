@@ -1571,6 +1571,18 @@ class Translations$editor$selectionBar$en {
 	/// en: 'Duplicate'
 	String get duplicate => 'Duplicate';
 
+	/// en: 'Copy, to paste into any note'
+	String get copy => 'Copy, to paste into any note';
+
+	/// en: 'Copied. Paste it into any note from the menu (⋮) or with Ctrl+V.'
+	String get copied => 'Copied. Paste it into any note from the menu (⋮) or with Ctrl+V.';
+
+	/// en: 'Cut. Paste it into any note from the menu (⋮) or with Ctrl+V.'
+	String get cutDone => 'Cut. Paste it into any note from the menu (⋮) or with Ctrl+V.';
+
+	/// en: 'Paste'
+	String get paste => 'Paste';
+
 	/// en: 'Thickness'
 	String get thickness => 'Thickness';
 

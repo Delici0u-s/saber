@@ -428,6 +428,10 @@ editor:
   selectionBar:
     delete: Delete
     duplicate: Duplicate
+    copy: Copy, to paste into any note
+    copied: Copied. Paste it into any note from the menu (⋮) or with Ctrl+V.
+    cutDone: Cut. Paste it into any note from the menu (⋮) or with Ctrl+V.
+    paste: Paste
     thickness: Thickness
     divide: Divide into equal parts
     divideUnavailable: Divide (select one line or box)

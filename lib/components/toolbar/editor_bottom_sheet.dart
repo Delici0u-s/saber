@@ -10,6 +10,7 @@ import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/editor/page_pattern.dart';
 import 'package:saber/data/editor/pattern_layout.dart';
 import 'package:saber/data/editor/printer_setup.dart';
+import 'package:saber/data/editor/selection_clipboard.dart';
 import 'package:saber/data/extensions/list_extensions.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/i18n/extensions/box_fit_localized.dart';
@@ -35,6 +36,7 @@ class EditorBottomSheet extends StatefulWidget {
     required this.redrawAndSave,
     required this.pickPhotos,
     required this.importPdf,
+    required this.pasteSelection,
     required this.openNoteSideBySide,
     required this.openPdfSideBySide,
     required this.canRasterPdf,
@@ -59,6 +61,9 @@ class EditorBottomSheet extends StatefulWidget {
   final VoidCallback redrawAndSave;
   final Future<int> Function() pickPhotos;
   final Future<bool> Function() importPdf;
+
+  /// Pastes what was copied from a note (see [SelectionClipboard]).
+  final VoidCallback pasteSelection;
 
   /// Open a note or PDF next to this note, see [SideBySide].
   final Future<void> Function() openNoteSideBySide, openPdfSideBySide;
@@ -441,6 +446,15 @@ class _EditorBottomSheetState extends State<EditorBottomSheet> {
                       }
                     },
                     child: const Text('PDF'),
+                  ),
+                // Only once something's been copied.
+                if (SelectionClipboard.current != null)
+                  ElevatedButton(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      widget.pasteSelection();
+                    },
+                    child: Text(t.editor.selectionBar.paste),
                   ),
               ],
             ),
