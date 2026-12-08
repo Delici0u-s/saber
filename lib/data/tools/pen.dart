@@ -329,7 +329,9 @@ class Pen extends Tool {
     lineStyle: stroke.lineStyle,
     lineGap: stroke.lineGap,
     isTape: stroke.isTape,
-  )..setShape(shape);
+  )
+    ..fill = stroke.fill
+    ..setShape(shape);
 
   /// The default stroke options.
   ///

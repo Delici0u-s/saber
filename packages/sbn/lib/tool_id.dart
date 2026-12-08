@@ -15,7 +15,8 @@ enum ToolId(final String id) {
   select('Select'),
   selectBox('SelectBox'),
   textEditing('TextEditingTool'),
-  laserPointer('LaserPointer');
+  laserPointer('LaserPointer'),
+  fill('Fill');
 
   static const codec = EnumCodec(values);
 

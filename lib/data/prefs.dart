@@ -294,6 +294,18 @@ class Stows {
         volatile: !_isOnMainIsolate,
       );
 
+  /// The Fill tool's colour (ARGB) and how opaque it fills.
+  final lastFillColor = PlainStow(
+        'lastFillColor',
+        Colors.lightBlue.toARGB32(),
+        volatile: !_isOnMainIsolate,
+      ),
+      lastFillOpacity = PlainStow(
+        'lastFillOpacity',
+        0.4,
+        volatile: !_isOnMainIsolate,
+      );
+
   /// Whether scribbling over strokes with a pen erases them,
   /// see [ScribbleErase].
   final scribbleToErase = PlainStow(

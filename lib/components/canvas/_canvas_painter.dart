@@ -76,6 +76,7 @@ class CanvasPainter extends CustomPainter {
     // selection's handles and the tool outlines can stick out.
     canvas.save();
     canvas.clipRect(canvasRect);
+    _drawFills(canvas);
     _drawHighlighterStrokes(canvas, canvasRect);
     _drawNonHighlighterStrokes(canvas);
     _drawTapes(canvas);
@@ -106,6 +107,21 @@ class CanvasPainter extends CustomPainter {
         totalPages != oldDelegate.totalPages ||
         currentScale != oldDelegate.currentScale ||
         screenScale != oldDelegate.screenScale;
+  }
+
+  /// The insides of filled shapes (see [Stroke.fill]), under all ink, so
+  /// what's written in them stays visible.
+  void _drawFills(Canvas canvas) {
+    for (final stroke in strokes) {
+      final fill = stroke.fill;
+      if (fill == null) continue;
+      final path = stroke.fillPath;
+      if (path == null) continue;
+      canvas.drawPath(
+        path,
+        Paint()..color = _fadedIfErased(stroke, fill.withInversion(invert)),
+      );
+    }
   }
 
   void _drawHighlighterStrokes(Canvas canvas, Rect canvasRect) {

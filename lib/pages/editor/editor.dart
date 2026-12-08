@@ -58,6 +58,7 @@ import 'package:saber/data/prefs.dart';
 import 'package:saber/data/tools/_tool.dart';
 import 'package:saber/data/tools/double_tap_to_erase.dart';
 import 'package:saber/data/tools/eraser.dart';
+import 'package:saber/data/tools/fill.dart';
 import 'package:saber/data/tools/highlighter.dart';
 import 'package:saber/data/tools/laser_pointer.dart';
 import 'package:saber/data/tools/pen.dart';
@@ -265,6 +266,9 @@ class EditorState extends State<Editor> {
         return Tool.textEditing;
       case .laserPointer:
         return LaserPointer.currentLaserPointer;
+      // Not saved as the last tool (see [currentTool]), but if it was.
+      case .fill:
+        return Fill.currentFill;
     }
   }();
   Tool get currentTool => widget.embedding?.getTool() ?? _currentTool;
@@ -276,8 +280,11 @@ class EditorState extends State<Editor> {
       _lastNonEraserTool = tool;
     }
     // Not the shape placer, whose id is the shape pen's (see
-    // [ShapePlacer.toolId]): notes open with the pen instead.
-    if (tool is! ShapePlacer) stows.lastTool.value = tool.toolId;
+    // [ShapePlacer.toolId]), nor the Fill tool: notes open with the pen
+    // instead.
+    if (tool is! ShapePlacer && tool is! Fill) {
+      stows.lastTool.value = tool.toolId;
+    }
     widget.embedding?.setTool(tool);
   }
 
@@ -1896,6 +1903,10 @@ class EditorState extends State<Editor> {
       final pageIndex = pageForGestureAt(position);
       if (pageIndex == null) return;
       final page = coreInfo.pages[pageIndex];
+      if (currentTool case final Fill fill) {
+        _fillAt(fill, pageIndex, page.renderBox!.globalToLocal(position));
+        return;
+      }
       if (_tapAnchor(page, position)) return;
       final tape = _tapeAt(page, page.renderBox!.globalToLocal(position));
       if (tape == null) {
@@ -1905,6 +1916,28 @@ class EditorState extends State<Editor> {
       tape.tapeRevealed = !tape.tapeRevealed;
       page.redrawStrokes();
     });
+  }
+
+  /// Fills the closed shape around [position] on page [pageIndex] with
+  /// [fill], or takes its fill away (see [Fill.filled]): one undo step.
+  void _fillAt(Fill fill, int pageIndex, Offset position) {
+    final page = coreInfo.pages[pageIndex];
+    final shape = Fill.shapeAt(page, position);
+    if (shape == null) return;
+    final filled = fill.filled(shape);
+    _swapStrokes([shape], [filled]);
+    history.recordChange(
+      EditorHistoryItem(
+        type: .transform,
+        pageIndex: pageIndex,
+        strokes: [shape],
+        replacementStrokes: [filled],
+        images: [],
+        imageRectChange: {},
+      ),
+    );
+    autosaveAfterDelay();
+    setState(() {});
   }
 
   /// When recent drawing gestures started (as pointer event time stamps)
@@ -3589,6 +3622,8 @@ class EditorState extends State<Editor> {
                 );
               } else if (currentTool is Pen) {
                 (currentTool as Pen).color = color;
+              } else if (currentTool case final Fill fill) {
+                fill.color = color;
               } else if (currentTool is SelectLasso ||
                   currentTool is SelectBox) {
                 _selectionOwner._recolorSelection(color);

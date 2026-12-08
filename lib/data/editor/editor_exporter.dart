@@ -18,6 +18,7 @@ import 'package:saber/components/canvas/_stroke.dart';
 import 'package:saber/components/canvas/canvas_preview.dart';
 import 'package:saber/components/canvas/image/editor_image.dart';
 import 'package:saber/components/canvas/inner_canvas.dart';
+import 'package:saber/components/canvas/stroke_shape.dart';
 import 'package:saber/data/editor/editor_core_info.dart';
 import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/editor/pdf_quality.dart';
@@ -173,6 +174,11 @@ abstract class EditorExporter {
                       picture.widget,
                       rotation: picture.rotation,
                     ),
+                  pw.Positioned.fill(
+                    child: pw.CustomPaint(
+                      painter: (graphics, size) => _paintFills(graphics, page),
+                    ),
+                  ),
                   pw.Positioned.fill(
                     child: pw.CustomPaint(
                       painter: (graphics, size) =>
@@ -515,6 +521,29 @@ abstract class EditorExporter {
       }
     }
     graphics.restoreContext();
+  }
+
+  /// The insides of [page]'s filled shapes (see [Stroke.fill]), under all
+  /// ink, as on screen.
+  static void _paintFills(PdfGraphics graphics, EditorPage page) {
+    for (final stroke in page.strokes) {
+      final fill = stroke.fill;
+      if (fill == null || stroke.fillPath == null) continue;
+      final outline = StrokeShape.of(stroke)!.outline(stroke.options.size);
+      graphics
+        ..saveContext()
+        ..setGraphicState(PdfGraphicState(fillOpacity: fill.a))
+        ..setFillColor(PdfColor.fromInt(fill.withValues(alpha: 1).toARGB32()))
+        ..drawShape(
+          [
+            for (final (i, point) in outline.indexed)
+              '${i == 0 ? 'M' : 'L'}${point.dx},${point.dy}',
+            'Z',
+          ].join(' '),
+        )
+        ..fillPath()
+        ..restoreContext();
+    }
   }
 
   /// [page]'s highlighter strokes as shapes: each colour see-through and

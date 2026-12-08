@@ -322,6 +322,7 @@ editor:
     tools: Tools
     pdf: PDF
     shapes: Shapes
+    fill: Fill (tap inside a shape)
   pens:
     fountainPen: Fountain pen
     ballpointPen: Ballpoint pen

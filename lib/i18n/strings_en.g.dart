@@ -1246,6 +1246,9 @@ class Translations$editor$toolbar$en {
 
 	/// en: 'Shapes'
 	String get shapes => 'Shapes';
+
+	/// en: 'Fill (tap inside a shape)'
+	String get fill => 'Fill (tap inside a shape)';
 }
 
 // Path: editor.pens

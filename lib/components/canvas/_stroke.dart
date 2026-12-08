@@ -97,6 +97,22 @@ class Stroke {
     markPolygonNeedsUpdating();
   }
 
+  /// The colour inside this stroke's shape (with the Fill tool), shown
+  /// only while it's a closed one (see [fillPath]). Saved; older versions
+  /// show the outline alone.
+  Color? fill;
+
+  /// Where [fill] goes: inside this stroke's shape (see [StrokeShape.of]),
+  /// or null if it has none or it isn't closed.
+  Path? get fillPath {
+    if (_fillPath case final path?) return path;
+    final shape = StrokeShape.of(this);
+    if (shape == null || !shape.isClosed) return null;
+    return _fillPath = Path()..addPolygon(shape.outline(options.size), true);
+  }
+
+  Path? _fillPath;
+
   /// Whether this tape is tapped open, showing what's under it. Not saved:
   /// tape is hidden whenever the note is opened.
   var tapeRevealed = false;
@@ -141,6 +157,7 @@ class Stroke {
     _highQualityPolygon?.shift(offset);
     _lowQualityPath = _lowQualityPath?.shift(offset);
     _highQualityPath = _highQualityPath?.shift(offset);
+    _fillPath = _fillPath?.shift(offset);
   }
 
   void markPolygonNeedsUpdating() {
@@ -150,6 +167,7 @@ class Stroke {
     _highQualityPolygon = null;
     _lowQualityPath = null;
     _highQualityPath = null;
+    _fillPath = null;
   }
 
   new({
@@ -207,19 +225,7 @@ class Stroke {
       options.streamline = 0;
     }
 
-    final Color color;
-    switch (json['c']) {
-      case (final int value):
-        color = Color(value);
-      case (final Int64 value):
-        color = Color(value.toInt());
-      case null:
-        color = defaultColor;
-      default:
-        throw Exception(
-          'Invalid color value: (${json['c'].runtimeType}) ${json['c']}',
-        );
-    }
+    final color = _colorFromJson(json['c']) ?? defaultColor;
 
     final offset = Offset(json['ox'] ?? 0, json['oy'] ?? 0);
     final pointsJson = json['p'] as List<dynamic>;
@@ -252,8 +258,20 @@ class Stroke {
       )
       ..points.addAll(points)
       .._shape = StrokeShape.fromJson(json)
+      ..fill = _colorFromJson(json[fillKey])
       ..rotation = (json[rotationKey] as num?)?.toDouble() ?? 0;
   }
+
+  /// A colour as saved (in JSON or BSON), or null if none was.
+  static Color? _colorFromJson(Object? value) => switch (value) {
+    final int value => Color(value),
+    final Int64 value => Color(value.toInt()),
+    null => null,
+    _ => throw Exception('Invalid color value: (${value.runtimeType}) $value'),
+  };
+
+  /// Where [fill] is saved.
+  static const fillKey = 'sf';
 
   /// Where [rotation] is saved, for strokes and pictures alike.
   static const rotationKey = 'ro';
@@ -275,6 +293,7 @@ class Stroke {
       if (lineStyle != .solid && lineGap != LineStyle.defaultGap) 'lg': lineGap,
       if (isTape) 'tape': true,
       if (rotation != 0) rotationKey: rotation,
+      if (fill case final fill? when fillPath != null) fillKey: fill.toARGB32(),
       ...?shape?.toJson(),
     }..addAll(options.toJson());
   }
@@ -687,7 +706,9 @@ class Stroke {
       lineStyle: lineStyle,
       lineGap: lineGap,
     );
-    restyled.rotation = rotation;
+    restyled
+      ..rotation = rotation
+      ..fill = fill;
     if (StrokeShape.of(this) case final shape?) {
       return restyled..setShape(shape);
     }
@@ -710,6 +731,7 @@ class Stroke {
         ..points.addAll(points)
         .._shape = _shape
         ..rotation = rotation
+        ..fill = fill
         // The same outline, which is slow to work out (e.g. for many copies
         // of a selection); lists copied, as [shift] moves them in place.
         .._lowQualityPieces = _copyPieces(_lowQualityPieces)

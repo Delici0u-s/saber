@@ -10,6 +10,7 @@ import 'package:saber/components/canvas/_asset_cache.dart';
 import 'package:saber/components/canvas/_stroke.dart';
 import 'package:saber/components/canvas/image/editor_image.dart';
 import 'package:saber/components/canvas/pencil_shader.dart';
+import 'package:saber/components/canvas/stroke_shape.dart';
 import 'package:saber/data/editor/editor_core_info.dart';
 import 'package:saber/data/editor/editor_exporter.dart';
 import 'package:saber/data/editor/page.dart';
@@ -128,6 +129,30 @@ void main() {
       // The empty last page, which isn't exported.
       EditorPage(),
     ]);
+
+  testWidgets('filled shapes as shapes, see-through as on screen', (
+    tester,
+  ) async {
+    await setUp(tester);
+    final filled = stroke(.fountainPen, const [Offset.zero])
+      ..setShape(
+        const EllipseShape(
+          center: Offset(300, 300),
+          u: Offset(100, 0),
+          v: Offset(0, 60),
+        ),
+      )
+      ..fill = Colors.blue.withValues(alpha: 0.4);
+    final note = noteWith(strokes: [filled]);
+    final (images, bytes) = (await tester.runAsync(() async {
+      final pdf = await EditorExporter.generatePdf(note, context);
+      final bytes = await pdf.save();
+      return (pdf.document.objects.whereType<PdfImage>().toList(), bytes);
+    }))!;
+    expect(images, isEmpty, reason: 'no pixels');
+    // The fill's opacity, as a graphic state.
+    expect(String.fromCharCodes(bytes), contains('/ca 0.4'));
+  });
 
   for (final pattern in CanvasBackgroundPattern.values) {
     testWidgets('$pattern, pens and highlighter as shapes', (tester) async {

@@ -579,6 +579,11 @@ named there). Differences from the plan:
 - *Auto* is a mode of the shapes tool (`ShapePlacer.auto`), using the last pen's colour and
   size like the other shapes; `ShapePen` and its own colour/size settings are gone. A saved last
   tool of the shape pen opens the fountain pen.
+- **E built the same day:** `data/tools/fill.dart`, `Stroke.fill` (saved as `sf` only while the
+  shape is closed), drawn under all ink (`_drawFills`, and `_paintFills` in PDF exports, with the
+  fill's opacity as a graphic state). A fill is a `transform` history item (the stroke swapped for
+  a filled copy). Old `rect`/`circle` strokes become editable shapes when filled. Like the shapes
+  tool, it isn't saved as the last tool. Tests: `test/fill_test.dart`, `pdf_export_test.dart`.
 - Tests: `test/shape_recognizer_test.dart` (every sample at 3 sizes, 3 turns, 3 wobbles; non-shapes:
   arc, wave, teardrop, scribble, tiny), `hold_to_shape_test.dart` (adjusting), `shape_placer_test.dart`
   (Auto through the editor).

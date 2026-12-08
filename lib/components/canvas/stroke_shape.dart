@@ -48,6 +48,9 @@ sealed class StrokeShape {
   /// far apart, through its corners. A closed shape ends where it starts.
   List<Offset> outline(double strokeSize);
 
+  /// Whether it goes round an area (that can be filled, see [Stroke.fill]).
+  bool get isClosed;
+
   /// This shape moved by the affine map [map] (e.g. a selection's resize or
   /// rotation).
   StrokeShape map(Offset Function(Offset) map);
@@ -152,6 +155,9 @@ class PathShape extends StrokeShape {
   /// positions.
   final List<ShapeAnchor> points;
   final bool closed;
+
+  @override
+  bool get isClosed => closed;
 
   /// Whether an arrow head points out of the first or the last anchor.
   final bool startHead, endHead;
@@ -370,6 +376,9 @@ class EllipseShape extends StrokeShape {
   };
 
   final Offset center, u, v;
+
+  @override
+  bool get isClosed => true;
 
   /// An ellipse is drawn with at least this many points, so a small one
   /// stays round.

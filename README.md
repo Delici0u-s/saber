@@ -45,7 +45,8 @@
 >   to turn it into a shape (editable, see below); keep the pen down to stretch and turn it. Shapes are
 >   read from the stroke's corners: any polygon (3–12 corners), stars, ellipses, lines, connected lines,
 >   arrows and double arrows; *Tidy shapes* snaps angles and makes nearly regular shapes, squares and
->   circles exact. The shape pen is now *Auto* in *Insert → Shapes*. ([`8c142f2`](https://github.com/Delici0u-s/saber/commit/8c142f25))
+>   circles exact. The shape pen is now *Auto* in *Insert → Shapes*. A *Fill* tool (bucket, next to
+>   the highlighter) fills the closed shape tapped, under the ink; tap again to take the fill away. ([`8c142f2`](https://github.com/Delici0u-s/saber/commit/8c142f25))
 > - **Line styles:** solid, dashed, dotted or dash-dot strokes, picked in the pen and pencil tabs (each
 >   pen remembers its own), also kept by hold to shape. Other Saber versions draw these strokes
 >   solid. ([`6005f64`](https://github.com/Delici0u-s/saber/commit/6005f64a), [`8a432da`](https://github.com/Delici0u-s/saber/commit/8a432dab))

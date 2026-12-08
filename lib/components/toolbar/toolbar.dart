@@ -17,6 +17,7 @@ import 'package:saber/components/theming/uni_icon.dart';
 import 'package:saber/components/toolbar/color_bar.dart';
 import 'package:saber/components/toolbar/eraser_modal.dart';
 import 'package:saber/components/toolbar/export_bar.dart';
+import 'package:saber/components/toolbar/fill_bar.dart';
 import 'package:saber/components/toolbar/group_divider.dart';
 import 'package:saber/components/toolbar/pen_modal.dart';
 import 'package:saber/components/toolbar/ruler_modal.dart';
@@ -33,6 +34,7 @@ import 'package:saber/data/extensions/color_extensions.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/data/tools/_tool.dart';
 import 'package:saber/data/tools/eraser.dart';
+import 'package:saber/data/tools/fill.dart';
 import 'package:saber/data/tools/highlighter.dart';
 import 'package:saber/data/tools/laser_pointer.dart';
 import 'package:saber/data/tools/pen.dart';
@@ -327,6 +329,7 @@ class _ToolbarState extends State<Toolbar> {
 
     final currentColor = switch (widget.currentTool) {
       final Pen pen => pen.color,
+      final Fill fill => fill.color,
       final Select select => select.getDominantStrokeColor(),
       _ => null,
     };
@@ -403,6 +406,21 @@ class _ToolbarState extends State<Toolbar> {
       },
       padding: buttonPadding,
       child: const FaIcon(Highlighter.highlighterIcon, size: 16),
+    );
+    final Widget fill = ToolbarIconButton(
+      tooltip: t.editor.toolbar.fill,
+      selected: widget.currentTool == Fill.currentFill,
+      enabled: !widget.readOnly,
+      onPressed: () {
+        if (widget.currentTool == Fill.currentFill) {
+          _toggleToolOptions(.fill);
+        } else {
+          toolOptionsType.value = .hide;
+          widget.setTool(Fill.currentFill);
+        }
+      },
+      padding: buttonPadding,
+      child: const Icon(Fill.icon),
     );
     final Widget color = ValueListenableBuilder(
       valueListenable: showColorOptions,
@@ -648,6 +666,7 @@ class _ToolbarState extends State<Toolbar> {
       KeyedSubtree(key: _measuredButton, child: pen),
       pencil,
       highlighter,
+      fill,
       color,
       select,
       eraser,
@@ -768,6 +787,7 @@ class _ToolbarState extends State<Toolbar> {
                   ),
                   .eraser => EraserModal(getTool: () => Eraser.currentEraser),
                   .shapes => const ShapesBar(),
+                  .fill => const FillBar(),
                   .selectMode => SelectModal(
                     setTool: widget.setTool,
                     paste: SelectionClipboard.current != null
@@ -1006,6 +1026,9 @@ enum ToolOptions {
 
   /// The options of [ShapePlacer].
   shapes,
+
+  /// The options of [Fill].
+  fill,
   selectMode,
   select,
   ruler,
