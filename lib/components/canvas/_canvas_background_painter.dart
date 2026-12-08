@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/editor/pattern_layout.dart';
 import 'package:saber/data/extensions/color_extensions.dart';
 import 'package:sbn/canvas_background_pattern.dart';
@@ -146,6 +147,15 @@ class CanvasBackgroundPainter extends CustomPainter {
     );
     if (area.isEmpty) return;
     var fromTopLeft = layout.startFor(spacing);
+    if (pattern == .millimetre) {
+      // Real millimetres, whatever the note's spacing, in whole squares.
+      spacing = EditorPage.mmToExactUnits(
+        millimetreFineMm * millimetreDivisions,
+      );
+      area = _millimetreGrid(area, size, layout, spacing);
+      if (area.isEmpty) return;
+      fromTopLeft = Offset.zero;
+    }
     // Bigger about the page's middle, for a printer that shrinks it.
     final magnify = layout.printMagnify;
     if (magnify != 1) {
@@ -310,6 +320,42 @@ class CanvasBackgroundPainter extends CustomPainter {
   /// across a big one, and every how many a medium line is.
   static const millimetreDivisions = 10, millimetreMediumEvery = 5;
 
+  /// How wide [CanvasBackgroundPattern.millimetre] paper's fine squares are,
+  /// in millimetres, like the printed paper (so big squares are 1 cm).
+  static const millimetreFineMm = 1.0;
+
+  /// The least space [CanvasBackgroundPattern.millimetre] paper leaves
+  /// along each edge of the page, in millimetres, unless the pattern's own
+  /// margins ([PatternLayout.padding]) are set.
+  static const millimetreMarginMm = 10.0;
+
+  /// The biggest grid of whole [square]s inside [area] (and, unless the
+  /// pattern's margins are set, [millimetreMarginMm] from the edges of a
+  /// page of [size]), centred in it.
+  static Rect _millimetreGrid(
+    Rect area,
+    Size size,
+    PatternLayout layout,
+    double square,
+  ) {
+    if (layout.padding == EdgeInsets.zero) {
+      final margin = EditorPage.mmToExactUnits(millimetreMarginMm);
+      area = Rect.fromLTRB(
+        max(area.left, margin),
+        max(area.top, margin),
+        min(area.right, size.width - margin),
+        min(area.bottom, size.height - margin),
+      );
+    }
+    // A little slack, so a square that fits exactly isn't lost to rounding.
+    int across(double length) => ((length + _edgeSlack) / square).floor();
+    return Rect.fromCenter(
+      center: area.center,
+      width: max(0, across(area.width)) * square,
+      height: max(0, across(area.height)) * square,
+    );
+  }
+
   /// [CanvasBackgroundPattern.millimetre] paper in [area]: big squares
   /// [spacing] wide from [start] ([PatternElement.isMajor]), divided into
   /// [millimetreDivisions] fine ones ([PatternElement.isFine]), with a
@@ -343,7 +389,7 @@ class CanvasBackgroundPainter extends CustomPainter {
         final at = startAt + i * fine;
         // A little slack, so the edge's line isn't lost to rounding.
         if (at > to + _edgeSlack) return;
-        yield (min(at, to), i);
+        yield ((at - to).abs() <= _edgeSlack ? to : at, i);
       }
     }
 
@@ -353,14 +399,6 @@ class CanvasBackgroundPainter extends CustomPainter {
         line(Offset(area.left, y), Offset(area.right, y), i),
       for (final (x, i) in lines(startX, area.left, area.right))
         line(Offset(x, area.top), Offset(x, area.bottom), i),
-      // A frame round it, like the printed paper.
-      for (final (from, to) in [
-        (area.topLeft, area.topRight),
-        (area.bottomLeft, area.bottomRight),
-        (area.topLeft, area.bottomLeft),
-        (area.topRight, area.bottomRight),
-      ])
-        PatternElement(from, to, isMajor: true),
     ];
     // Thickest last, so thin lines don't cut through them.
     elements.sort((a, b) => a.widthFactor.compareTo(b.widthFactor));

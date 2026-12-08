@@ -1,100 +1,115 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/canvas/_canvas_background_painter.dart';
+import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/editor/pattern_layout.dart';
 import 'package:sbn/canvas_background_pattern.dart';
 
 void main() {
   const divisions = CanvasBackgroundPainter.millimetreDivisions;
   const mediumEvery = CanvasBackgroundPainter.millimetreMediumEvery;
+  final fine = EditorPage.mmToExactUnits(
+    CanvasBackgroundPainter.millimetreFineMm,
+  );
+  final square = fine * divisions;
+  final margin = EditorPage.mmToExactUnits(
+    CanvasBackgroundPainter.millimetreMarginMm,
+  );
 
-  List<PatternElement> paper(Size size, PatternLayout layout) =>
-      CanvasBackgroundPainter.getPatternElements(
-        pattern: .millimetre,
-        size: size,
-        lineHeight: 40,
-        layout: layout,
-      ).toList();
+  List<PatternElement> paper(
+    Size size, {
+    PatternLayout layout = .none,
+    int lineHeight = 40,
+  }) => CanvasBackgroundPainter.getPatternElements(
+    pattern: .millimetre,
+    size: size,
+    lineHeight: lineHeight,
+    layout: layout,
+  ).toList();
 
-  /// Horizontal lines (not the frame) by height, with their kind.
-  Map<double, String> rows(List<PatternElement> elements, Rect area) => {
+  /// Where the grid is: around all its lines.
+  Rect gridOf(List<PatternElement> elements) => elements
+      .map((e) => Rect.fromPoints(e.start, e.end))
+      .reduce((a, b) => a.expandToInclude(b));
+
+  /// Horizontal lines by height, with their kind.
+  Map<double, String> rows(List<PatternElement> elements) => {
     for (final e in elements)
-      if (e.start.dy == e.end.dy &&
-          e.start.dy != area.top &&
-          e.start.dy != area.bottom &&
-          e.start.dx == area.left &&
-          e.end.dx == area.right)
+      if (e.start.dy == e.end.dy)
         e.start.dy: e.isMajor ? 'bold' : (e.isFine ? 'fine' : 'medium'),
   };
 
-  for (final spacing in [20.0, 47.6, 200.0]) {
-    test('bold every $spacing from the start, fine and medium between', () {
-      const size = Size(1000, 1400);
-      final layout = PatternLayout(
-        spacing: spacing,
-        start: Offset(spacing, spacing * 1.3),
-        padding: const EdgeInsets.fromLTRB(30, 40, 50, 60),
-      );
-      final area = layout.padding.deflateRect(Offset.zero & size);
-      final elements = paper(size, layout);
-      final byY = rows(elements, area);
-      final fine = spacing / divisions;
-      // [PatternLayout.start] is from the area's top left.
-      final firstBold = area.top + spacing * 1.3;
+  for (final size in [
+    EditorPage.defaultSize,
+    const Size(1400, 1000),
+    const Size(300, 5000),
+  ]) {
+    test('$size: 1, 5 and 10 mm lines in whole centimetres, centred, '
+        'with a margin', () {
+      final elements = paper(size);
+      final grid = gridOf(elements);
+      // Whole squares, as many as fit inside the margin, in the middle.
+      for (final (length, page) in [
+        (grid.width, size.width),
+        (grid.height, size.height),
+      ]) {
+        final squares = length / square;
+        expect(squares, moreOrLessEquals(squares.roundToDouble()));
+        expect(squares.round(), ((page - 2 * margin) / square).floor());
+      }
+      expect(grid.center.dx, moreOrLessEquals(size.width / 2));
+      expect(grid.center.dy, moreOrLessEquals(size.height / 2));
+      expect(grid.left, greaterThanOrEqualTo(margin - 1e-6));
+      expect(grid.top, greaterThanOrEqualTo(margin - 1e-6));
+
+      // Every millimetre, bold on whole centimetres (and the edges).
+      final byY = rows(elements);
+      expect(byY.length, (grid.height / fine).round() + 1);
       for (final MapEntry(key: y, value: kind) in byY.entries) {
-        final steps = ((y - firstBold) / fine).round();
-        expect(y, moreOrLessEquals(firstBold + steps * fine, epsilon: 1e-6));
-        final i = steps % divisions;
+        final i = ((y - grid.top) / fine).round() % divisions;
         expect(
           kind,
           i == 0 ? 'bold' : (i % mediumEvery == 0 ? 'medium' : 'fine'),
-          reason: 'line $steps at $y',
+          reason: 'at $y',
         );
-        expect(y, inInclusiveRange(area.top, area.bottom));
       }
-      // Every fine step strictly inside the area is there (the ones on its
-      // edges are under the frame).
-      var inside = 0;
-      for (var i = ((area.top - firstBold) / fine).floor(); ; i++) {
-        final y = firstBold + i * fine;
-        if (y >= area.bottom - 1e-6) break;
-        if (y > area.top + 1e-6) inside++;
-      }
-      expect(byY.length, inside);
-      expect(byY[firstBold], 'bold');
+      expect(byY[grid.top], 'bold');
+      expect(byY[grid.bottom], 'bold');
 
-      // A bold frame, and the thickest lines drawn last.
-      expect(
-        elements.where(
-          (e) => e.isMajor && e.start == area.topLeft && e.end == area.topRight,
-        ),
-        isNotEmpty,
-      );
+      // The thickest lines drawn last.
       final factors = elements.map((e) => e.widthFactor).toList();
       expect(factors, orderedEquals([...factors]..sort()));
-      expect(
-        const PatternElement(Offset.zero, Offset.zero, isFine: true).widthFactor,
-        lessThan(const PatternElement(Offset.zero, Offset.zero).widthFactor),
-      );
     });
   }
 
-  test('a tiny and a huge page: still a frame, nothing outside', () {
-    for (final size in [const Size(5, 5), const Size(4000, 300)]) {
-      const layout = PatternLayout(
-        spacing: 40,
-        start: Offset.zero,
-        padding: EdgeInsets.zero,
+  test('the same whatever the spacing (which is for typed text)', () {
+    final usual = paper(EditorPage.defaultSize);
+    for (final lineHeight in [10, 40, 200]) {
+      final elements = paper(EditorPage.defaultSize, lineHeight: lineHeight);
+      expect(
+        elements.map((e) => (e.start, e.end)),
+        usual.map((e) => (e.start, e.end)),
       );
-      final elements = paper(size, layout);
-      expect(elements.where((e) => e.isMajor), isNotEmpty);
-      for (final e in elements) {
-        for (final p in [e.start, e.end]) {
-          expect(p.dx, inInclusiveRange(0, size.width));
-          expect(p.dy, inInclusiveRange(0, size.height));
-        }
-      }
     }
+  });
+
+  test('the pattern\'s own margins replace the default one', () {
+    const padding = EdgeInsets.fromLTRB(5, 5, 5, 5);
+    final grid = gridOf(
+      paper(
+        EditorPage.defaultSize,
+        layout: const PatternLayout(padding: padding),
+      ),
+    );
+    final inside = padding.deflateRect(Offset.zero & EditorPage.defaultSize);
+    expect((grid.width / square).round(), (inside.width / square).floor());
+    expect(grid.left, lessThan(margin));
+  });
+
+  test('a page too small for a centimetre: nothing drawn', () {
+    final tiny = Size.square(2 * margin + square / 2);
+    expect(paper(tiny), isEmpty);
+    expect(paper(const Size(5, 5)), isEmpty);
   });
 
   test('saved by name, after all older patterns', () {
