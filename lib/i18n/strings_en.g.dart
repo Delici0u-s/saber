@@ -2244,6 +2244,9 @@ class Translations$editor$menu$patternLayout$en {
 	/// en: 'Count from the top'
 	String get reverseY => 'Count from the top';
 
+	/// en: 'Thin lines'
+	String get logFineLines => 'Thin lines';
+
 	late final Translations$editor$menu$patternLayout$printableArea$en printableArea = Translations$editor$menu$patternLayout$printableArea$en.internal(_root);
 
 	/// en: 'Set in this note before the printer setting, and used instead of it.'

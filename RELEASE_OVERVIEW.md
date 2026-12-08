@@ -60,7 +60,7 @@ Only these two go in the next release's notes (the rest of this round waits unti
 | What | How it works now |
 |---|---|
 | Pattern margins | Left, right, top and bottom each on their own. |
-| Log paper | Decades up as well as across, each axis can count from the other side, and the options line up in rows. Fine lines like printed log paper (tenths from 1 to 2, fifths up to 5, halves after), fewer where the spacing makes them too close (at least a sixth of it apart). |
+| Log paper | Decades up as well as across, each axis can count from the other side, and the options line up in rows. Fine lines like printed log paper (tenths from 1 to 2, fifths up to 5, halves after), fewer where the spacing makes them too close (at least a sixth of it apart). *Thin lines* in the log options turns them off. |
 | Spacing slider | Moves in exact 0.5 mm steps and shows mm (5 mm is exactly 5 mm, not 24 units). |
 | Millimetre paper | A new pattern: orange, the spacing's square divided into tenths with a medium line at the half (1, 5 and 10 mm lines at 10 mm spacing), in whole squares, centred, 1 cm from the edges plus the pattern's own margins. |
 | A pattern per page | The pattern menu has *All pages / This page*. On *This page*, the pattern, spacing, thickness and layout change that page only; typed text and exports follow it. The page manager marks such pages, and its button gives them the note's pattern again. Older versions show the note's pattern. |

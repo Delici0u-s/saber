@@ -37,6 +37,7 @@ class PatternLayout {
     this.decadesUp,
     this.reverseX = false,
     this.reverseY = false,
+    this.logFineLines = true,
     this.printMagnify = 1,
     this.printMargins = EdgeInsets.zero,
   });
@@ -86,6 +87,11 @@ class PatternLayout {
   /// counts from the right ([reverseX]) or from the top ([reverseY]),
   /// instead of from the left or the bottom.
   final bool reverseX, reverseY;
+
+  /// For [CanvasBackgroundPattern.log] paper: whether each step between the
+  /// lines at 1 to 9 is divided by thin lines (see
+  /// [CanvasBackgroundPainter.logMostParts]).
+  final bool logFineLines;
 
   /// The fewest and most [decades] accepted.
   static const decadesRange = (min: 1, max: 6);
@@ -147,6 +153,7 @@ class PatternLayout {
     double? decadesUp,
     bool? reverseX,
     bool? reverseY,
+    bool? logFineLines,
     double? printMagnify,
     EdgeInsets? printMargins,
   }) => PatternLayout(
@@ -159,6 +166,7 @@ class PatternLayout {
     decadesUp: decadesUp ?? this.decadesUp,
     reverseX: reverseX ?? this.reverseX,
     reverseY: reverseY ?? this.reverseY,
+    logFineLines: logFineLines ?? this.logFineLines,
     printMagnify: printMagnify ?? this.printMagnify,
     printMargins: printMargins ?? this.printMargins,
   );
@@ -174,6 +182,7 @@ class PatternLayout {
     decadesUp: decadesUp,
     reverseX: reverseX,
     reverseY: reverseY,
+    logFineLines: logFineLines,
   );
 
   /// The note's JSON fields for this layout (none for [PatternLayout.none]).
@@ -192,6 +201,7 @@ class PatternLayout {
     'lu': ?decadesUp,
     if (reverseX) 'lrx': true,
     if (reverseY) 'lry': true,
+    if (!logFineLines) 'lf': false,
   };
 
   /// The layout in a note's [json] (see [toJson]).
@@ -233,6 +243,7 @@ class PatternLayout {
       },
       reverseX: json['lrx'] == true,
       reverseY: json['lry'] == true,
+      logFineLines: json['lf'] != false,
     );
   }
 
@@ -260,6 +271,7 @@ class PatternLayout {
       other.decadesUp == decadesUp &&
       other.reverseX == reverseX &&
       other.reverseY == reverseY &&
+      other.logFineLines == logFineLines &&
       other.printMagnify == printMagnify &&
       other.printMargins == printMargins;
 
@@ -274,6 +286,7 @@ class PatternLayout {
     decadesUp,
     reverseX,
     reverseY,
+    logFineLines,
     printMagnify,
     printMargins,
   );

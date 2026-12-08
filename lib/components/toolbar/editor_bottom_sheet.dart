@@ -812,6 +812,12 @@ class _LogPatternOptions extends StatelessWidget {
                 onSelectionChanged: (selected) =>
                     setPatternLayout(layout.copyWith(logAxes: selected.single)),
               ),
+              FilterChip(
+                label: Text(strings.logFineLines),
+                selected: layout.logFineLines,
+                onSelected: (on) =>
+                    setPatternLayout(layout.copyWith(logFineLines: on)),
+              ),
             ],
           ),
           Table(

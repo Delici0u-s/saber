@@ -80,7 +80,7 @@
 > - **Keeping a scribble:** hold the pen still before lifting and the scribble stays as ink
 >   instead of erasing; or undo once after it erased, which keeps the scribble.
 > - **Log paper:** semi-log either way or log-log, 1–6 decades per page; fine lines like printed
->   log paper, fewer at bigger spacings.
+>   log paper (or none), fewer at bigger spacings.
 > - **Exact page patterns:** spacing in mm with decimals, where the first line and column start,
 >   margins without pattern, and a print scale for PDF exports (note menu → *Pattern layout*).
 > - **Millimetre paper:** orange, the spacing's square divided into tenths with a medium line at

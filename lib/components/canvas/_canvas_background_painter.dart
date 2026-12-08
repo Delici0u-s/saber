@@ -417,7 +417,8 @@ class CanvasBackgroundPainter extends CustomPainter {
   /// between them is divided by [PatternElement.isFine] lines into as many
   /// of [logDivisions] parts as keeps them all at least a
   /// [logFineFraction] of [spacing] wide, and no more than printed log
-  /// paper has there ([logMostParts]). Linear
+  /// paper has there ([logMostParts]); none without
+  /// [PatternLayout.logFineLines]. Linear
   /// axes: [spacing] apart from [start], like a grid.
   static Iterable<PatternElement> _logElements(
     Rect area,
@@ -450,6 +451,7 @@ class CanvasBackgroundPainter extends CustomPainter {
           // The narrowest part is the last one.
           final parts = logDivisions.firstWhere(
             (parts) =>
+                layout.logFineLines &&
                 parts <= logMostParts[k - 1] &&
                 at(d, k + 1.0, decade) - at(d, k + 1 - 1 / parts, decade) >=
                     spacing * logFineFraction,

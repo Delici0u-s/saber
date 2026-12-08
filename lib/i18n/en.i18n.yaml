@@ -520,6 +520,7 @@ editor:
       decadesUp: Decades up
       reverseX: Count from the right
       reverseY: Count from the top
+      logFineLines: Thin lines
       printableArea:
         open: Printer…
         title: Printer

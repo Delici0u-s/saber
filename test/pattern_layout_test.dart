@@ -314,6 +314,21 @@ void main() {
         );
       });
 
+      test('thin lines can be turned off, and that is saved', () {
+        final off = padded.copyWith(logAxes: .both, logFineLines: false);
+        final els = elements(.log, off);
+        expect(els.where((e) => e.isFine), isEmpty);
+        // The decades and 1 to 9 stay.
+        expect(
+          xsOf(els),
+          xsOf(elements(.log, padded.copyWith(logAxes: .both))),
+        );
+        expect(PatternLayout.fromJson(off.toJson()), off);
+        expect(off.toJson()['lf'], false);
+        // On (the default) isn't saved.
+        expect(PatternLayout.none.toJson(), isNot(contains('lf')));
+      });
+
       test('decades and axes are saved', () {
         const layout = PatternLayout(
           logAxes: .both,
@@ -634,6 +649,14 @@ void main() {
     expect(logLayout.decadesUp! % 1, 0, reason: 'a whole number of steps');
     expect(logLayout.reverseX, isFalse);
     expect(logLayout.reverseY, isTrue);
+    // Thin lines: on until turned off.
+    expect(logLayout.logFineLines, isTrue);
+    final thin = find.text(strings.logFineLines);
+    await tester.ensureVisible(thin);
+    await tester.tap(thin);
+    await tester.pumpAndSettle();
+    expect(state.coreInfo.patternLayout.logFineLines, isFalse);
+    expect(state.coreInfo.patternLayout.reverseY, isTrue);
     // The rest is kept.
     expect(state.coreInfo.patternLayout.padding, layout.padding);
 
