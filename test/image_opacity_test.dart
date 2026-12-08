@@ -11,7 +11,9 @@ import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/editor/selection_clipboard.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/flavor_config.dart';
+import 'package:saber/data/tools/pen.dart';
 import 'package:saber/data/tools/select.dart';
+import 'package:saber/data/tools/select_box.dart';
 import 'package:saber/i18n/strings.g.dart';
 import 'package:saber/pages/editor/editor.dart';
 
@@ -105,17 +107,37 @@ void main() {
       matching: find.byType(Slider),
     );
     expect(slider, findsOneWidget);
-    // Across (nearly) its whole cell.
+    // Across most of its cell.
     final cell = tester.getRect(
       find.ancestor(of: slider, matching: find.byType(InkWell)).first,
     );
-    expect(tester.getRect(slider).width, greaterThan(cell.width * 0.9));
+    final sliderRect = tester.getRect(slider);
+    expect(sliderRect.width, greaterThan(cell.width * 0.75));
+    // The thumb stays inside the cell, even at the ends.
+    final halfThumb =
+        const RoundSliderThumbShape().getPreferredSize(true, false).width / 2;
+    final slid = tester.widget<Slider>(slider);
+    final padding = slid.padding!.resolve(TextDirection.ltr);
+    expect(padding.left, greaterThanOrEqualTo(halfThumb));
+    expect(sliderRect.left, greaterThanOrEqualTo(cell.left));
+    expect(sliderRect.right, lessThanOrEqualTo(cell.right));
     // From full (the thumb at the right end) a quarter of the way down.
     final track = tester.getRect(slider);
-    await tester.dragFrom(
-      // The right end: full, where it already is.
-      Offset(track.right - 1, track.center.dy),
-      Offset(-track.width / 4, 0),
+    await tester.timedDragFrom(
+      // The thumb, at the right end: full, where it already is (just
+      // inside the slider).
+      Offset(
+        track.right -
+            tester
+                .widget<Slider>(slider)
+                .padding!
+                .resolve(TextDirection.ltr)
+                .right -
+            1,
+        track.center.dy,
+      ),
+      Offset(-track.width / 2, 0),
+      const Duration(milliseconds: 300),
     );
     await tester.pumpAndSettle();
     final dragged = image.opacity;
@@ -174,9 +196,19 @@ void main() {
       matching: find.byType(Slider),
     );
     final track = tester.getRect(slider);
-    await tester.dragFrom(
-      Offset(track.right - 1, track.center.dy),
+    await tester.timedDragFrom(
+      Offset(
+        track.right -
+            tester
+                .widget<Slider>(slider)
+                .padding!
+                .resolve(TextDirection.ltr)
+                .right -
+            1,
+        track.center.dy,
+      ),
       Offset(-track.width / 2, 0),
+      const Duration(milliseconds: 300),
     );
     await tester.pumpAndSettle();
     final dragged = images.first.opacity;
@@ -192,6 +224,28 @@ void main() {
     state.redo();
     await tester.pump();
     expect(images.map((i) => i.opacity), [dragged, dragged]);
+
+    // Pictures and ink selected together: no picture options.
+    final page = state.coreInfo.pages.first;
+    Offset onScreen(Offset onPage) => page.renderBox!.localToGlobal(onPage);
+    Future<void> drag(Offset from, Offset to) async {
+      final gesture = await tester.startGesture(onScreen(from));
+      for (var i = 1; i <= 10; i++) {
+        await gesture.moveTo(onScreen(Offset.lerp(from, to, i / 10)!));
+        await tester.pump(const Duration(milliseconds: 8));
+      }
+      await gesture.up();
+      await tester.pumpAndSettle();
+    }
+
+    state.currentTool = Pen.currentPen;
+    await drag(const Offset(150, 200), const Offset(400, 220));
+    expect(page.strokes, isNotEmpty);
+    state.currentTool = SelectBox.currentSelect;
+    await drag(const Offset(50, 50), const Offset(900, 900));
+    expect(SelectBox.currentSelect.selectResult.strokes, isNotEmpty);
+    expect(SelectBox.currentSelect.selectResult.images, isNotEmpty);
+    expect(find.byTooltip(t.editor.imageOptions.title), findsNothing);
 
     // A background (e.g. a PDF page) records the same way.
     final background = images.first;

@@ -165,11 +165,6 @@ class _CanvasImageDialogState extends State<CanvasImageDialog> {
       _CanvasImageDialogItem(
         onTap: null,
         title: OpacitySlider.labelFor([widget.image]),
-        // The slider across the whole cell; the title keeps its padding.
-        padding: _CanvasImageDialogItem.defaultPadding.copyWith(
-          left: 0,
-          right: 0,
-        ),
         child: Center(
           child: OpacitySlider(
             images: [widget.image],
@@ -200,24 +195,11 @@ class _CanvasImageDialogState extends State<CanvasImageDialog> {
 }
 
 class _CanvasImageDialogItem extends StatelessWidget {
-  const new({
-    required this.onTap,
-    required this.title,
-    required this.child,
-    this.padding = defaultPadding,
-  });
+  const new({required this.onTap, required this.title, required this.child});
 
   final VoidCallback? onTap;
   final String title;
   final Widget child;
-
-  /// Around [child] and [title].
-  final EdgeInsets padding;
-
-  static const defaultPadding = EdgeInsets.symmetric(
-    horizontal: 8,
-    vertical: 16,
-  );
 
   @override
   Widget build(BuildContext context) {
@@ -228,7 +210,7 @@ class _CanvasImageDialogItem extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: padding,
+          padding: const .symmetric(horizontal: 8, vertical: 16),
           child: Column(
             children: [
               Expanded(child: child),

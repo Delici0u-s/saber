@@ -416,7 +416,8 @@ class CanvasBackgroundPainter extends CustomPainter {
   /// bottom (or the other side, see [PatternLayout.reverseX]). Each step
   /// between them is divided by [PatternElement.isFine] lines into as many
   /// of [logDivisions] parts as keeps them all at least a
-  /// [logFineFraction] of [spacing] wide. Linear
+  /// [logFineFraction] of [spacing] wide, and no more than printed log
+  /// paper has there ([logMostParts]). Linear
   /// axes: [spacing] apart from [start], like a grid.
   static Iterable<PatternElement> _logElements(
     Rect area,
@@ -449,8 +450,9 @@ class CanvasBackgroundPainter extends CustomPainter {
           // The narrowest part is the last one.
           final parts = logDivisions.firstWhere(
             (parts) =>
+                parts <= logMostParts[k - 1] &&
                 at(d, k + 1.0, decade) - at(d, k + 1 - 1 / parts, decade) >=
-                spacing * logFineFraction,
+                    spacing * logFineFraction,
             orElse: () => 1,
           );
           for (var i = 1; i < parts; i++) {
@@ -509,9 +511,15 @@ class CanvasBackgroundPainter extends CustomPainter {
   /// into, most first (see [_logElements]).
   static const logDivisions = [10, 5, 2];
 
-  /// How close fine lines of log paper may be, as a part of the spacing (as
-  /// on millimetre paper, a tenth: see [millimetreDivisions]).
-  static const logFineFraction = 1 / millimetreDivisions;
+  /// The most parts each step of log paper (from 1 to 2, … 9 to 10) is
+  /// divided into: as on printed log paper, tenths from 1 to 2, fifths up
+  /// to 5, halves after that.
+  static const logMostParts = [10, 5, 5, 5, 2, 2, 2, 2, 2];
+
+  /// How close fine lines of log paper may be, as a part of the spacing: at
+  /// the usual spacing, three decades across a page get [logMostParts]
+  /// nearly everywhere (up to 9 to 10), and a bigger spacing fewer.
+  static const logFineFraction = 1 / 6;
 
   /// How far past the edge a log line may land and still be drawn on it.
   static const _edgeSlack = 1e-6;

@@ -46,9 +46,15 @@ class _OpacitySliderState extends State<OpacitySlider> {
 
   @override
   Widget build(BuildContext context) => Slider(
-    // As long a track as fits in a small space (the track still leaves
-    // room for the thumb at its ends).
-    padding: EdgeInsets.zero,
+    // As long a track as fits in a small space: room for half the thumb at
+    // each end (not its whole glow, as by default), so it stays inside.
+    padding: EdgeInsets.symmetric(
+      horizontal:
+          (SliderTheme.of(context).thumbShape ?? const RoundSliderThumbShape())
+              .getPreferredSize(true, false)
+              .width /
+          2,
+    ),
     value: widget.images.first.opacity,
     divisions: OpacitySlider.divisions,
     onChangeStart: (_) =>

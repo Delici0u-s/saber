@@ -230,7 +230,7 @@ void main() {
       });
 
       test('the spacing divides each step into 2, 5 or 10 fine lines, '
-          'no closer than a tenth of it', () {
+          'no closer than a part of it, and no more than printed paper', () {
         for (final spacing in [4.0, 10.0, 25.0, 60.0, 400.0]) {
           final els = elements(
             .log,
@@ -268,7 +268,9 @@ void main() {
             double last(int p) =>
                 (log10(k + 1) - log10(k + 1 - 1 / p)) * decade;
             final best = CanvasBackgroundPainter.logDivisions.firstWhere(
-              (p) => last(p) >= minGap,
+              (p) =>
+                  p <= CanvasBackgroundPainter.logMostParts[k - 1] &&
+                  last(p) >= minGap,
               orElse: () => 1,
             );
             expect(parts, best, reason: 'spacing $spacing, $k to ${k + 1}');
@@ -279,10 +281,25 @@ void main() {
           .log,
           padded.copyWith(spacing: spacing),
         ).where((e) => e.isFine).length;
-        expect(count(5), greaterThan(count(30)));
+        expect(
+          count(lineHeight.toDouble()),
+          greaterThan(count(lineHeight * 4.0)),
+        );
+        // Finest: as printed, however small the spacing.
+        expect(count(1), count(lineHeight / 2));
         expect(count(10000), 0);
-        // At the usual spacing, the high end of a decade (9 to 10) too.
+        // At the usual spacing: like printed paper, the high end of a
+        // decade (9 to 10) too, and never more than it.
         final usual = elements(.log, padded);
+        final usualFine = usual
+            .where((e) => e.isFine && e.start.dx == e.end.dx)
+            .length;
+        final decades = padded.decades;
+        final printed = CanvasBackgroundPainter.logMostParts
+            .map((parts) => parts - 1)
+            .reduce((a, b) => a + b);
+        expect(usualFine, lessThanOrEqualTo(printed * decades));
+        expect(usualFine, greaterThan(printed * decades / 2));
         final decade = area.width / 3;
         final nine = area.left + log10(9) * decade;
         expect(

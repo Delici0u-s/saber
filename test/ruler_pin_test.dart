@@ -63,6 +63,14 @@ void main() {
     await tester.pump();
     expect(ruler.centerIn(size), onPage + const Offset(10, -30));
 
+    // Pinned: no ring to turn it by.
+    bool turnable() =>
+        (tester.widget<CustomPaint>(find.byKey(ruler.overlayKey)).painter!
+                    as dynamic)
+                .turnable
+            as bool;
+    expect(turnable(), isFalse);
+
     // Dragged or turned by hand while pinned: nothing moves.
     final pinnedAt = ruler.centerIn(size);
     final angle = ruler.angle;
@@ -77,6 +85,9 @@ void main() {
     view.value = Matrix4.identity();
     await tester.pump();
     expect(ruler.centerIn(size), onPage + const Offset(10, -30));
+
+    await tester.pump();
+    expect(turnable(), isTrue);
 
     // Unpinned, a drag moves it again.
     final before = ruler.centerIn(size);

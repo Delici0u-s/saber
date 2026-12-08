@@ -916,6 +916,7 @@ class _RulerOverlayState extends State<RulerOverlay> {
                       unit: ruler.unit,
                       markMm: ruler.unit.markMm,
                       bodyOpacity: ruler.opacity,
+                      turnable: !ruler.pinned,
                       colorScheme: colorScheme,
                       textStyle: textStyle,
                     ),
@@ -947,6 +948,7 @@ class _RulerPainter extends CustomPainter {
     required this.unit,
     required this.markMm,
     required this.bodyOpacity,
+    required this.turnable,
     required this.colorScheme,
     required this.textStyle,
   });
@@ -967,6 +969,10 @@ class _RulerPainter extends CustomPainter {
 
   /// Opacity of the ruler's body, so the page shows through it.
   final double bodyOpacity;
+
+  /// Whether the ring can be dragged to turn the ruler (not while it's
+  /// [Ruler.pinned]); if not, only the angle shows there.
+  final bool turnable;
 
   /// The body's shadow, as a [Material] elevation.
   static const _elevation = 3.0;
@@ -1641,12 +1647,31 @@ class _RulerPainter extends CustomPainter {
   }
 
   void _paintRing(Canvas canvas) {
+    // Pinned: only the hole, with the angle.
+    canvas.drawCircle(
+      Offset.zero,
+      turnable ? outline.ringOuter : outline.ringInner,
+      Paint()..color = colorScheme.surface,
+    );
+    if (turnable) _paintRingHandle(canvas);
+
+    // The angle, upright whichever way the ruler is turned.
+    canvas.save();
+    canvas.rotate(-angle);
+    final label = _layOutText(
+      angleUnit.format(degrees),
+      textStyle.copyWith(color: colorScheme.onSurface),
+    );
+    label.paint(canvas, Offset(-label.width / 2, -label.height / 2));
+    canvas.restore();
+  }
+
+  /// The ring's band and arrows, showing that dragging it turns the ruler.
+  void _paintRingHandle(Canvas canvas) {
     final inner = outline.ringInner, outer = outline.ringOuter;
     final width = outer - inner;
     final middle = (inner + outer) / 2;
     final accent = colorScheme.primary;
-
-    canvas.drawCircle(Offset.zero, outer, Paint()..color = colorScheme.surface);
     canvas.drawCircle(
       Offset.zero,
       middle,
@@ -1682,16 +1707,6 @@ class _RulerPainter extends CustomPainter {
       canvas.drawLine(tip, back + across * (head / 2), arrows);
       canvas.drawLine(tip, back - across * (head / 2), arrows);
     }
-
-    // The angle, upright whichever way the ruler is turned.
-    canvas.save();
-    canvas.rotate(-angle);
-    final label = _layOutText(
-      angleUnit.format(degrees),
-      textStyle.copyWith(color: colorScheme.onSurface),
-    );
-    label.paint(canvas, Offset(-label.width / 2, -label.height / 2));
-    canvas.restore();
   }
 
   static int _lcm(int a, int b) => a * b ~/ _gcd(a, b);
@@ -1715,6 +1730,7 @@ class _RulerPainter extends CustomPainter {
       degrees != oldDelegate.degrees ||
       markMm != oldDelegate.markMm ||
       bodyOpacity != oldDelegate.bodyOpacity ||
+      turnable != oldDelegate.turnable ||
       colorScheme != oldDelegate.colorScheme ||
       textStyle != oldDelegate.textStyle;
 }

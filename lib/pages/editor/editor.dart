@@ -1631,14 +1631,15 @@ class EditorState extends State<Editor> {
   /// Opens the options of the selected picture (see
   /// [CanvasImage.showOptions]) if that's all that's selected, the opacity
   /// of the selected pictures if there are several ([OpacityDialog]); null
-  /// if none are.
+  /// if no pictures are, or strokes are too.
   VoidCallback? get _selectedImageOptions {
     final select = currentTool;
     if (select is! Select || !select.doneSelecting) return null;
     final result = select.selectResult;
-    if (result.images.isEmpty) return null;
-    // Several pictures (or pictures and strokes): their opacity, together.
-    if (result.strokes.isNotEmpty || result.images.length != 1) {
+    // Only for pictures alone.
+    if (result.images.isEmpty || result.strokes.isNotEmpty) return null;
+    // Several pictures: their opacity, together.
+    if (result.images.length != 1) {
       final images = result.images.toList();
       return () => showDialog<void>(
         context: context,
