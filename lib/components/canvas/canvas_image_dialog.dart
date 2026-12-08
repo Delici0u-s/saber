@@ -6,7 +6,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/canvas/image/editor_image.dart';
 import 'package:saber/components/canvas/image_crop_dialog.dart';
-import 'package:saber/components/canvas/opacity_slider.dart';
+import 'package:saber/components/canvas/image_setting_slider.dart';
 import 'package:saber/components/theming/adaptive_icon.dart';
 import 'package:saber/components/theming/adaptive_switch.dart';
 import 'package:saber/components/theming/saber_theme.dart';
@@ -160,38 +160,44 @@ class _CanvasImageDialogState extends State<CanvasImageDialog> {
       ),
     ];
 
-    // How opaque the picture is (see [EditorImage.opacity]).
-    children.add(
-      _CanvasImageDialogItem(
-        onTap: null,
-        title: OpacitySlider.labelFor([widget.image]),
-        child: Center(
-          child: OpacitySlider(
-            images: [widget.image],
-            redraw: () => setState(widget.redrawImage),
-            done: OpacitySlider.record,
-          ),
-        ),
-      ),
-    );
-
     final gridView = GridView.count(
       crossAxisCount: widget.singleRow ? children.length : 2,
-      crossAxisSpacing: 8,
-      mainAxisSpacing: 8,
+      crossAxisSpacing: _CanvasImageDialogItem.spacing,
+      mainAxisSpacing: _CanvasImageDialogItem.spacing,
       shrinkWrap: true,
       children: children,
     );
+    // Under the buttons, as wide as them: the sliders don't fit in a square.
+    final sliders = Material(
+      color: _CanvasImageDialogItem.color(context),
+      borderRadius: _CanvasImageDialogItem.borderRadius,
+      child: Padding(
+        padding: _CanvasImageDialogItem.padding,
+        child: ImageSettingSliders(
+          images: [widget.image],
+          redraw: widget.redrawImage,
+        ),
+      ),
+    );
     // issues with intrinsic sizes with each type of dialog
-    if (platform.isCupertino) {
-      return AspectRatio(
-        aspectRatio: widget.singleRow ? children.length / 1 : 2,
-        child: gridView,
-      );
-    } else {
-      return SizedBox(width: 250, child: gridView);
-    }
+    final buttons = platform.isCupertino
+        ? AspectRatio(
+            aspectRatio: widget.singleRow ? children.length / 1 : 2,
+            child: gridView,
+          )
+        : gridView;
+    final column = Column(
+      mainAxisSize: .min,
+      spacing: _CanvasImageDialogItem.spacing,
+      children: [buttons, sliders],
+    );
+    return platform.isCupertino
+        ? column
+        : SizedBox(width: _width, child: column);
   }
+
+  /// How wide the dialog is, but for Cupertino (where it fills the sheet).
+  static const _width = 250.0;
 }
 
 class _CanvasImageDialogItem extends StatelessWidget {
@@ -201,16 +207,25 @@ class _CanvasImageDialogItem extends StatelessWidget {
   final String title;
   final Widget child;
 
+  /// The gap between items.
+  static const spacing = 8.0;
+
+  static const borderRadius = BorderRadius.all(.circular(8));
+  static const padding = EdgeInsets.symmetric(horizontal: 8, vertical: 16);
+
+  /// An item's background.
+  static Color color(BuildContext context) =>
+      ColorScheme.of(context).primary.withValues(alpha: 0.05);
+
   @override
   Widget build(BuildContext context) {
-    final colorScheme = ColorScheme.of(context);
     return Material(
-      color: colorScheme.primary.withValues(alpha: 0.05),
-      borderRadius: const .all(.circular(8)),
+      color: color(context),
+      borderRadius: borderRadius,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const .symmetric(horizontal: 8, vertical: 16),
+          padding: padding,
           child: Column(
             children: [
               Expanded(child: child),

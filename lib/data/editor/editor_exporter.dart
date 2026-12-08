@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -123,6 +124,42 @@ abstract class EditorExporter {
         primaryColor: theme.primary,
         secondaryColor: theme.secondary,
       );
+      final pattern = InnerCanvas.backgroundPainterWith(
+        coreInfo,
+        page,
+        invert: false,
+        primaryColor: theme.primary,
+        secondaryColor: theme.secondary,
+        patternOnly: true,
+      );
+      // The pattern on top of [images] that ask for it, each inside its box
+      // ([wholePage] for a background).
+      pw.Widget patternOn(
+        Iterable<EditorImage> images, {
+        bool wholePage = false,
+      }) => pw.Positioned.fill(
+        child: pw.CustomPaint(
+          painter: (graphics, size) {
+            for (final image in images) {
+              if (image.patternAbove <= 0) continue;
+              _paintPatternOn(
+                graphics,
+                pageSize,
+                pattern,
+                wholePage
+                    ? [
+                        Offset.zero,
+                        pageSize.topRight(.zero),
+                        pageSize.bottomRight(.zero),
+                        pageSize.bottomLeft(.zero),
+                      ]
+                    : _corners(image.dstRect, image.rotation),
+                image.patternAbove,
+              );
+            }
+          },
+        ),
+      );
 
       pw.Widget placed(Rect rect, pw.Widget child, {double rotation = 0}) =>
           pw.Positioned(
@@ -168,12 +205,16 @@ abstract class EditorExporter {
                   ),
                   if (part.under case final under?)
                     layer(under, context.document),
-                  for (final picture in part.pictures)
+                  patternOn([?page.backgroundImage], wholePage: true),
+                  patternOn(part.drawnPictures),
+                  for (final picture in part.pictures) ...[
                     placed(
                       picture.rect,
                       picture.widget,
                       rotation: picture.rotation,
                     ),
+                    patternOn([picture.image]),
+                  ],
                   pw.Positioned.fill(
                     child: pw.CustomPaint(
                       painter: (graphics, size) => _paintFills(graphics, page),
@@ -250,6 +291,7 @@ abstract class EditorExporter {
               withIndicator: indicator,
             )
           : null,
+      drawnPictures: drawnPictures,
       pictures: pictures,
       pencil: pencil.isNotEmpty
           ? await _layer(
@@ -307,6 +349,7 @@ abstract class EditorExporter {
             : pw.Opacity(opacity: image.opacity, child: widget),
         rect: image.dstRect,
         rotation: image.rotation,
+        image: image,
       );
     } on Object catch (e) {
       log.warning('Picture drawn as pixels instead: $e');
@@ -523,6 +566,69 @@ abstract class EditorExporter {
     graphics.restoreContext();
   }
 
+  /// The corners of [rect] turned by [rotation] (clockwise) around its
+  /// middle.
+  static List<Offset> _corners(Rect rect, double rotation) {
+    final (c, s) = (cos(rotation), sin(rotation));
+    return [
+      for (final corner in [
+        rect.topLeft,
+        rect.topRight,
+        rect.bottomRight,
+        rect.bottomLeft,
+      ])
+        rect.center +
+            Offset(
+              (corner - rect.center).dx * c - (corner - rect.center).dy * s,
+              (corner - rect.center).dx * s + (corner - rect.center).dy * c,
+            ),
+    ];
+  }
+
+  /// [pattern]'s lines and dots on a page of [pageSize] inside [area] (a
+  /// polygon on the page), [strength] strongly (see
+  /// [EditorImage.patternAbove]).
+  static void _paintPatternOn(
+    PdfGraphics graphics,
+    Size pageSize,
+    CanvasBackgroundPainter pattern,
+    List<Offset> area,
+    double strength,
+  ) {
+    double y(double onPage) => pageSize.height - onPage;
+    graphics
+      ..saveContext()
+      ..moveTo(area.first.dx, y(area.first.dy));
+    for (final corner in area.skip(1)) {
+      graphics.lineTo(corner.dx, y(corner.dy));
+    }
+    graphics
+      ..closePath()
+      ..clipPath();
+    for (final (:element, :color, :width) in pattern.styledElements(pageSize)) {
+      final pdfColor = PdfColor.fromInt(color.withValues(alpha: 1).toARGB32());
+      final opacity = color.a * strength;
+      graphics.setGraphicState(
+        PdfGraphicState(strokeOpacity: opacity, fillOpacity: opacity),
+      );
+      if (element.isLine) {
+        graphics
+          ..setStrokeColor(pdfColor)
+          ..setLineWidth(width)
+          ..moveTo(element.start.dx, y(element.start.dy))
+          ..lineTo(element.end.dx, y(element.end.dy))
+          ..strokePath();
+      } else {
+        final radius = CanvasBackgroundPainter.dotRadius(width);
+        graphics
+          ..setFillColor(pdfColor)
+          ..drawEllipse(element.start.dx, y(element.start.dy), radius, radius)
+          ..fillPath();
+      }
+    }
+    graphics.restoreContext();
+  }
+
   /// The insides of [page]'s filled shapes (see [Stroke.fill]), under all
   /// ink, as on screen.
   static void _paintFills(PdfGraphics graphics, EditorPage page) {
@@ -708,7 +814,13 @@ abstract class EditorExporter {
 
 /// What of a page goes in a PDF other than as shapes (see
 /// [EditorExporter.generatePdf]).
-typedef _PageParts = ({_Layer? under, List<_Picture> pictures, _Layer? pencil});
+/// [drawnPictures]: the pictures in [under].
+typedef _PageParts = ({
+  _Layer? under,
+  List<EditorImage> drawnPictures,
+  List<_Picture> pictures,
+  _Layer? pencil,
+});
 
 /// Pixels to put at [rect] on the page.
 typedef _Layer = ({_Pixels pixels, Rect rect});
@@ -724,7 +836,12 @@ typedef _Jpegs = ({Uint8List color, im.Image mask});
 typedef _Area = ({int left, int top, int width, int height});
 
 /// A picture's own file, to put at [rect] turned by [rotation].
-typedef _Picture = ({pw.Widget widget, Rect rect, double rotation});
+typedef _Picture = ({
+  pw.Widget widget,
+  Rect rect,
+  double rotation,
+  EditorImage image,
+});
 
 /// Applies a consistent theme to its [child] so that exports
 /// look the same regardless of the user's current theme or device.

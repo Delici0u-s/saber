@@ -18,6 +18,7 @@ import 'package:saber/components/canvas/image/sharp_pdf_page.dart';
 import 'package:saber/components/canvas/invert_widget.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/prefs.dart';
+import 'package:saber/i18n/strings.g.dart';
 import 'package:saber/pages/editor/editor.dart';
 
 part 'pdf_editor_image.dart';
@@ -48,9 +49,10 @@ sealed class EditorImage extends ChangeNotifier {
   void Function(EditorImage)? onDeleteImage;
   void Function()? onMiscChange;
 
-  /// Called once a change of opacity is done, with what it was before for
+  /// Called once a change of [setting] is done, with what it was before for
   /// each picture changed (one undo step).
-  void Function(Map<EditorImage, double> before)? onOpacityChange;
+  void Function(ImageSetting setting, Map<EditorImage, double> before)?
+  onSettingChange;
 
   /// Replaces this image on its page with [replacement] (e.g. a cropped copy).
   void Function(EditorImage original, EditorImage replacement)? onReplaceImage;
@@ -149,6 +151,13 @@ sealed class EditorImage extends ChangeNotifier {
 
   static const opacityKey = 'op';
 
+  /// How strongly the page's pattern (lines, grid, dots) is drawn on top of
+  /// it, from 0 (not at all) to 1, e.g. to write on lines across a picture.
+  /// Saved under [patternAboveKey]; older versions don't draw it.
+  var patternAbove = 0.0;
+
+  static const patternAboveKey = 'pa';
+
   /// The box it takes up on the page, turned by [rotation].
   Rect get bounds {
     if (rotation == 0) return dstRect;
@@ -218,7 +227,8 @@ sealed class EditorImage extends ChangeNotifier {
     return image
       ..quarterTurns = json['qt'] ?? 0
       ..rotation = (json[Stroke.rotationKey] as num?)?.toDouble() ?? 0
-      ..opacity = (json[opacityKey] as num?)?.toDouble() ?? 1;
+      ..opacity = (json[opacityKey] as num?)?.toDouble() ?? 1
+      ..patternAbove = (json[patternAboveKey] as num?)?.toDouble() ?? 0;
   }
 
   @mustBeOverridden
@@ -242,6 +252,7 @@ sealed class EditorImage extends ChangeNotifier {
     if (quarterTurns != 0) 'qt': quarterTurns,
     if (rotation != 0) Stroke.rotationKey: rotation,
     if (opacity != 1) opacityKey: opacity,
+    if (patternAbove != 0) patternAboveKey: patternAbove,
   };
 
   /// Images are loaded out after 5 seconds of not being visible.
@@ -349,4 +360,28 @@ sealed class EditorImage extends ChangeNotifier {
 
     return Size(width, height);
   }
+}
+
+/// A setting of a picture set with a slider, from 0 to 1.
+enum ImageSetting {
+  /// [EditorImage.patternAbove].
+  patternAbove,
+
+  /// [EditorImage.opacity].
+  opacity;
+
+  double of(EditorImage image) => switch (this) {
+    patternAbove => image.patternAbove,
+    opacity => image.opacity,
+  };
+
+  void set(EditorImage image, double value) => switch (this) {
+    patternAbove => image.patternAbove = value,
+    opacity => image.opacity = value,
+  };
+
+  String get label => switch (this) {
+    patternAbove => t.editor.imageOptions.patternAbove,
+    opacity => t.editor.imageOptions.opacity,
+  };
 }

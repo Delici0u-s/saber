@@ -2,8 +2,10 @@ import 'dart:math';
 
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/components/canvas/_canvas_background_painter.dart';
 import 'package:saber/components/canvas/canvas_image_dialog.dart';
 import 'package:saber/components/canvas/image/editor_image.dart';
+import 'package:saber/components/canvas/pattern_on_picture.dart';
 import 'package:saber/components/theming/adaptive_alert_dialog.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/i18n/strings.g.dart';
@@ -16,6 +18,7 @@ class CanvasImage extends StatefulHookWidget {
     required this.pageSize,
     required this.setAsBackground,
     this.isBackground = false,
+    this.pattern,
     this.readOnly = false,
     this.selected = false,
   }) : super(key: Key('CanvasImage$filePath/${image.id}'));
@@ -27,6 +30,10 @@ class CanvasImage extends StatefulHookWidget {
   final Size pageSize;
   final void Function(EditorImage image)? setAsBackground;
   final bool isBackground;
+
+  /// The page's pattern alone, drawn on top as strongly as
+  /// [EditorImage.patternAbove] says (see [PatternOnPicture]).
+  final CanvasBackgroundPainter? pattern;
   final bool readOnly;
   final bool selected;
 
@@ -155,32 +162,49 @@ class _CanvasImageState extends State<CanvasImage> {
               // Turned around its middle (a background never is).
               child: Transform.rotate(
                 angle: widget.isBackground ? 0 : widget.image.rotation,
-                child: Opacity(
-                  opacity: widget.image.opacity,
-                  child: SizedBox(
-                    width: widget.isBackground
-                        ? widget.pageSize.width
-                        : max(
-                            widget.image.dstRect.width,
-                            CanvasImage.minImageSize,
-                          ),
-                    height: widget.isBackground
-                        ? widget.pageSize.height
-                        : max(
-                            widget.image.dstRect.height,
-                            CanvasImage.minImageSize,
-                          ),
-                    child: RotatedBox(
-                      quarterTurns: widget.image.quarterTurns,
-                      child: SizedOverflowBox(
-                        size: widget.image.srcRect.size,
-                        child: Transform.translate(
-                          offset: -widget.image.srcRect.topLeft,
-                          child: widget.image.buildImageWidget(
-                            context: context,
-                            overrideBoxFit: widget.overrideBoxFit,
-                            isBackground: widget.isBackground,
-                            invert: imageBrightness == .dark,
+                child: CustomPaint(
+                  foregroundPainter: switch (widget.pattern) {
+                    final pattern? when widget.image.patternAbove > 0 =>
+                      PatternOnPicture(
+                        pattern: pattern,
+                        strength: widget.image.patternAbove,
+                        center: widget.isBackground
+                            ? (Offset.zero & widget.pageSize).center
+                            : widget.image.dstRect.center,
+                        rotation: widget.isBackground
+                            ? 0
+                            : widget.image.rotation,
+                        pageSize: widget.pageSize,
+                      ),
+                    _ => null,
+                  },
+                  child: Opacity(
+                    opacity: widget.image.opacity,
+                    child: SizedBox(
+                      width: widget.isBackground
+                          ? widget.pageSize.width
+                          : max(
+                              widget.image.dstRect.width,
+                              CanvasImage.minImageSize,
+                            ),
+                      height: widget.isBackground
+                          ? widget.pageSize.height
+                          : max(
+                              widget.image.dstRect.height,
+                              CanvasImage.minImageSize,
+                            ),
+                      child: RotatedBox(
+                        quarterTurns: widget.image.quarterTurns,
+                        child: SizedOverflowBox(
+                          size: widget.image.srcRect.size,
+                          child: Transform.translate(
+                            offset: -widget.image.srcRect.topLeft,
+                            child: widget.image.buildImageWidget(
+                              context: context,
+                              overrideBoxFit: widget.overrideBoxFit,
+                              isBackground: widget.isBackground,
+                              invert: imageBrightness == .dark,
+                            ),
                           ),
                         ),
                       ),

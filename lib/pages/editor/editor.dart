@@ -22,7 +22,7 @@ import 'package:saber/components/canvas/canvas.dart';
 import 'package:saber/components/canvas/canvas_gesture_detector.dart';
 import 'package:saber/components/canvas/canvas_image.dart';
 import 'package:saber/components/canvas/image/editor_image.dart';
-import 'package:saber/components/canvas/opacity_slider.dart';
+import 'package:saber/components/canvas/image_setting_slider.dart';
 import 'package:saber/components/canvas/ruler.dart';
 import 'package:saber/components/canvas/save_indicator.dart';
 import 'package:saber/components/canvas/select_result.dart';
@@ -664,10 +664,10 @@ class EditorState extends State<Editor> {
             image.rotation = change.previous;
           }
 
-        case .imageOpacity:
+        case .imageSetting:
           for (final MapEntry(key: image, value: change)
-              in item.imageOpacityChange!.entries) {
-            image.opacity = change.previous;
+              in item.imageSettingChange!.entries) {
+            item.imageSetting!.set(image, change.previous);
           }
 
         case .reshapePage:
@@ -763,10 +763,10 @@ class EditorState extends State<Editor> {
             ),
           ),
         );
-      case .imageOpacity:
+      case .imageSetting:
         undo(
           item.copyWith(
-            imageOpacityChange: item.imageOpacityChange!.map(
+            imageSettingChange: item.imageSettingChange!.map(
               (image, change) => MapEntry(image, change.reverse()),
             ),
           ),
@@ -1476,24 +1476,28 @@ class EditorState extends State<Editor> {
     ..onDeleteImage = onDeleteImage
     ..onMiscChange = autosaveAfterDelay
     ..onReplaceImage = onReplaceImage
-    ..onOpacityChange = _onImageOpacityChange;
+    ..onSettingChange = _onImageSettingChange;
 
-  /// Records pictures' opacity going from [before] to what it is now (one
+  /// Records pictures' [setting] going from [before] to what it is now (one
   /// undo step per drag of a slider), and saves.
-  void _onImageOpacityChange(Map<EditorImage, double> before) {
+  void _onImageSettingChange(
+    ImageSetting setting,
+    Map<EditorImage, double> before,
+  ) {
     final changes = {
       for (final MapEntry(key: image, value: previous) in before.entries)
-        if (image.opacity != previous)
-          image: Change(previous: previous, current: image.opacity),
+        if (setting.of(image) != previous)
+          image: Change(previous: previous, current: setting.of(image)),
     };
     if (changes.isEmpty) return;
     history.recordChange(
       EditorHistoryItem(
-        type: .imageOpacity,
+        type: .imageSetting,
         pageIndex: changes.keys.first.pageIndex,
         strokes: const [],
         images: changes.keys.toList(),
-        imageOpacityChange: changes,
+        imageSetting: setting,
+        imageSettingChange: changes,
       ),
     );
     autosaveAfterDelay();
@@ -1631,8 +1635,8 @@ class EditorState extends State<Editor> {
   }
 
   /// Opens the options of the selected picture (see
-  /// [CanvasImage.showOptions]) if that's all that's selected, the opacity
-  /// of the selected pictures if there are several ([OpacityDialog]); null
+  /// [CanvasImage.showOptions]) if that's all that's selected, the settings
+  /// of the selected pictures if there are several ([ImageSettingsDialog]); null
   /// if no pictures are, or strokes are too.
   VoidCallback? get _selectedImageOptions {
     final select = currentTool;
@@ -1640,13 +1644,13 @@ class EditorState extends State<Editor> {
     final result = select.selectResult;
     // Only for pictures alone.
     if (result.images.isEmpty || result.strokes.isNotEmpty) return null;
-    // Several pictures: their opacity, together.
+    // Several pictures: their settings, together.
     if (result.images.length != 1) {
       final images = result.images.toList();
       return () => showDialog<void>(
         context: context,
         builder: (context) =>
-            OpacityDialog(images: images, redraw: () => setState(() {})),
+            ImageSettingsDialog(images: images, redraw: () => setState(() {})),
       );
     }
     final image = result.images.single;

@@ -1561,6 +1561,9 @@ class Translations$editor$imageOptions$en {
 	/// en: 'Opacity'
 	String get opacity => 'Opacity';
 
+	/// en: 'Pattern on top'
+	String get patternAbove => 'Pattern on top';
+
 	/// en: 'Download'
 	String get download => 'Download';
 

@@ -6,7 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/canvas/_asset_cache.dart';
 import 'package:saber/components/canvas/canvas_image_dialog.dart';
 import 'package:saber/components/canvas/image/editor_image.dart';
-import 'package:saber/components/canvas/opacity_slider.dart';
+import 'package:saber/components/canvas/image_setting_slider.dart';
+import 'package:saber/components/canvas/pattern_on_picture.dart';
 import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/editor/selection_clipboard.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
@@ -102,14 +103,15 @@ void main() {
 
     await tester.tap(find.byTooltip(t.editor.imageOptions.title));
     await tester.pumpAndSettle();
-    final slider = find.descendant(
+    final sliders = find.descendant(
       of: find.byType(CanvasImageDialog),
       matching: find.byType(Slider),
     );
-    expect(slider, findsOneWidget);
-    // Across most of its cell.
+    expect(sliders, findsNWidgets(ImageSetting.values.length));
+    final slider = sliders.at(ImageSetting.opacity.index);
+    // Across most of its tile.
     final cell = tester.getRect(
-      find.ancestor(of: slider, matching: find.byType(InkWell)).first,
+      find.ancestor(of: slider, matching: find.byType(Material)).first,
     );
     final sliderRect = tester.getRect(slider);
     expect(sliderRect.width, greaterThan(cell.width * 0.75));
@@ -191,16 +193,19 @@ void main() {
 
     await tester.tap(find.byTooltip(t.editor.imageOptions.title));
     await tester.pumpAndSettle();
-    final slider = find.descendant(
-      of: find.byType(OpacityDialog),
-      matching: find.byType(Slider),
-    );
-    final track = tester.getRect(slider);
+    // Pattern on top first, then opacity (see [ImageSetting]).
+    Finder slider(ImageSetting setting) => find
+        .descendant(
+          of: find.byType(ImageSettingsDialog),
+          matching: find.byType(Slider),
+        )
+        .at(setting.index);
+    final track = tester.getRect(slider(.opacity));
     await tester.timedDragFrom(
       Offset(
         track.right -
             tester
-                .widget<Slider>(slider)
+                .widget<Slider>(slider(.opacity))
                 .padding!
                 .resolve(TextDirection.ltr)
                 .right -
@@ -214,7 +219,49 @@ void main() {
     final dragged = images.first.opacity;
     expect(dragged, inExclusiveRange(0, 1));
     expect(images.last.opacity, dragged);
-    expect(find.text(OpacitySlider.labelFor(images)), findsOneWidget);
+    expect(
+      find.text(ImageSettingSlider.labelFor(.opacity, images)),
+      findsOneWidget,
+    );
+
+    // The pattern on top, from none: its own undo step.
+    final patternTrack = tester.getRect(slider(.patternAbove));
+    await tester.timedDragFrom(
+      Offset(
+        patternTrack.left +
+            tester
+                .widget<Slider>(slider(.patternAbove))
+                .padding!
+                .resolve(TextDirection.ltr)
+                .left +
+            1,
+        patternTrack.center.dy,
+      ),
+      Offset(patternTrack.width / 2, 0),
+      const Duration(milliseconds: 300),
+    );
+    await tester.pumpAndSettle();
+    final patternAbove = images.first.patternAbove;
+    expect(patternAbove, inExclusiveRange(0, 1));
+    expect(images.last.patternAbove, patternAbove);
+    // Saved, and kept by copies.
+    expect(
+      images.first.toJson(OrderedAssetCache())[EditorImage.patternAboveKey],
+      patternAbove,
+    );
+    expect(images.first.copy().patternAbove, patternAbove);
+    // Drawn on top of both pictures.
+    Finder patternOnPictures() => find.byWidgetPredicate(
+      (widget) =>
+          widget is CustomPaint && widget.foregroundPainter is PatternOnPicture,
+    );
+    expect(patternOnPictures(), findsNWidgets(2));
+    state.undo();
+    await tester.pump();
+    expect(images.map((i) => i.patternAbove), [0, 0]);
+    await tester.pumpAndSettle();
+    expect(patternOnPictures(), findsNothing);
+    expect(images.first.opacity, dragged);
     await tester.tap(find.text(t.common.done));
     await tester.pumpAndSettle();
 
@@ -251,7 +298,7 @@ void main() {
     final background = images.first;
     final before = {background: background.opacity};
     background.opacity = 0.2;
-    OpacitySlider.record(before);
+    ImageSettingSlider.record(.opacity, before);
     state.undo();
     await tester.pump();
     expect(background.opacity, dragged);

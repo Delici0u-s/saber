@@ -79,22 +79,27 @@ class InnerCanvas extends StatefulWidget {
     );
   }
 
-  /// [backgroundPainter] with its colours given (e.g. for exports).
+  /// [backgroundPainter] with its colours given (e.g. for exports). With
+  /// [patternOnly], just the pattern, on nothing, even under a background
+  /// image (to draw on top of pictures, see [EditorImage.patternAbove]).
   static CanvasBackgroundPainter backgroundPainterWith(
     EditorCoreInfo coreInfo,
     EditorPage page, {
     required bool invert,
     required Color primaryColor,
     required Color secondaryColor,
+    bool patternOnly = false,
   }) {
     final hasImage = page.backgroundImage != null;
     final pattern = coreInfo.patternOf(page);
     return CanvasBackgroundPainter(
       invert: invert,
-      backgroundColor: hasImage
+      backgroundColor: patternOnly
+          ? Colors.transparent
+          : hasImage
           ? Colors.white
           : coreInfo.backgroundColor ?? defaultBackgroundColor,
-      backgroundPattern: hasImage
+      backgroundPattern: hasImage && !patternOnly
           ? CanvasBackgroundPattern.none
           : pattern.pattern,
       lineHeight: pattern.lineHeight,
@@ -102,6 +107,23 @@ class InnerCanvas extends StatefulWidget {
       patternLayout: pattern.layout,
       primaryColor: primaryColor,
       secondaryColor: secondaryColor,
+    );
+  }
+
+  /// [backgroundPainter]'s pattern alone (see [backgroundPainterWith]).
+  static CanvasBackgroundPainter patternPainter(
+    BuildContext context,
+    EditorCoreInfo coreInfo,
+    EditorPage page,
+  ) {
+    final colorScheme = ColorScheme.of(context);
+    return backgroundPainterWith(
+      coreInfo,
+      page,
+      invert: invertIn(context),
+      primaryColor: pageColorIn(context, colorScheme.primary),
+      secondaryColor: pageColorIn(context, colorScheme.secondary),
+      patternOnly: true,
     );
   }
 
@@ -129,6 +151,8 @@ class _InnerCanvasState extends State<InnerCanvas> {
     }
 
     final page = widget.coreInfo.pages[widget.pageIndex];
+    // Drawn on top of pictures that ask for it.
+    final pattern = InnerCanvas.patternPainter(context, widget.coreInfo, page);
     // Typed text lines up with this page's pattern.
     final lineHeight = widget.coreInfo.patternOf(page).lineHeight;
 
@@ -197,6 +221,7 @@ class _InnerCanvasState extends State<InnerCanvas> {
                     pageSize: Size(widget.width, widget.height),
                     setAsBackground: null,
                     isBackground: true,
+                    pattern: pattern,
                     readOnly: true,
                   ),
                 Positioned(
@@ -215,6 +240,7 @@ class _InnerCanvasState extends State<InnerCanvas> {
                     image: page.images[i],
                     pageSize: Size(widget.width, widget.height),
                     setAsBackground: widget.setAsBackground,
+                    pattern: pattern,
                     readOnly:
                         widget.coreInfo.readOnly || !widget.currentToolIsSelect,
                     selected:

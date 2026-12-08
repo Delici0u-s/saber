@@ -238,7 +238,8 @@ class PdfEditorImage extends EditorImage {
         ..quarterTurns = quarterTurns
         ..rotation = rotation
         ..opacity = opacity
-        ..onOpacityChange = onOpacityChange;
+        ..patternAbove = patternAbove
+        ..onSettingChange = onSettingChange;
 
   @override
   void dispose() {

@@ -227,6 +227,29 @@ void main() {
     }
   });
 
+  testWidgets('the pattern on top of a picture, as strongly as set', (
+    tester,
+  ) async {
+    await setUp(tester);
+    const natural = Size(300, 225);
+    const at = Rect.fromLTWH(100, 100, 300, 225);
+    final bytes = jpeg(natural.width.toInt(), natural.height.toInt());
+    Future<String> pdfWith(double patternAbove) async {
+      final note = noteWith(
+        images: [picture(bytes, natural, at)..patternAbove = patternAbove],
+      );
+      final pdf = (await tester.runAsync(() async {
+        final document = await EditorExporter.generatePdf(note, context);
+        return document.save();
+      }))!;
+      return String.fromCharCodes(pdf);
+    }
+
+    // The grid's lines are a fifth opaque; on the picture, half that.
+    expect(await pdfWith(0), isNot(contains('/CA 0.1')));
+    expect(await pdfWith(0.5), contains('/CA 0.1'));
+  });
+
   testWidgets('a JPEG made smaller, or kept as it is for best quality', (
     tester,
   ) async {

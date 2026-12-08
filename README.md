@@ -3,7 +3,7 @@
 > [saber-notes/saber](https://github.com/saber-notes/saber). I just applied some pull requests/features/https://github.com/steveruizok/perfect-freehand-dart/pull/27.
 >
 > This is a local optimisation for my own use. It **won't be maintained**: no support, no
-> releases; upstream is merged in now and then (last: v1.37.1, [`e1fb63c`](https://github.com/Delici0u-s/saber/commit/e1fb63c6)). Everything is on `main`. These features are all good enough to use, but not good/quality enough for the actual saber repo
+> releases; upstream is merged in now and then (last: v1.37.1, [`e1fb63c`](https://github.com/Delici0u-s/saber/commit/e1fb63c6)). Everything is on `main`. These features are all good enough for me to use personally, but not good/quality enough for the actual saber repo
 >
 > Commit links point to where each change was made.
 >
@@ -104,8 +104,9 @@
 >   ([`80e852b`](https://github.com/Delici0u-s/saber/commit/80e852b6))
 > - **Selection bar:** *Copy* and *Unselect* at its right end; the thickness slider is gone (the
 >   pen tabs restyle a selection).
-> - **Picture opacity:** a slider in *Picture options* (backgrounds and PDF pages too), several
->   selected pictures at once, undoable, also in exports.
+> - **Picture opacity and pattern on top:** sliders in *Picture options* (backgrounds and PDF pages
+>   too), several selected pictures at once, undoable, also in exports. *Pattern on top* draws the
+>   page's lines, grid or dots over the picture, to write on lines across it.
 > - **Sharp imported PDFs:** pages render at the size they're shown, and the part on screen sharp
 >   when zoomed in. ([`ffad166`](https://github.com/Delici0u-s/saber/commit/ffad166d))
 > - **What the printer leaves out:** with a printer set up, a shaded strip where it won't print

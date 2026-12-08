@@ -426,6 +426,7 @@ editor:
     title: Image options
     invertible: Invertible
     opacity: Opacity
+    patternAbove: Pattern on top
     download: Download
     crop: Crop
     setAsBackground: Set as background
