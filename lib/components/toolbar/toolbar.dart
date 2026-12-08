@@ -26,6 +26,7 @@ import 'package:saber/components/toolbar/size_picker.dart';
 import 'package:saber/components/toolbar/toolbar_button.dart';
 import 'package:saber/data/editor/divide_and_array.dart';
 import 'package:saber/data/editor/page.dart';
+import 'package:saber/data/editor/selection_clipboard.dart';
 import 'package:saber/data/extensions/color_extensions.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/data/tools/_tool.dart';
@@ -61,6 +62,7 @@ class Toolbar extends StatefulWidget {
     required this.paste,
     required this.duplicateSelection,
     required this.copySelection,
+    required this.pasteSelection,
     required this.changeSelectionThickness,
     this.restyleSelection,
     required this.finishSelectionThickness,
@@ -108,6 +110,9 @@ class Toolbar extends StatefulWidget {
 
   /// Copies the selection to paste into any note.
   final VoidCallback copySelection;
+
+  /// Pastes what was copied (see [SelectModal.paste]).
+  final VoidCallback pasteSelection;
 
   /// See [SelectionBar.changeThickness].
   final ValueChanged<double> changeSelectionThickness;
@@ -759,7 +764,12 @@ class _ToolbarState extends State<Toolbar> {
                   ),
                   .eraser => EraserModal(getTool: () => Eraser.currentEraser),
                   .shapes => const ShapesBar(),
-                  .selectMode => SelectModal(setTool: widget.setTool),
+                  .selectMode => SelectModal(
+                    setTool: widget.setTool,
+                    paste: SelectionClipboard.current != null
+                        ? widget.pasteSelection
+                        : null,
+                  ),
                   .select => SelectionBar(
                     duplicateSelection: widget.duplicateSelection,
                     copySelection: widget.copySelection,

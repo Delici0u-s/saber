@@ -1608,11 +1608,11 @@ class Translations$editor$selectionBar$en {
 	/// en: 'Back to how it was'
 	String get rotationReset => 'Back to how it was';
 
-	/// en: 'Copied. Paste it into any note from the menu (⋮) or with Ctrl+V.'
-	String get copied => 'Copied. Paste it into any note from the menu (⋮) or with Ctrl+V.';
+	/// en: 'Copied. Paste it into any note from the selection tool's bar, the menu (⋮) or with Ctrl+V.'
+	String get copied => 'Copied. Paste it into any note from the selection tool\'s bar, the menu (⋮) or with Ctrl+V.';
 
-	/// en: 'Cut. Paste it into any note from the menu (⋮) or with Ctrl+V.'
-	String get cutDone => 'Cut. Paste it into any note from the menu (⋮) or with Ctrl+V.';
+	/// en: 'Cut. Paste it into any note from the selection tool's bar, the menu (⋮) or with Ctrl+V.'
+	String get cutDone => 'Cut. Paste it into any note from the selection tool\'s bar, the menu (⋮) or with Ctrl+V.';
 
 	/// en: 'Paste'
 	String get paste => 'Paste';

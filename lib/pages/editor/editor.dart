@@ -3527,6 +3527,7 @@ class EditorState extends State<Editor> {
           finishSelectionThickness: _finishSelectionThickness,
           duplicateSelection: () => _selectionOwner._duplicateSelection(),
           copySelection: copySelection,
+          pasteSelection: pasteSelection,
           deleteSelection: () => _selectionOwner._deleteSelection(),
           selectedImageOptions: _selectionOwner._selectedImageOptions,
           selectionRotation: _selectionOwner.selectionRotation,

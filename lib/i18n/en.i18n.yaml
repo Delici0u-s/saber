@@ -438,8 +438,8 @@ editor:
     copy: Copy, to paste into any note
     rotation: Rotation
     rotationReset: Back to how it was
-    copied: Copied. Paste it into any note from the menu (⋮) or with Ctrl+V.
-    cutDone: Cut. Paste it into any note from the menu (⋮) or with Ctrl+V.
+    copied: Copied. Paste it into any note from the selection tool's bar, the menu (⋮) or with Ctrl+V.
+    cutDone: Cut. Paste it into any note from the selection tool's bar, the menu (⋮) or with Ctrl+V.
     paste: Paste
     thickness: Thickness
     divide: Divide into equal parts

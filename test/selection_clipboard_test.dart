@@ -7,6 +7,7 @@ import 'package:saber/components/canvas/_asset_cache.dart';
 import 'package:saber/components/canvas/_stroke.dart';
 import 'package:saber/components/canvas/image/editor_image.dart';
 import 'package:saber/components/toolbar/editor_bottom_sheet.dart';
+import 'package:saber/components/toolbar/select_modal.dart';
 import 'package:saber/data/editor/editor_core_info.dart';
 import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/editor/selection_clipboard.dart';
@@ -217,5 +218,17 @@ void main() {
     state.undo();
     await tester.pump();
     expect(page.strokes, [stroke]);
+
+    // Also in the selection tool's bar (lasso / box), once copied.
+    // (The "Copied" message is over the toolbar until it goes.)
+    ScaffoldMessenger.of(tester.element(find.byType(Editor)))
+        .removeCurrentSnackBar();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(t.editor.toolbar.select));
+    await tester.pumpAndSettle();
+    expect(find.byType(SelectModal), findsOneWidget);
+    await tester.tap(find.byTooltip(t.editor.selectionBar.paste));
+    await tester.pumpAndSettle();
+    expect(page.strokes, hasLength(2));
   });
 }

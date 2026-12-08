@@ -10,9 +10,12 @@ import 'package:saber/i18n/strings.g.dart';
 
 /// Lets the user pick the selection mode (lasso or box).
 class SelectModal extends StatelessWidget {
-  const new({super.key, required this.setTool});
+  const new({super.key, required this.setTool, this.paste});
 
   final void Function(Tool) setTool;
+
+  /// Pastes what was copied, or null if nothing has been.
+  final VoidCallback? paste;
 
   @override
   Widget build(BuildContext context) {
@@ -40,6 +43,13 @@ class SelectModal extends StatelessWidget {
                   setTool(select);
                 },
                 icon: Icon(select.icon),
+              ),
+            if (paste case final paste?)
+              ToolModeButton(
+                selected: false,
+                tooltip: t.editor.selectionBar.paste,
+                onPressed: paste,
+                icon: const Icon(Icons.content_paste),
               ),
           ],
         ),
