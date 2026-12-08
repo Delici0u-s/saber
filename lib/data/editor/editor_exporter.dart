@@ -20,6 +20,7 @@ import 'package:saber/components/canvas/image/editor_image.dart';
 import 'package:saber/components/canvas/inner_canvas.dart';
 import 'package:saber/data/editor/editor_core_info.dart';
 import 'package:saber/data/editor/page.dart';
+import 'package:saber/data/editor/pdf_quality.dart';
 import 'package:saber/data/editor/printer_setup.dart';
 import 'package:saber/data/is_this_a_test.dart';
 import 'package:saber/data/prefs.dart';
@@ -61,26 +62,20 @@ abstract class EditorExporter {
           index,
   ];
 
-  /// How sharp what's drawn as pixels in PDF exports is, in pixels per page
-  /// unit: by default (about 240 dpi on A4), and with
-  /// [Stows.pdfBestQuality].
-  static const smallerPixelRatio = 2.0, bestPixelRatio = 4.0;
-
-  /// How well JPEG pictures are kept when made smaller for an export.
-  static const smallerJpegQuality = 85;
-
   /// A picture is kept as it is unless it has this much more resolution than
-  /// [smallerPixelRatio] needs.
+  /// [PdfQuality.pixelRatio] needs.
   static const _resizeSlack = 1.25;
 
   /// The note as a PDF: each page's background, pattern, highlighter and
   /// pens as shapes, its pictures as their own files, and only what can't
   /// be drawn as shapes (pencil, typed text, a background picture) as
-  /// pixels, cut to where they are. See [Stows.pdfBestQuality].
+  /// pixels, cut to where they are, as sharp as [quality] says (by default,
+  /// as set in [Stows.pdfQuality]).
   static Future<pw.Document> generatePdf(
     EditorCoreInfo coreInfo,
-    BuildContext context,
-  ) async {
+    BuildContext context, {
+    PdfQuality? quality,
+  }) async {
     if (coreInfo.pages.isNotEmpty && coreInfo.pages.last.isEmpty) {
       // don't export the empty last page
       coreInfo = coreInfo.copyWith(
@@ -92,20 +87,14 @@ abstract class EditorExporter {
     coreInfo = coreInfo.copyWith(
       printingOn: PrinterSetup.decode(stows.printerSetup.value),
     );
-    final best = stows.pdfBestQuality.value;
-    final pixelRatio = best ? bestPixelRatio : smallerPixelRatio;
+    quality ??= PdfQuality.named(stows.pdfQuality.value);
 
     final pool = Pool((Platform.numberOfProcessors ~/ 2).clamp(1, 4));
     final parts = await Future.wait(
       List.generate(
         coreInfo.pages.length,
         (pageIndex) => pool.withResource(
-          () => _pageParts(
-            coreInfo,
-            pageIndex,
-            pixelRatio: pixelRatio,
-            keepPictures: best,
-          ),
+          () => _pageParts(coreInfo, pageIndex, quality: quality!),
         ),
       ),
     );
@@ -219,19 +208,14 @@ abstract class EditorExporter {
   static Future<_PageParts> _pageParts(
     EditorCoreInfo coreInfo,
     int pageIndex, {
-    required double pixelRatio,
-    required bool keepPictures,
+    required PdfQuality quality,
   }) async {
-    final best = keepPictures;
+    final pixelRatio = quality.pixelRatio;
     final page = coreInfo.pages[pageIndex];
     final pictures = <_Picture>[];
     final drawnPictures = <EditorImage>[];
     for (final image in page.images) {
-      final picture = await _embedded(
-        image,
-        pixelRatio: pixelRatio,
-        keepPictures: keepPictures,
-      );
+      final picture = await _embedded(image, quality: quality);
       if (picture != null) {
         pictures.add(picture);
       } else {
@@ -267,7 +251,7 @@ abstract class EditorExporter {
               pageIndex,
               pixelRatio: pixelRatio,
               strokes: pencil,
-              lossy: !best,
+              jpegQuality: quality.jpegQuality,
             )
           : null,
     );
@@ -278,9 +262,9 @@ abstract class EditorExporter {
   /// [keepPictures], bigger than [pixelRatio] needs is made smaller.
   static Future<_Picture?> _embedded(
     EditorImage image, {
-    required double pixelRatio,
-    required bool keepPictures,
+    required PdfQuality quality,
   }) async {
+    final pixelRatio = quality.pixelRatio;
     final whole =
         image.srcRect.isEmpty ||
         image.srcRect == Offset.zero & image.naturalSize;
@@ -293,7 +277,9 @@ abstract class EditorExporter {
         case final PngEditorImage png:
           final bytes = await png.fileBytes();
           if (bytes == null) return null;
-          final fitted = keepPictures
+          final pictureQuality =
+              quality.jpegQuality ?? PdfQuality.losslessPictureQuality;
+          final fitted = quality.keepPictures
               ? bytes
               : await Isolate.run(
                   () => _smallerPicture(
@@ -302,6 +288,7 @@ abstract class EditorExporter {
                       image.dstRect.width * pixelRatio,
                       image.dstRect.height * pixelRatio,
                     ),
+                    pictureQuality,
                   ),
                 );
           widget = pw.Image(pw.MemoryImage(fitted), fit: .fill);
@@ -323,7 +310,7 @@ abstract class EditorExporter {
 
   /// [bytes] (a picture's file) as it is if it's a JPEG or PNG with no more
   /// than about [size] pixels, else made that size (a JPEG stays one).
-  static Uint8List _smallerPicture(Uint8List bytes, Size size) {
+  static Uint8List _smallerPicture(Uint8List bytes, Size size, int quality) {
     final isJpeg = bytes.length > 2 && bytes[0] == 0xFF && bytes[1] == 0xD8;
     final isPng = bytes.length > 4 && bytes[0] == 0x89 && bytes[1] == 0x50;
     final decoded = im.decodeImage(bytes);
@@ -341,7 +328,7 @@ abstract class EditorExporter {
           )
         : decoded;
     return isJpeg
-        ? im.encodeJpg(fitted, quality: smallerJpegQuality)
+        ? im.encodeJpg(fitted, quality: quality)
         : im.encodePng(fitted);
   }
 
@@ -358,7 +345,7 @@ abstract class EditorExporter {
     bool withText = false,
     bool withBackgroundImage = false,
     bool withIndicator = false,
-    bool lossy = false,
+    int? jpegQuality,
   }) async {
     final page = coreInfo.pages[pageIndex];
     final layerPage = EditorPage(
@@ -384,7 +371,9 @@ abstract class EditorExporter {
     final bytes = (await screenshot.toByteData(format: .rawStraightRgba))!;
     final width = screenshot.width, height = screenshot.height;
     screenshot.dispose();
-    final cut = await Isolate.run(() => _cut(bytes, width, height, lossy));
+    final cut = await Isolate.run(
+      () => _cut(bytes, width, height, jpegQuality),
+    );
     if (cut == null) return null;
     final (:pixels, :drawn) = cut;
     return (
@@ -410,12 +399,12 @@ abstract class EditorExporter {
   }
 
   /// The [width]×[height] RGBA [bytes] cut to where something is (as
-  /// [_Jpegs] if [lossy]), or null if nothing is.
+  /// [_Jpegs] at [jpegQuality], if given), or null if nothing is.
   static ({_Pixels pixels, _Area drawn})? _cut(
     ByteData bytes,
     int width,
     int height,
-    bool lossy,
+    int? jpegQuality,
   ) {
     final whole = im.Image.fromBytes(
       width: width,
@@ -432,7 +421,9 @@ abstract class EditorExporter {
       width: drawn.width,
       height: drawn.height,
     );
-    if (!lossy) return (pixels: (image: image, jpegs: null), drawn: drawn);
+    if (jpegQuality == null) {
+      return (pixels: (image: image, jpegs: null), drawn: drawn);
+    }
     // Where nothing is, the colour of what is, so the JPEG doesn't smear
     // a dark fringe round the strokes.
     var r = 0, g = 0, b = 0, count = 0;
@@ -461,10 +452,7 @@ abstract class EditorExporter {
     return (
       pixels: (
         image: null,
-        jpegs: (
-          color: im.encodeJpg(color, quality: smallerJpegQuality),
-          mask: mask,
-        ),
+        jpegs: (color: im.encodeJpg(color, quality: jpegQuality), mask: mask),
       ),
       drawn: drawn,
     );

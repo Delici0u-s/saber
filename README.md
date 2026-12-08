@@ -79,7 +79,8 @@
 >   was picked. Older notes move their files in after they're next opened and saved.
 > - **Keeping a scribble:** hold the pen still before lifting and the scribble stays as ink
 >   instead of erasing; or undo once after it erased, which keeps the scribble.
-> - **Log paper:** semi-log either way or log-log, 1–6 decades per page.
+> - **Log paper:** semi-log either way or log-log, 1–6 decades per page; the spacing sets how
+>   finely each step is divided.
 > - **Exact page patterns:** spacing in mm with decimals, where the first line and column start,
 >   margins without pattern, and a print scale for PDF exports (note menu → *Pattern layout*).
 > - **Millimetre paper:** orange, the spacing's square divided into tenths with a medium line at
@@ -97,15 +98,16 @@
 >   ([`80e852b`](https://github.com/Delici0u-s/saber/commit/80e852b6))
 > - **Selection bar:** *Copy* and *Unselect* at its right end; the thickness slider is gone (the
 >   pen tabs restyle a selection).
-> - **Picture opacity:** a slider in *Picture options*, undoable, also in exports.
+> - **Picture opacity:** a slider in *Picture options* (backgrounds and PDF pages too), several
+>   selected pictures at once, undoable, also in exports.
 > - **Sharp imported PDFs:** pages render at the size they're shown, and the part on screen sharp
 >   when zoomed in. ([`ffad166`](https://github.com/Delici0u-s/saber/commit/ffad166d))
 > - **What the printer leaves out:** with a printer set up, a shaded strip where it won't print
 >   (on screen only), exports that print the rest true to size, a warning when something is in
 >   the strip, and *Fit everything* to shrink instead. ([`e00b10e`](https://github.com/Delici0u-s/saber/commit/e00b10ed))
 > - **Smaller PDF exports:** patterns, highlighter and pens as shapes, pictures as their own
->   files, pixels only for pencil and typed text; *Best quality PDFs* in Settings for bigger,
->   lossless files.
+>   files, pixels only for pencil and typed text; *PDF quality* in Settings (Smallest / Small /
+>   Best) and *PDF+* in the export bar for one export's own values.
 > - **Finer ruler marks when zoomed in:** half and tenth millimetres (1/32 and 1/64 inch), and
 >   small mm labels between the cm labels.
 > - **Restyle selected strokes from the pen tabs:** with strokes selected, tap the pen, pencil or

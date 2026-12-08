@@ -13,9 +13,9 @@ import 'package:saber/components/canvas/pencil_shader.dart';
 import 'package:saber/data/editor/editor_core_info.dart';
 import 'package:saber/data/editor/editor_exporter.dart';
 import 'package:saber/data/editor/page.dart';
+import 'package:saber/data/editor/pdf_quality.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/flavor_config.dart';
-import 'package:saber/data/prefs.dart';
 import 'package:saber/data/tools/stroke_properties.dart';
 import 'package:saber/i18n/strings.g.dart';
 import 'package:sbn/canvas_background_pattern.dart';
@@ -57,11 +57,15 @@ void main() {
     WidgetTester tester,
     EditorCoreInfo note, {
     bool best = false,
+    PdfQuality? quality,
   }) async {
-    stows.pdfBestQuality.value = best;
-    addTearDown(() => stows.pdfBestQuality.value = false);
+    quality ??= best ? PdfQuality.best : PdfQuality.small;
     return (await tester.runAsync(() async {
-      final pdf = await EditorExporter.generatePdf(note, context);
+      final pdf = await EditorExporter.generatePdf(
+        note,
+        context,
+        quality: quality,
+      );
       await pdf.save();
       return pdf.document.objects.whereType<PdfImage>().toList();
     }))!;
@@ -148,9 +152,7 @@ void main() {
     final note = noteWith(strokes: [pencil]);
 
     for (final best in [false, true]) {
-      final ratio = best
-          ? EditorExporter.bestPixelRatio
-          : EditorExporter.smallerPixelRatio;
+      final ratio = (best ? PdfQuality.best : PdfQuality.small).pixelRatio;
       final images = await imagesOf(tester, note, best: best);
       // A JPEG or a lossless image, with its mask.
       final shown = [
@@ -169,6 +171,37 @@ void main() {
     }
   });
 
+  testWidgets('custom values: sharpness and lossless pencil', (tester) async {
+    await setUp(tester);
+    final pencil = stroke(.pencil, squiggle);
+    final width = pencil.lowQualityPath.getBounds().width;
+    final note = noteWith(strokes: [pencil]);
+    for (final ratio in [1.0, 3.0]) {
+      for (final jpegQuality in [40, null]) {
+        final quality = PdfQuality.small.copyWith(
+          pixelRatio: ratio,
+          jpegQuality: () => jpegQuality,
+        );
+        final image = (await imagesOf(
+          tester,
+          note,
+          quality: quality,
+        )).where((i) => i.inUse && i.params['/SMask'] != null).single;
+        final reason = 'ratio $ratio, jpeg $jpegQuality';
+        expect(
+          image.width,
+          inInclusiveRange(width * ratio * 0.9, width * ratio * 1.5),
+          reason: reason,
+        );
+        expect(
+          image.params['/Filter'].toString(),
+          jpegQuality == null ? isNot(contains('DCT')) : contains('DCT'),
+          reason: reason,
+        );
+      }
+    }
+  });
+
   testWidgets('a JPEG made smaller, or kept as it is for best quality', (
     tester,
   ) async {
@@ -181,7 +214,7 @@ void main() {
     final smaller = await imagesOf(tester, note);
     expect(
       smaller.single.width,
-      (at.width * EditorExporter.smallerPixelRatio).ceil(),
+      (at.width * PdfQuality.small.pixelRatio).ceil(),
     );
     expect(smaller.single.params['/Filter'].toString(), contains('DCT'));
 
@@ -195,7 +228,7 @@ void main() {
   ) async {
     await setUp(tester);
     const at = Rect.fromLTWH(100, 100, 300, 225);
-    final natural = at.size * EditorExporter.smallerPixelRatio;
+    final natural = at.size * PdfQuality.small.pixelRatio;
     final bytes = jpeg(natural.width.toInt(), natural.height.toInt());
     final images = await imagesOf(
       tester,

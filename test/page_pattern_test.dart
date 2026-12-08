@@ -243,4 +243,55 @@ void main() {
     state.redo();
     expect(marked.pattern, own);
   });
+
+  testWidgets('the spacing slider sets exact millimetres', (tester) async {
+    setupMockPathProvider();
+    await tester.runAsync(
+      () => FileManager.init(shouldWatchRootDirectory: false),
+    );
+    tester.view.physicalSize = const Size(1200, 6000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      TranslationProvider(child: MaterialApp(home: Editor())),
+    );
+    final state = tester.state<EditorState>(find.byType(Editor));
+    addTearDown(state.cancelAutosaveAndMarkSaved);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    Slider spacing() => tester.widget<Slider>(
+      find
+          .descendant(
+            of: find.byType(EditorBottomSheet),
+            matching: find.byType(Slider),
+          )
+          .first,
+    );
+    // Every step is a whole number of half millimetres.
+    final steps = spacing().divisions!;
+    expect(
+      (spacing().max - spacing().min) / steps,
+      moreOrLessEquals(PatternLayout.mmStep),
+    );
+
+    for (final (mm, thisPage) in [(5.0, false), (7.5, true)]) {
+      if (thisPage) {
+        await tester.tap(find.text(t.editor.menu.patternFor.thisPage));
+        await tester.pumpAndSettle();
+      }
+      spacing().onChanged!(mm);
+      await tester.pumpAndSettle();
+      final pattern = thisPage
+          ? state.coreInfo.pages.first.pattern!
+          : state.coreInfo.notePattern;
+      expect(
+        EditorPage.unitsToMm(pattern.layout.spacingFor(pattern.lineHeight)),
+        moreOrLessEquals(mm),
+      );
+      expect(pattern.lineHeight, EditorPage.mmToUnits(mm));
+      expect(find.text('${mm.toStringAsFixed(1)} mm'), findsOneWidget);
+    }
+  });
 }

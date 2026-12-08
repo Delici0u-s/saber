@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/theming/adaptive_circular_progress_indicator.dart';
+import 'package:saber/components/toolbar/pdf_quality_dialog.dart';
+import 'package:saber/data/editor/pdf_quality.dart';
 import 'package:saber/i18n/strings.g.dart';
 
 class ExportBar extends StatefulWidget {
@@ -9,6 +11,7 @@ class ExportBar extends StatefulWidget {
     required this.toggleExportBar,
     required this.exportAsSba,
     required this.exportAsPdf,
+    this.exportAsPdfWith,
     required this.exportAsPng,
   });
 
@@ -18,6 +21,9 @@ class ExportBar extends StatefulWidget {
 
   final Future Function(BuildContext)? exportAsSba;
   final Future Function(BuildContext)? exportAsPdf;
+
+  /// Exports a PDF as sharp as a [PdfQuality] chosen for it (*PDF+*).
+  final Future Function(BuildContext, PdfQuality)? exportAsPdfWith;
   final Future Function(BuildContext)? exportAsPng;
 
   @override
@@ -28,6 +34,29 @@ class _ExportBarState extends State<ExportBar> {
   /// The current export function being executed.
   /// If this is null, no export is being executed.
   Future Function(BuildContext)? _currentlyExporting;
+
+  /// What *PDF+* exports with, once chosen (see [_choosePdfQuality]).
+  PdfQuality? _chosenQuality;
+
+  /// *PDF+*'s export. (Tear-offs of it are equal, so its button shows it's
+  /// exporting, see [_buttonChild].)
+  Future _exportAsPdfChosen(BuildContext context) async {
+    if (_chosenQuality case final quality?) {
+      await widget.exportAsPdfWith?.call(context, quality);
+    }
+  }
+
+  /// *PDF+*: asks how sharp, then exports (only then showing it's busy).
+  VoidCallback? _choosePdfQuality(BuildContext context) {
+    final export = _onPressed(_exportAsPdfChosen, context);
+    if (export == null) return null;
+    return () async {
+      final quality = await PdfQualityDialog.show(context);
+      if (quality == null || !mounted || !context.mounted) return;
+      _chosenQuality = quality;
+      export();
+    };
+  }
 
   void Function()? _onPressed(
     Future Function(BuildContext)? exportFunction,
@@ -77,6 +106,15 @@ class _ExportBarState extends State<ExportBar> {
           );
         },
       ),
+      if (widget.exportAsPdfWith != null)
+        Builder(
+          builder: (context) {
+            return TextButton(
+              onPressed: _choosePdfQuality(context),
+              child: _buttonChild(_exportAsPdfChosen, 'PDF+'),
+            );
+          },
+        ),
       Builder(
         builder: (context) {
           return TextButton(

@@ -48,8 +48,9 @@ sealed class EditorImage extends ChangeNotifier {
   void Function(EditorImage)? onDeleteImage;
   void Function()? onMiscChange;
 
-  /// Its [opacity] was changed from [previous] (e.g. by its slider).
-  void Function(EditorImage image, double previous)? onOpacityChange;
+  /// Called once a change of opacity is done, with what it was before for
+  /// each picture changed (one undo step).
+  void Function(Map<EditorImage, double> before)? onOpacityChange;
 
   /// Replaces this image on its page with [replacement] (e.g. a cropped copy).
   void Function(EditorImage original, EditorImage replacement)? onReplaceImage;

@@ -413,7 +413,10 @@ class CanvasBackgroundPainter extends CustomPainter {
   /// [CanvasBackgroundPattern.log] paper in [area]: logarithmic axes (see
   /// [PatternLayout.logAxes]) with lines at 1 to 9 of each decade, the
   /// decades [PatternElement.isMajor], counted from the left and from the
-  /// bottom (or the other side, see [PatternLayout.reverseX]); linear axes [spacing] apart from [start], like a grid.
+  /// bottom (or the other side, see [PatternLayout.reverseX]). Each step
+  /// between them is divided by [PatternElement.isFine] lines into as many
+  /// of [logDivisions] parts as keeps them all at least [spacing] wide. Linear
+  /// axes: [spacing] apart from [start], like a grid.
   static Iterable<PatternElement> _logElements(
     Rect area,
     PatternLayout layout, {
@@ -430,54 +433,80 @@ class CanvasBackgroundPainter extends CustomPainter {
       },
     };
 
-    /// Positions from 0 up to [length], at log10(1..9) of each [decade],
-    /// and whether each is a decade.
-    Iterable<(double, bool)> logSteps(double length, double decade) sync* {
+    double at(int d, double value, double decade) =>
+        (d + log(value) / ln10) * decade;
+
+    /// Positions from 0 up to [length], at log10(1..9) of each [decade]
+    /// (the decades major) and the fine lines between them.
+    Iterable<(double, _LogLine)> logSteps(double length, double decade) sync* {
       for (var d = 0; ; d++) {
         for (var k = 1; k <= 9; k++) {
-          final at = (d + log(k) / ln10) * decade;
+          final from = at(d, k.toDouble(), decade);
           // A little slack, so the last decade's edge isn't lost to rounding.
-          if (at > length + _edgeSlack) return;
-          yield (min(at, length), k == 1);
+          if (from > length + _edgeSlack) return;
+          yield (min(from, length), k == 1 ? .major : .step);
+          // The narrowest part is the last one.
+          final parts = logDivisions.firstWhere(
+            (parts) =>
+                at(d, k + 1.0, decade) - at(d, k + 1 - 1 / parts, decade) >=
+                spacing,
+            orElse: () => 1,
+          );
+          for (var i = 1; i < parts; i++) {
+            final fine = at(d, k + i / parts, decade);
+            if (fine > length + _edgeSlack) return;
+            yield (min(fine, length), .fine);
+          }
         }
       }
     }
 
     /// Positions [spacing] apart from [from] to [to], counted from [from].
-    Iterable<(double, bool)> linearSteps(double from, double to) sync* {
+    Iterable<(double, _LogLine)> linearSteps(double from, double to) sync* {
       for (var i = 0; from + i * spacing <= to; i++) {
-        yield (from + i * spacing, false);
+        yield (from + i * spacing, .step);
       }
     }
 
     final columns = axes.logX
         ? [
-            for (final (x, major) in logSteps(area.width, decadeX))
-              (layout.reverseX ? area.right - x : area.left + x, major),
+            for (final (x, kind) in logSteps(area.width, decadeX))
+              (layout.reverseX ? area.right - x : area.left + x, kind),
           ]
         : [...linearSteps(area.left + start.dx % spacing, area.right)];
     final rows = axes.logY
         ? [
-            for (final (y, major) in logSteps(area.height, decadeY))
-              (layout.reverseY ? area.top + y : area.bottom - y, major),
+            for (final (y, kind) in logSteps(area.height, decadeY))
+              (layout.reverseY ? area.top + y : area.bottom - y, kind),
           ]
         : [...linearSteps(area.top + start.dy % spacing, area.bottom)];
 
-    for (final (x, major) in columns) {
-      yield PatternElement(
-        Offset(x, area.top),
-        Offset(x, area.bottom),
-        isMajor: major,
-      );
-    }
-    for (final (y, major) in rows) {
-      yield PatternElement(
-        Offset(area.left, y),
-        Offset(area.right, y),
-        isMajor: major,
-      );
+    // Thinnest first, so they don't cut through thicker ones.
+    for (final kind in _LogLine.values.reversed) {
+      for (final (x, of) in columns) {
+        if (of != kind) continue;
+        yield PatternElement(
+          Offset(x, area.top),
+          Offset(x, area.bottom),
+          isMajor: kind == .major,
+          isFine: kind == .fine,
+        );
+      }
+      for (final (y, of) in rows) {
+        if (of != kind) continue;
+        yield PatternElement(
+          Offset(area.left, y),
+          Offset(area.right, y),
+          isMajor: kind == .major,
+          isFine: kind == .fine,
+        );
+      }
     }
   }
+
+  /// How many parts a step of log paper (e.g. from 2 to 3) can be divided
+  /// into, most first (see [_logElements]).
+  static const logDivisions = [10, 5, 2];
 
   /// How far past the edge a log line may land and still be drawn on it.
   static const _edgeSlack = 1e-6;
@@ -530,3 +559,7 @@ class PatternElement {
           ? fineWidthFactor
           : 1);
 }
+
+/// A line of log paper, thickest first: a decade, one of 2 to 9, or one
+/// between those.
+enum _LogLine { major, step, fine }

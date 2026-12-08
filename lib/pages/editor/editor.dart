@@ -22,6 +22,7 @@ import 'package:saber/components/canvas/canvas.dart';
 import 'package:saber/components/canvas/canvas_gesture_detector.dart';
 import 'package:saber/components/canvas/canvas_image.dart';
 import 'package:saber/components/canvas/image/editor_image.dart';
+import 'package:saber/components/canvas/opacity_slider.dart';
 import 'package:saber/components/canvas/ruler.dart';
 import 'package:saber/components/canvas/save_indicator.dart';
 import 'package:saber/components/canvas/select_result.dart';
@@ -44,6 +45,7 @@ import 'package:saber/data/editor/editor_history.dart';
 import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/editor/page_pattern.dart';
 import 'package:saber/data/editor/pattern_layout.dart';
+import 'package:saber/data/editor/pdf_quality.dart';
 import 'package:saber/data/editor/printer_setup.dart';
 import 'package:saber/data/editor/selection_clipboard.dart';
 import 'package:saber/data/editor/selection_transform.dart';
@@ -1474,19 +1476,22 @@ class EditorState extends State<Editor> {
     ..onReplaceImage = onReplaceImage
     ..onOpacityChange = _onImageOpacityChange;
 
-  /// Records [image]'s opacity going from [previous] to what it is now (one
-  /// undo step per drag of its slider), and saves.
-  void _onImageOpacityChange(EditorImage image, double previous) {
-    if (image.opacity == previous) return;
+  /// Records pictures' opacity going from [before] to what it is now (one
+  /// undo step per drag of a slider), and saves.
+  void _onImageOpacityChange(Map<EditorImage, double> before) {
+    final changes = {
+      for (final MapEntry(key: image, value: previous) in before.entries)
+        if (image.opacity != previous)
+          image: Change(previous: previous, current: image.opacity),
+    };
+    if (changes.isEmpty) return;
     history.recordChange(
       EditorHistoryItem(
         type: .imageOpacity,
-        pageIndex: image.pageIndex,
+        pageIndex: changes.keys.first.pageIndex,
         strokes: const [],
-        images: [image],
-        imageOpacityChange: {
-          image: Change(previous: previous, current: image.opacity),
-        },
+        images: changes.keys.toList(),
+        imageOpacityChange: changes,
       ),
     );
     autosaveAfterDelay();
@@ -1624,13 +1629,23 @@ class EditorState extends State<Editor> {
   }
 
   /// Opens the options of the selected picture (see
-  /// [CanvasImage.showOptions]), if that's all that's selected; null if
-  /// not.
+  /// [CanvasImage.showOptions]) if that's all that's selected, the opacity
+  /// of the selected pictures if there are several ([OpacityDialog]); null
+  /// if none are.
   VoidCallback? get _selectedImageOptions {
     final select = currentTool;
     if (select is! Select || !select.doneSelecting) return null;
     final result = select.selectResult;
-    if (result.strokes.isNotEmpty || result.images.length != 1) return null;
+    if (result.images.isEmpty) return null;
+    // Several pictures (or pictures and strokes): their opacity, together.
+    if (result.strokes.isNotEmpty || result.images.length != 1) {
+      final images = result.images.toList();
+      return () => showDialog<void>(
+        context: context,
+        builder: (context) =>
+            OpacityDialog(images: images, redraw: () => setState(() {})),
+      );
+    }
     final image = result.images.single;
     final page = coreInfo.pages[result.pageIndex];
     return () async {
@@ -3259,19 +3274,21 @@ class EditorState extends State<Editor> {
       final pageIndex = coreInfo.pages.length - 1;
       final page = EditorPage(
         size: pageSize,
-        backgroundImage: PdfEditorImage(
-          id: coreInfo.nextImageId++,
-          pdfBytes: pdfBytes,
-          pdfFile: null,
-          pdfPage: pdfPage.pageNumber - 1,
-          pageIndex: pageIndex,
-          pageSize: pageSize,
-          naturalSize: pdfPage.size,
-          onMoveImage: onMoveImage,
-          onDeleteImage: onDeleteImage,
-          onMiscChange: autosaveAfterDelay,
-          onLoad: () => setState(() {}),
-          assetCache: coreInfo.assetCache,
+        backgroundImage: _attachImage(
+          PdfEditorImage(
+            id: coreInfo.nextImageId++,
+            pdfBytes: pdfBytes,
+            pdfFile: null,
+            pdfPage: pdfPage.pageNumber - 1,
+            pageIndex: pageIndex,
+            pageSize: pageSize,
+            naturalSize: pdfPage.size,
+            onMoveImage: onMoveImage,
+            onDeleteImage: onDeleteImage,
+            onMiscChange: autosaveAfterDelay,
+            onLoad: () => setState(() {}),
+            assetCache: coreInfo.assetCache,
+          ),
         ),
       );
       coreInfo.pages.insert(pageIndex, page);
@@ -3361,9 +3378,15 @@ class EditorState extends State<Editor> {
     await _pickPhotos(photoInfos);
   }
 
-  Future exportAsPdf(BuildContext context) async {
+  /// Exports the note as a PDF, as sharp as [quality] (by default, as set
+  /// in [Stows.pdfQuality]).
+  Future exportAsPdf(BuildContext context, [PdfQuality? quality]) async {
     if (!await _confirmUnprinted(context) || !context.mounted) return;
-    final pdf = await EditorExporter.generatePdf(coreInfo, context);
+    final pdf = await EditorExporter.generatePdf(
+      coreInfo,
+      context,
+      quality: quality,
+    );
     final bytes = await pdf.save();
     if (!context.mounted) return;
     await FileManager.exportFile(
@@ -3609,6 +3632,7 @@ class EditorState extends State<Editor> {
           paste: paste,
           exportAsSba: exportAsSba,
           exportAsPdf: exportAsPdf,
+          exportAsPdfWith: exportAsPdf,
           exportAsPng: exportAsPng,
           showExportOptions: _showExportOptions,
           importPdf: Editor.canRasterPdf ? importPdf : null,

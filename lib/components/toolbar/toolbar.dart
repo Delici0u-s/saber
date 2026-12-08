@@ -26,6 +26,7 @@ import 'package:saber/components/toolbar/size_picker.dart';
 import 'package:saber/components/toolbar/toolbar_button.dart';
 import 'package:saber/data/editor/divide_and_array.dart';
 import 'package:saber/data/editor/page.dart';
+import 'package:saber/data/editor/pdf_quality.dart';
 import 'package:saber/data/editor/selection_clipboard.dart';
 import 'package:saber/data/extensions/color_extensions.dart';
 import 'package:saber/data/prefs.dart';
@@ -72,6 +73,7 @@ class Toolbar extends StatefulWidget {
     required this.rotateSelectionTo,
     required this.exportAsSba,
     required this.exportAsPdf,
+    this.exportAsPdfWith,
     required this.exportAsPng,
     required this.showExportOptions,
     required this.importPdf,
@@ -135,6 +137,9 @@ class Toolbar extends StatefulWidget {
 
   final Future Function(BuildContext)? exportAsSba;
   final Future Function(BuildContext)? exportAsPdf;
+
+  /// See [ExportBar.exportAsPdfWith].
+  final Future Function(BuildContext, PdfQuality)? exportAsPdfWith;
   final Future Function(BuildContext)? exportAsPng;
 
   /// Whether the export bar is open; its button is in the app bar (see
@@ -718,6 +723,7 @@ class _ToolbarState extends State<Toolbar> {
           toggleExportBar: toggleExportBar,
           exportAsSba: widget.exportAsSba,
           exportAsPdf: widget.exportAsPdf,
+          exportAsPdfWith: widget.exportAsPdfWith,
           exportAsPng: widget.exportAsPng,
         ),
       ),

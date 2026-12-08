@@ -329,6 +329,7 @@ class Translations$editor$en {
 	late final Translations$editor$selectOptions$en selectOptions = Translations$editor$selectOptions$en.internal(_root);
 	late final Translations$editor$colors$en colors = Translations$editor$colors$en.internal(_root);
 	late final Translations$editor$imageOptions$en imageOptions = Translations$editor$imageOptions$en.internal(_root);
+	late final Translations$editor$pdfQuality$en pdfQuality = Translations$editor$pdfQuality$en.internal(_root);
 	late final Translations$editor$unprinted$en unprinted = Translations$editor$unprinted$en.internal(_root);
 	late final Translations$editor$selectionBar$en selectionBar = Translations$editor$selectionBar$en.internal(_root);
 	late final Translations$editor$shapes$en shapes = Translations$editor$shapes$en.internal(_root);
@@ -759,8 +760,8 @@ class Translations$settings$prefLabels$en {
 	/// en: 'Print page indicators'
 	String get printPageIndicators => 'Print page indicators';
 
-	/// en: 'Best quality PDFs'
-	String get pdfBestQuality => 'Best quality PDFs';
+	/// en: 'PDF quality'
+	String get pdfQuality => 'PDF quality';
 
 	/// en: 'Auto-save'
 	String get autosave => 'Auto-save';
@@ -839,8 +840,8 @@ class Translations$settings$prefDescriptions$en {
 	/// en: 'Show page indicators in exports'
 	String get printPageIndicators => 'Show page indicators in exports';
 
-	/// en: 'PDF exports keep pictures as they are and draw pencil and typed text at double the resolution, for bigger files'
-	String get pdfBestQuality => 'PDF exports keep pictures as they are and draw pencil and typed text at double the resolution, for bigger files';
+	/// en: 'How sharp pencil and typed text are in PDF exports, and whether pictures are made smaller. PDF+ in the export bar sets it for one export'
+	String get pdfQuality => 'How sharp pencil and typed text are in PDF exports, and whether pictures are made smaller. PDF+ in the export bar sets it for one export';
 
 	/// en: 'Auto-save after a short delay, or never'
 	String get autosave => 'Auto-save after a short delay, or never';
@@ -1565,6 +1566,45 @@ class Translations$editor$imageOptions$en {
 
 	/// en: 'Delete'
 	String get delete => 'Delete';
+}
+
+// Path: editor.pdfQuality
+class Translations$editor$pdfQuality$en {
+	Translations$editor$pdfQuality$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'PDF export'
+	String get title => 'PDF export';
+
+	/// en: 'Smallest'
+	String get smallest => 'Smallest';
+
+	/// en: 'Small'
+	String get small => 'Small';
+
+	/// en: 'Best'
+	String get best => 'Best';
+
+	/// en: 'Pencil and typed text'
+	String get resolution => 'Pencil and typed text';
+
+	/// en: '$dpi dpi'
+	String dpi({required Object dpi}) => '${dpi} dpi';
+
+	/// en: 'JPEG quality'
+	String get jpegQuality => 'JPEG quality';
+
+	/// en: 'Lossless'
+	String get lossless => 'Lossless';
+
+	/// en: 'Keep pictures as they are'
+	String get keepPictures => 'Keep pictures as they are';
+
+	/// en: 'Export'
+	String get export => 'Export';
 }
 
 // Path: editor.unprinted

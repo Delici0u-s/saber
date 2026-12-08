@@ -13,6 +13,7 @@ import 'package:saber/components/navbar/responsive_navbar.dart';
 import 'package:saber/data/codecs/base64_codec.dart';
 import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/editor/pattern_layout.dart';
+import 'package:saber/data/editor/pdf_quality.dart';
 import 'package:saber/data/flavor_config.dart';
 import 'package:saber/data/quota.dart';
 import 'package:saber/data/sentry/sentry_consent.dart';
@@ -387,12 +388,11 @@ class Stows {
     volatile: !_isOnMainIsolate,
   );
 
-  /// Whether PDF exports keep pictures as they are and draw what can't be
-  /// drawn as shapes (pencil, typed text) at twice the resolution, for
-  /// bigger files (see [EditorExporter.generatePdf]).
-  final pdfBestQuality = PlainStow(
-    'pdfBestQuality',
-    false,
+  /// How sharp and how big PDF exports are by default: the name of one of
+  /// [PdfQuality.presets] (the export bar's *PDF+* chooses each time).
+  final pdfQuality = PlainStow(
+    'pdfQuality',
+    PdfQuality.defaultName,
     volatile: !_isOnMainIsolate,
   );
 

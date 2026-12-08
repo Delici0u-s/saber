@@ -49,10 +49,10 @@ Only these two go in the next release's notes (the rest of this round waits unti
 | Picture options | A *Picture options* button in the selection bar when one picture is selected, or long-press it. |
 | Adding pictures | They show straight away (no tap needed), quickly (a smaller copy replaces them when ready), in the middle of the view. |
 | Imported PDFs stay sharp | Pages render at the size they're shown; zoomed in, the part on screen is rendered sharp on top once zooming stops. |
-| Smaller PDF exports | Patterns, highlighter (see-through, as on screen) and pens are exported as shapes, pictures as their own files (SVGs as shapes), and only pencil and typed text as pixels, cut to where they are. Settings → *Best quality PDFs* keeps pictures as they are and doubles the resolution of the pixels, for bigger files. Imported PDF pages stay pictures. |
+| Smaller PDF exports | Patterns, highlighter (see-through, as on screen) and pens are exported as shapes, pictures as their own files (SVGs as shapes), and only pencil and typed text as pixels, cut to where they are. Settings → *PDF quality* (Smallest / Small / Best) sets the default; *PDF+* in the export bar picks a preset or custom values (pencil and text dpi, JPEG quality or lossless, keep pictures) for one export. Imported PDF pages stay pictures. |
 | Turning freely | Ink and pictures selected together turn by any angle with the handle. A *Rotation* field in the selection bar (*⟳* row) shows how far from how they were originally, takes a typed angle, and has a reset. Older versions show pictures unturned. |
 | Copy between notes | *Copy* in the selection bar (or Ctrl+C, Ctrl+X to cut). *Paste* in the menu (⋮) or Ctrl+V puts it in the middle of the view, selected. A picture of it also goes on the system clipboard for other apps. |
-| Picture opacity | An *Opacity* slider in its own cell of *Picture options* (0–100 %). Each drag is one undo step; saved with the picture and kept in copies and PDF exports. Older versions show it opaque. |
+| Picture opacity | An *Opacity* slider in its own cell of *Picture options* (0–100 %), also for background pictures and imported PDF pages. With several pictures selected, the same button sets them all at once. Each drag is one undo step; saved with the picture and kept in copies and PDF exports. Older versions show it opaque. |
 | Selection bar | *Copy* and *Unselect* (like tapping where nothing is) at its right end. The thickness slider is gone: the pen tabs change a selection's size. |
 
 ### Patterns, ruler and printing
@@ -60,7 +60,8 @@ Only these two go in the next release's notes (the rest of this round waits unti
 | What | How it works now |
 |---|---|
 | Pattern margins | Left, right, top and bottom each on their own. |
-| Log paper | Decades up as well as across, each axis can count from the other side, and the options line up in rows. |
+| Log paper | Decades up as well as across, each axis can count from the other side, and the options line up in rows. The spacing divides each step (1 to 2, 2 to 3, …) into 2, 5 or 10 fine lines, as many as stay at least that far apart. |
+| Spacing slider | Moves in exact 0.5 mm steps and shows mm (5 mm is exactly 5 mm, not 24 units). |
 | Millimetre paper | A new pattern: orange, the spacing's square divided into tenths with a medium line at the half (1, 5 and 10 mm lines at 10 mm spacing), in whole squares, centred, 1 cm from the edges plus the pattern's own margins. |
 | A pattern per page | The pattern menu has *All pages / This page*. On *This page*, the pattern, spacing, thickness and layout change that page only; typed text and exports follow it. The page manager marks such pages, and its button gives them the note's pattern again. Older versions show the note's pattern. |
 | Printer setting | Settings → Printer (or the pattern menu): paper, margins, *Shrinks to fit* or *Cuts off*. Exports adjust the pattern so it prints true to size. |
@@ -85,8 +86,9 @@ Only these two go in the next release's notes (the rest of this round waits unti
 
 From most to least asked for. Each gets a plan for you to confirm before it's built.
 
-- [ ] **Ruler pin from its move icon:** tapping the ruler's move-direction icon pins or unpins
-      it; holding the icon switches the move direction.
+- [ ] **Page position pin from the move icon:** in the small sidebar, tapping the
+      move-direction icon pins or unpins the page position; holding it switches the move
+      direction.
 - [ ] **Shapes (13):** filling shapes (E), then better shape recognition: corners, ellipses,
       arrows (B).
 - [ ] **More tools (11):** research what other apps offer (fill, eyedropper, compass, angle
@@ -109,4 +111,4 @@ From most to least asked for. Each gets a plan for you to confirm before it's bu
   pattern's lines (the pattern alone is adjusted). Off (the default), everything prints true to
   size and the strip shows what's left out.
 - **Pencil in PDFs** is still pixels (its grain can't be drawn as shapes), so pencil-heavy pages
-  stay the biggest; with *Best quality PDFs* off it's stored as a JPEG.
+  stay the biggest; it's stored as a JPEG unless *PDF+* is set to lossless (or *Best*).

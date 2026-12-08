@@ -6,6 +6,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/canvas/image/editor_image.dart';
 import 'package:saber/components/canvas/image_crop_dialog.dart';
+import 'package:saber/components/canvas/opacity_slider.dart';
 import 'package:saber/components/theming/adaptive_icon.dart';
 import 'package:saber/components/theming/adaptive_switch.dart';
 import 'package:saber/components/theming/saber_theme.dart';
@@ -38,9 +39,6 @@ class CanvasImageDialog extends StatefulWidget {
 }
 
 class _CanvasImageDialogState extends State<CanvasImageDialog> {
-  /// [EditorImage.opacity] when its slider started moving.
-  double? _opacityBefore;
-
   void setInvertible([bool? value]) => setState(() {
     widget.image.invertible = value ?? !widget.image.invertible;
     widget.image.onMiscChange?.call();
@@ -166,27 +164,12 @@ class _CanvasImageDialogState extends State<CanvasImageDialog> {
     children.add(
       _CanvasImageDialogItem(
         onTap: null,
-        title:
-            '${t.editor.imageOptions.opacity} '
-            '${(widget.image.opacity * 100).round()} %',
+        title: OpacitySlider.labelFor([widget.image]),
         child: Center(
-          child: Slider(
-            value: widget.image.opacity,
-            divisions: 20,
-            onChangeStart: (_) => _opacityBefore = widget.image.opacity,
-            onChanged: (value) => setState(() {
-              widget.image.opacity = value;
-              widget.redrawImage();
-            }),
-            onChangeEnd: (_) {
-              final image = widget.image;
-              if (image.onOpacityChange case final changed?) {
-                changed(image, _opacityBefore ?? image.opacity);
-              } else {
-                image.onMiscChange?.call();
-              }
-              _opacityBefore = null;
-            },
+          child: OpacitySlider(
+            images: [widget.image],
+            redraw: () => setState(widget.redrawImage),
+            done: OpacitySlider.record,
           ),
         ),
       ),

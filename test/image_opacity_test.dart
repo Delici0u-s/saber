@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/canvas/_asset_cache.dart';
 import 'package:saber/components/canvas/canvas_image_dialog.dart';
 import 'package:saber/components/canvas/image/editor_image.dart';
+import 'package:saber/components/canvas/opacity_slider.dart';
 import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/editor/selection_clipboard.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
@@ -35,6 +36,19 @@ void main() {
   );
 
   final someBytes = Uint8List(8);
+
+  /// A small real PNG.
+  Future<Uint8List> pngBytes() async {
+    final recorder = ui.PictureRecorder();
+    Canvas(recorder).drawRect(
+      const Rect.fromLTWH(0, 0, 6, 4),
+      Paint()..color = const Color(0xFF336699),
+    );
+    final image = await recorder.endRecording().toImage(6, 4);
+    final data = await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
+    return data!.buffer.asUint8List();
+  }
 
   test('saved only when not opaque, read back, and kept by copies', () {
     final image = picture(someBytes);
@@ -70,17 +84,7 @@ void main() {
     addTearDown(state.cancelAutosaveAndMarkSaved);
     await tester.pumpAndSettle();
 
-    final png = (await tester.runAsync(() async {
-      final recorder = ui.PictureRecorder();
-      Canvas(recorder).drawRect(
-        const Rect.fromLTWH(0, 0, 6, 4),
-        Paint()..color = const Color(0xFF336699),
-      );
-      final image = await recorder.endRecording().toImage(6, 4);
-      final data = await image.toByteData(format: ui.ImageByteFormat.png);
-      image.dispose();
-      return data!.buffer.asUint8List();
-    }))!;
+    final png = (await tester.runAsync(pngBytes))!;
 
     // Pasted, so it's the editor's picture like any other, and selected.
     SelectionClipboard.current = await tester.runAsync<SelectionClipboard?>(
@@ -123,6 +127,76 @@ void main() {
     expect(image.opacity, dragged);
 
     // Let the picture's unloading timer run out.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(minutes: 1));
+  });
+
+  testWidgets('several pictures: one slider, one undo step; PDF pages too', (
+    tester,
+  ) async {
+    setupMockPathProvider();
+    await tester.runAsync(
+      () => FileManager.init(shouldWatchRootDirectory: false),
+    );
+    tester.view.physicalSize = const Size(1200, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      TranslationProvider(child: MaterialApp(home: Editor())),
+    );
+    final state = tester.state<EditorState>(find.byType(Editor));
+    addTearDown(state.cancelAutosaveAndMarkSaved);
+    await tester.pumpAndSettle();
+
+    final png = (await tester.runAsync(pngBytes))!;
+    SelectionClipboard.current = await tester.runAsync<SelectionClipboard?>(
+      () => SelectionClipboard.of(const [], [
+        picture(png),
+        picture(png)..dstRect = const Rect.fromLTWH(600, 600, 100, 80),
+      ]),
+    );
+    addTearDown(() => SelectionClipboard.current = null);
+    state.currentTool = Select.current;
+    state.pasteSelection();
+    await tester.pumpAndSettle();
+    final images = state.coreInfo.pages.first.images;
+    expect(images, hasLength(2));
+
+    await tester.tap(find.byTooltip(t.editor.imageOptions.title));
+    await tester.pumpAndSettle();
+    final slider = find.descendant(
+      of: find.byType(OpacityDialog),
+      matching: find.byType(Slider),
+    );
+    final track = tester.getRect(slider);
+    await tester.dragFrom(
+      Offset(track.right - 1, track.center.dy),
+      Offset(-track.width / 2, 0),
+    );
+    await tester.pumpAndSettle();
+    final dragged = images.first.opacity;
+    expect(dragged, inExclusiveRange(0, 1));
+    expect(images.last.opacity, dragged);
+    expect(find.text(OpacitySlider.labelFor(images)), findsOneWidget);
+    await tester.tap(find.text(t.common.done));
+    await tester.pumpAndSettle();
+
+    state.undo();
+    await tester.pump();
+    expect(images.map((i) => i.opacity), [1, 1]);
+    state.redo();
+    await tester.pump();
+    expect(images.map((i) => i.opacity), [dragged, dragged]);
+
+    // A background (e.g. a PDF page) records the same way.
+    final background = images.first;
+    final before = {background: background.opacity};
+    background.opacity = 0.2;
+    OpacitySlider.record(before);
+    state.undo();
+    await tester.pump();
+    expect(background.opacity, dragged);
+
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(minutes: 1));
   });

@@ -96,15 +96,35 @@ class _EditorBottomSheetState extends State<EditorBottomSheet> {
       ? widget.setPagePattern(_pattern.copyWith(pattern: pattern))
       : widget.setBackgroundPattern(pattern);
 
-  void _setLineHeight(int lineHeight) => _thisPage
-      ? widget.setPagePattern(
-          _pattern.copyWith(
-            lineHeight: lineHeight,
-            // A whole-unit spacing replaces an exact one.
-            layout: _pattern.layout.withoutSpacing(),
-          ),
-        )
-      : widget.setLineHeight(lineHeight);
+  /// What the spacing slider can be set to, in mm: [PatternLayout.mmStep]s
+  /// within [Stows.lineHeightRange].
+  static final spacingRangeMm = (
+    min:
+        (EditorPage.unitsToMm(Stows.lineHeightRange.min) / PatternLayout.mmStep)
+            .ceil() *
+        PatternLayout.mmStep,
+    max:
+        (EditorPage.unitsToMm(Stows.lineHeightRange.max) / PatternLayout.mmStep)
+            .floor() *
+        PatternLayout.mmStep,
+  );
+
+  /// Lines exactly [mm] apart (typed text: the nearest whole unit).
+  void _setSpacingMm(double mm) {
+    final lineHeight = EditorPage.mmToUnits(mm);
+    final spacing = EditorPage.mmToExactUnits(mm);
+    if (_thisPage) {
+      widget.setPagePattern(
+        _pattern.copyWith(
+          lineHeight: lineHeight,
+          layout: _pattern.layout.copyWith(spacing: spacing),
+        ),
+      );
+    } else {
+      widget.setLineHeight(lineHeight);
+      widget.setPatternLayout(_pattern.layout.copyWith(spacing: spacing));
+    }
+  }
 
   void _setLineThickness(int lineThickness) => _thisPage
       ? widget.setPagePattern(_pattern.copyWith(lineThickness: lineThickness))
@@ -124,6 +144,10 @@ class _EditorBottomSheetState extends State<EditorBottomSheet> {
   Widget build(BuildContext context) {
     final page = _page;
     final pattern = _pattern;
+    // The spacing in mm, exactly (see [_setSpacingMm]).
+    final spacingMm = EditorPage.unitsToMm(
+      pattern.layout.spacingFor(pattern.lineHeight),
+    );
     final pageSize = page?.size ?? EditorPage.defaultSize;
     final backgroundImage = page?.backgroundImage;
 
@@ -336,19 +360,21 @@ class _EditorBottomSheetState extends State<EditorBottomSheet> {
             ),
             Row(
               children: [
-                Text(
-                  '${pattern.lineHeight} '
-                  '(${EditorPage.unitsToMm(pattern.lineHeight).toStringAsFixed(1)} mm)',
-                ),
+                Text('${spacingMm.toStringAsFixed(1)} mm'),
                 Expanded(
                   child: Slider(
-                    value: pattern.lineHeight.toDouble(),
-                    min: Stows.lineHeightRange.min.toDouble(),
-                    max: Stows.lineHeightRange.max.toDouble(),
+                    value: spacingMm.clamp(
+                      spacingRangeMm.min,
+                      spacingRangeMm.max,
+                    ),
+                    min: spacingRangeMm.min,
+                    max: spacingRangeMm.max,
                     divisions:
-                        Stows.lineHeightRange.max - Stows.lineHeightRange.min,
-                    onChanged: (double value) => setState(() {
-                      _setLineHeight(value.round());
+                        ((spacingRangeMm.max - spacingRangeMm.min) /
+                                PatternLayout.mmStep)
+                            .round(),
+                    onChanged: (double mm) => setState(() {
+                      _setSpacingMm(mm);
                     }),
                   ),
                 ),

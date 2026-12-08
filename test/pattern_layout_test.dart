@@ -156,9 +156,17 @@ void main() {
       );
       double log10(num x) => log(x) / ln10;
 
+      /// Where the lines other than the fine ones are, across and up, in
+      /// order (up: from the bottom).
+      List<double> xsOf(List<PatternElement> els) =>
+          columns(els.where((e) => !e.isFine).toList()).toList()..sort();
+      List<double> ysOf(List<PatternElement> els) =>
+          rows(els.where((e) => !e.isFine).toList()).toList()
+            ..sort((a, b) => b.compareTo(a));
+
       test('across: decades from the left, lines at 1 to 9', () {
         final els = elements(.log, padded);
-        final xs = columns(els).toList();
+        final xs = xsOf(els);
         final decade = area.width / 3;
         expect(xs, hasLength(3 * 9 + 1)); // and the right edge's decade
         for (var d = 0; d < 3; d++) {
@@ -173,28 +181,25 @@ void main() {
         final majors = els.where((e) => e.isMajor).map((e) => e.start.dx);
         expect(majors, hasLength(4));
         // Linear up, the usual spacing apart.
-        final ys = rows(els).toList();
-        expect(ys[1] - ys[0], lineHeight);
+        final ys = ysOf(els);
+        expect(ys[0] - ys[1], lineHeight);
       });
 
       test('up: decades from the bottom', () {
         final els = elements(.log, padded.copyWith(logAxes: .y));
-        final ys = rows(els).toList();
+        final ys = ysOf(els);
         final decade = area.height / 3;
         expect(ys.first, area.bottom);
         expect(ys[1], moreOrLessEquals(area.bottom - log10(2) * decade));
         expect(ys.last, moreOrLessEquals(area.top));
-        final xs = columns(els).toList();
+        final xs = xsOf(els);
         expect(xs[1] - xs[0], lineHeight);
       });
 
       test('both: square decades', () {
         final els = elements(.log, padded.copyWith(logAxes: .both, decades: 2));
         final decade = area.width / 2;
-        final majorYs = els
-            .where((e) => e.isMajor && e.start.dy == e.end.dy)
-            .map((e) => e.start.dy)
-            .toList();
+        final majorYs = ysOf(els.where((e) => e.isMajor).toList());
         expect(majorYs[1] - majorYs[0], moreOrLessEquals(-decade));
         expect(majorYs.length, (area.height / decade).floor() + 1);
       });
@@ -210,23 +215,71 @@ void main() {
             reverseY: true,
           ),
         );
-        final majorXs = els
-            .where((e) => e.isMajor && e.start.dx == e.end.dx)
-            .map((e) => e.start.dx)
-            .toList();
-        final majorYs = els
-            .where((e) => e.isMajor && e.start.dy == e.end.dy)
-            .map((e) => e.start.dy)
-            .toList();
+        final majors = els.where((e) => e.isMajor).toList();
+        final majorXs = xsOf(majors).reversed.toList();
+        final majorYs = ysOf(majors).reversed.toList();
         // From the right, and from the top.
         expect(majorXs.first, area.right);
         expect(majorXs[1], moreOrLessEquals(area.right - area.width / 2));
         expect(majorYs.first, area.top);
         expect(majorYs[1], moreOrLessEquals(area.top + area.height / 4));
         expect(majorYs, hasLength(5));
-        // The 2 of the first decade, near the start.
-        final xs = columns(els).toList();
+        // The 2 of the first decade, near the start (the right).
+        final xs = xsOf(els).reversed.toList();
         expect(xs[1], moreOrLessEquals(area.right - log10(2) * area.width / 2));
+      });
+
+      test('the spacing divides each step into 2, 5 or 10 fine lines, '
+          'no closer than it', () {
+        for (final spacing in [4.0, 10.0, 25.0, 60.0, 400.0]) {
+          final els = elements(
+            .log,
+            padded.copyWith(logAxes: .both, spacing: spacing),
+          );
+          final all = columns(els).toList()..sort();
+          for (var i = 1; i < all.length; i++) {
+            final gap = all[i] - all[i - 1];
+            // Fine lines only where there's room; steps (e.g. 8 to 9) may
+            // be closer by themselves.
+            final fineEither = els.any(
+              (e) =>
+                  e.isFine &&
+                  e.start.dx == e.end.dx &&
+                  (e.start.dx == all[i] || e.start.dx == all[i - 1]),
+            );
+            if (fineEither) {
+              expect(gap, greaterThanOrEqualTo(spacing - 1e-6));
+            }
+          }
+          // Each step from k to k + 1 in the first decade: the most parts
+          // allowed (as given), or none.
+          final decade = area.width / 3;
+          final steps = xsOf(els);
+          for (var k = 1; k <= 9; k++) {
+            final from = steps[k - 1], to = steps[k];
+            final fine = all.where((x) => x > from + 1e-6 && x < to - 1e-6);
+            final parts = fine.length + 1;
+            expect([
+              1,
+              ...CanvasBackgroundPainter.logDivisions,
+            ], contains(parts));
+            // The narrowest part, the last.
+            double last(int p) =>
+                (log10(k + 1) - log10(k + 1 - 1 / p)) * decade;
+            final best = CanvasBackgroundPainter.logDivisions.firstWhere(
+              (p) => last(p) >= spacing,
+              orElse: () => 1,
+            );
+            expect(parts, best, reason: 'spacing $spacing, $k to ${k + 1}');
+          }
+        }
+        // Finer spacing: more lines.
+        int count(double spacing) => elements(
+          .log,
+          padded.copyWith(spacing: spacing),
+        ).where((e) => e.isFine).length;
+        expect(count(5), greaterThan(count(30)));
+        expect(count(1000), 0);
       });
 
       test('decades and axes are saved', () {
@@ -247,7 +300,7 @@ void main() {
           decades <= PatternLayout.decadesRange.max;
           decades++
         ) {
-          final xs = columns(elements(.log, PatternLayout(decades: decades)));
+          final xs = xsOf(elements(.log, PatternLayout(decades: decades)));
           expect(xs.length, decades * 9 + 1);
         }
       });
@@ -482,12 +535,13 @@ void main() {
       findsOneWidget,
     );
 
-    // The slider's whole units replace an exact spacing.
+    // The slider sets exact half millimetres too, keeping the rest.
     final slider = find.byType(Slider).first;
     await tester.ensureVisible(slider);
     await tester.tap(slider);
     await tester.pump();
-    expect(state.coreInfo.patternLayout.spacing, isNull);
+    final slid = EditorPage.unitsToMm(state.coreInfo.patternLayout.spacing!);
+    expect(slid * 2, moreOrLessEquals((slid * 2).roundToDouble()));
     expect(state.coreInfo.patternLayout.padding, layout.padding);
 
     // Log options show only for log paper.

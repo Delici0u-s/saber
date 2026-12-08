@@ -26,7 +26,9 @@ import 'package:saber/components/theming/adaptive_alert_dialog.dart';
 import 'package:saber/components/theming/adaptive_toggle_buttons.dart';
 import 'package:saber/components/theming/saber_theme.dart';
 import 'package:saber/components/theming/uni_icon.dart';
+import 'package:saber/components/toolbar/pdf_quality_dialog.dart';
 import 'package:saber/data/editor/page.dart';
+import 'package:saber/data/editor/pdf_quality.dart';
 import 'package:saber/data/editor/printer_setup.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/flavor_config.dart';
@@ -605,11 +607,18 @@ class _SettingsPageState extends State<SettingsPage> {
                   icon: Icons.numbers,
                   pref: stows.printPageIndicators,
                 ),
-                SettingsSwitch(
-                  title: t.settings.prefLabels.pdfBestQuality,
-                  subtitle: t.settings.prefDescriptions.pdfBestQuality,
+                SettingsDropdown<String>(
+                  title: t.settings.prefLabels.pdfQuality,
+                  subtitle: t.settings.prefDescriptions.pdfQuality,
                   icon: Icons.high_quality,
-                  pref: stows.pdfBestQuality,
+                  pref: stows.pdfQuality,
+                  options: [
+                    for (final name in PdfQuality.presets.keys)
+                      ToggleButtonsOption(
+                        name,
+                        Text(PdfQualityDialog.presetName(name)),
+                      ),
+                  ],
                 ),
                 SettingsSubtitle(
                   subtitle: t.settings.prefCategories.performance,

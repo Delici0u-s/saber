@@ -25,7 +25,8 @@ class SelectionBar extends StatefulWidget {
   /// Dividing and repeating the selection.
   final SelectionAdditions additions;
 
-  /// Opens the selected picture's options, if a picture alone is selected.
+  /// Opens the selected picture's options (or several pictures' opacity),
+  /// if pictures are selected.
   final VoidCallback? imageOptions;
 
   /// How far the selection is turned from how it was drawn or added, in
