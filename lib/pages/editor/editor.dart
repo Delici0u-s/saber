@@ -652,6 +652,10 @@ class EditorState extends State<Editor> {
               in item.imageRectChange!.entries) {
             image.dstRect = change.previous;
           }
+          for (final MapEntry(key: image, value: change)
+              in (item.imageRotationChange ?? const {}).entries) {
+            image.rotation = change.previous;
+          }
 
         case .reshapePage:
           _reshapePage(_reversedPageReshape(item));
@@ -739,6 +743,9 @@ class EditorState extends State<Editor> {
             strokes: item.replacementStrokes,
             replacementStrokes: item.strokes,
             imageRectChange: item.imageRectChange!.map(
+              (image, change) => MapEntry(image, change.reverse()),
+            ),
+            imageRotationChange: item.imageRotationChange?.map(
               (image, change) => MapEntry(image, change.reverse()),
             ),
           ),
@@ -2076,8 +2083,6 @@ class EditorState extends State<Editor> {
     result.box = SelectionBox(
       rect: rect.inflate(SelectionBox.margin * pixel),
       pixel: pixel,
-      // Images can't be rotated.
-      rotatable: result.images.isEmpty,
     );
   }
 
@@ -2101,10 +2106,68 @@ class EditorState extends State<Editor> {
                 in change.imageRects.entries)
               image: Change(previous: rect, current: image.dstRect),
           },
+          imageRotationChange: {
+            for (final MapEntry(key: image, value: rotation)
+                in change.imageRotations.entries)
+              image: Change(previous: rotation, current: image.rotation),
+          },
         ),
       );
     }
     _fitSelectionBox(change.select);
+  }
+
+  /// How far what's selected is turned from how it was drawn or added, in
+  /// degrees (-180 to 180): the first stroke's, else the first picture's
+  /// (see [Stroke.rotation] and [EditorImage.rotation]). Null with nothing
+  /// selected.
+  double? get selectionRotation {
+    final select = currentTool;
+    if (select is! Select || !select.doneSelecting) return null;
+    final result = select.selectResult;
+    final radians =
+        result.strokes.firstOrNull?.rotation ??
+        result.images.firstOrNull?.rotation;
+    if (radians == null) return null;
+    return _normalizedDegrees(radians * 180 / pi);
+  }
+
+  /// [degrees] as the same turn from -180 (excluded) to 180.
+  static double _normalizedDegrees(double degrees) {
+    final turned = degrees % 360;
+    return turned > 180 ? turned - 360 : turned;
+  }
+
+  /// Turns what's selected around its middle so [selectionRotation] is
+  /// [degrees], as one change to undo.
+  @visibleForTesting
+  void rotateSelectionTo(double degrees) {
+    final select = currentTool;
+    final current = selectionRotation;
+    if (select is! Select || current == null) return;
+    final by = _normalizedDegrees(degrees - current);
+    if (by == 0) return;
+    final result = select.selectResult;
+    // Around the average of its points and pictures' middles, which turning
+    // doesn't move (unlike its box's middle), so turns add up exactly and
+    // turning back puts it where it was.
+    final points = [
+      for (final stroke in result.strokes)
+        ...stroke.pointVectors.map((point) => Offset(point.x, point.y)),
+      for (final image in result.images) image.dstRect.center,
+    ];
+    final pivot =
+        points.fold(Offset.zero, (sum, point) => sum + point) /
+        points.length.toDouble();
+    final change = _SelectionChange(select);
+    setState(() {
+      change.update(
+        coreInfo.pages[result.pageIndex],
+        SelectionTransform(origin: pivot, rotation: by * pi / 180),
+      );
+      _finishSelectionChange(change);
+    });
+    autosaveAfterDelay();
   }
 
   /// Scales the widths of the selected strokes by [factor] (relative to when
@@ -3422,6 +3485,9 @@ class EditorState extends State<Editor> {
           copySelection: copySelection,
           deleteSelection: () => _selectionOwner._deleteSelection(),
           selectedImageOptions: _selectionOwner._selectedImageOptions,
+          selectionRotation: _selectionOwner.selectionRotation,
+          rotateSelectionTo: (degrees) =>
+              _selectionOwner.rotateSelectionTo(degrees),
           selectionAdditions: SelectionAdditions(
             divisible: _selectionOwner._divisibleSelection,
             previewDivide: _selectionOwner._selectionAdditions.previewDivide,
@@ -4267,6 +4333,9 @@ class _SelectionChange {
        imageRects = {
          for (final image in select.selectResult.images) image: image.dstRect,
        },
+       imageRotations = {
+         for (final image in select.selectResult.images) image: image.rotation,
+       },
        path = select.selectResult.path;
 
   final Select select;
@@ -4322,6 +4391,7 @@ class _SelectionChange {
   /// The selection as it was.
   final List<Stroke> strokes;
   final Map<EditorImage, Rect> imageRects;
+  final Map<EditorImage, double> imageRotations;
   final Path path;
 
   /// The change so far.
@@ -4333,10 +4403,11 @@ class _SelectionChange {
     _replaceSelected(page, [
       for (final stroke in strokes) transform.apply(stroke),
     ]);
-    if (transform.rotation == 0) {
-      for (final MapEntry(key: image, value: rect) in imageRects.entries) {
-        image.dstRect = transform.applyToRect(rect);
-      }
+    for (final MapEntry(key: image, value: rect) in imageRects.entries) {
+      final moved = transform.applyToImage(rect, imageRotations[image]!);
+      image
+        ..dstRect = moved.rect
+        ..rotation = moved.rotation;
     }
     final result = select.selectResult;
     result.path = path.transform(transform.matrix);
@@ -4348,7 +4419,9 @@ class _SelectionChange {
     transform = SelectionTransform.identity;
     _replaceSelected(page, strokes);
     for (final MapEntry(key: image, value: rect) in imageRects.entries) {
-      image.dstRect = rect;
+      image
+        ..dstRect = rect
+        ..rotation = imageRotations[image]!;
     }
     select.selectResult.path = path;
   }

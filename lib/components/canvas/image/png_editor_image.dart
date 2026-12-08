@@ -308,7 +308,8 @@ class PngEditorImage extends EditorImage {
           isThumbnail: isThumbnail,
         )
         ..onReplaceImage = onReplaceImage
-        ..quarterTurns = quarterTurns;
+        ..quarterTurns = quarterTurns
+        ..rotation = rotation;
 }
 
 /// Resizes the image [rawImage] to [width] and [height].

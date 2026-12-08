@@ -1574,6 +1574,12 @@ class Translations$editor$selectionBar$en {
 	/// en: 'Copy, to paste into any note'
 	String get copy => 'Copy, to paste into any note';
 
+	/// en: 'Rotation'
+	String get rotation => 'Rotation';
+
+	/// en: 'Back to how it was'
+	String get rotationReset => 'Back to how it was';
+
 	/// en: 'Copied. Paste it into any note from the menu (⋮) or with Ctrl+V.'
 	String get copied => 'Copied. Paste it into any note from the menu (⋮) or with Ctrl+V.';
 

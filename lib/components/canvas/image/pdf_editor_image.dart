@@ -215,25 +215,28 @@ class PdfEditorImage extends EditorImage {
   }
 
   @override
-  PdfEditorImage copy() => PdfEditorImage(
-    id: id,
-    assetCache: assetCache,
-    pdfBytes: pdfBytes,
-    pdfPage: pdfPage,
-    pdfFile: pdfFile,
-    pageIndex: pageIndex,
-    pageSize: .infinite,
-    invertible: invertible,
-    backgroundFit: backgroundFit,
-    onMoveImage: onMoveImage,
-    onDeleteImage: onDeleteImage,
-    onMiscChange: onMiscChange,
-    onLoad: onLoad,
-    newImage: true,
-    dstRect: dstRect,
-    naturalSize: naturalSize,
-    isThumbnail: isThumbnail,
-  )..quarterTurns = quarterTurns;
+  PdfEditorImage copy() =>
+      PdfEditorImage(
+          id: id,
+          assetCache: assetCache,
+          pdfBytes: pdfBytes,
+          pdfPage: pdfPage,
+          pdfFile: pdfFile,
+          pageIndex: pageIndex,
+          pageSize: .infinite,
+          invertible: invertible,
+          backgroundFit: backgroundFit,
+          onMoveImage: onMoveImage,
+          onDeleteImage: onDeleteImage,
+          onMiscChange: onMiscChange,
+          onLoad: onLoad,
+          newImage: true,
+          dstRect: dstRect,
+          naturalSize: naturalSize,
+          isThumbnail: isThumbnail,
+        )
+        ..quarterTurns = quarterTurns
+        ..rotation = rotation;
 
   @override
   void dispose() {

@@ -31,6 +31,11 @@ class SelectionBar extends StatefulWidget {
   /// Opens the selected picture's options, if a picture alone is selected.
   final VoidCallback? imageOptions;
 
+  /// How far the selection is turned from how it was drawn or added, in
+  /// degrees, and turning it to a value; null if it can't be turned.
+  final double? rotation;
+  final ValueChanged<double> rotateTo;
+
   const new({
     super.key,
     required this.duplicateSelection,
@@ -40,6 +45,8 @@ class SelectionBar extends StatefulWidget {
     required this.finishThickness,
     required this.additions,
     this.imageOptions,
+    this.rotation,
+    required this.rotateTo,
   });
 
   @override
@@ -47,7 +54,11 @@ class SelectionBar extends StatefulWidget {
 }
 
 /// What the bar shows options for instead of its buttons.
-enum _Adding { divide, repeat }
+enum _Adding { divide, repeat, rotate }
+
+/// How much the rotation stepper turns by per tap, and how far either way
+/// it goes, in degrees.
+const rotationStep = 1.0, rotationLimit = 180.0;
 
 class _SelectionBarState extends State<SelectionBar> {
   _Adding? _adding;
@@ -67,6 +78,8 @@ class _SelectionBarState extends State<SelectionBar> {
       case .repeat:
         _repeat = SelectionAdditions.defaultRepeat;
         widget.additions.previewRepeat(_repeat);
+      case .rotate:
+        break; // Turned as the value changes, each change undoable.
     }
   }
 
@@ -239,6 +252,12 @@ class _SelectionBarState extends State<SelectionBar> {
           tooltip: strings.array,
           icon: const Icon(Icons.dynamic_feed),
         ),
+        IconButton(
+          onPressed: widget.rotation != null ? () => _start(.rotate) : null,
+          style: buttonStyle,
+          tooltip: strings.rotation,
+          icon: const Icon(Icons.rotate_right),
+        ),
         _ThicknessSlider(
           axis: axis,
           change: widget.changeThickness,
@@ -281,6 +300,30 @@ class _SelectionBarState extends State<SelectionBar> {
             ),
         ],
         ..._finishButtons,
+      ],
+      .rotate => [
+        NumberStepper(
+          label: strings.rotation,
+          suffix: '°',
+          value: widget.rotation ?? 0,
+          step: rotationStep,
+          min: -rotationLimit,
+          max: rotationLimit,
+          decimals: 1,
+          onChanged: widget.rotateTo,
+        ),
+        // Only once it's turned.
+        if ((widget.rotation ?? 0) != 0)
+          IconButton(
+            tooltip: strings.rotationReset,
+            icon: const Icon(Icons.restart_alt),
+            onPressed: () => widget.rotateTo(0),
+          ),
+        IconButton(
+          tooltip: t.common.done,
+          icon: const Icon(Icons.check),
+          onPressed: () => setState(() => _adding = null),
+        ),
       ],
       .repeat => [
         _count(

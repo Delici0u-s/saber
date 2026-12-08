@@ -89,6 +89,9 @@ void main() {
 
     // The thickness slider.
     final sizeBefore = strokes().single.options.size;
+    // (The bar scrolls on a phone.)
+    await tester.ensureVisible(find.byType(Slider));
+    await tester.pumpAndSettle();
     await tester.drag(find.byType(Slider), const Offset(60, 0));
     await tester.pumpAndSettle();
     expect(strokes().single.options.size, greaterThan(sizeBefore));

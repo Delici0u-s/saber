@@ -170,6 +170,7 @@ class EditorHistoryItem {
     this.backgroundPatternChange,
     this.pagePatternChange,
     this.imageRectChange,
+    this.imageRotationChange,
     this.quarterTurns,
     this.backgroundFitChange,
   }) : assert(
@@ -260,6 +261,10 @@ class EditorHistoryItem {
   /// went.
   final Map<EditorImage, Change<Rect>>? imageRectChange;
 
+  /// For [EditorHistoryItemType.transform]: how far each of [images] was
+  /// and is turned (see [EditorImage.rotation]), if that changed.
+  final Map<EditorImage, Change<double>>? imageRotationChange;
+
   /// For [EditorHistoryItemType.reshapePage]: how many quarter turns
   /// clockwise the page's background was turned by (negative: anticlockwise;
   /// 0 when it was stretched).
@@ -285,6 +290,7 @@ class EditorHistoryItem {
     Change<CanvasBackgroundPattern>? backgroundPatternChange,
     Change<PagePattern?>? pagePatternChange,
     Map<EditorImage, Change<Rect>>? imageRectChange,
+    Map<EditorImage, Change<double>>? imageRotationChange,
     int? quarterTurns,
     Change<BoxFit>? backgroundFitChange,
   }) {
@@ -305,6 +311,7 @@ class EditorHistoryItem {
           backgroundPatternChange ?? this.backgroundPatternChange,
       pagePatternChange: pagePatternChange ?? this.pagePatternChange,
       imageRectChange: imageRectChange ?? this.imageRectChange,
+      imageRotationChange: imageRotationChange ?? this.imageRotationChange,
       quarterTurns: quarterTurns ?? this.quarterTurns,
       backgroundFitChange: backgroundFitChange ?? this.backgroundFitChange,
     );

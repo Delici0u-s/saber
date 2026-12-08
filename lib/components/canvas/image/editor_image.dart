@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:meta/meta.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:saber/components/canvas/_asset_cache.dart';
+import 'package:saber/components/canvas/_stroke.dart';
 import 'package:saber/components/canvas/canvas_image.dart';
 import 'package:saber/components/canvas/image/sharp_pdf_page.dart';
 import 'package:saber/components/canvas/invert_widget.dart';
@@ -133,6 +134,23 @@ sealed class EditorImage extends ChangeNotifier {
   /// [naturalSize] and [srcRect] are the image's own, before turning.
   var quarterTurns = 0;
 
+  /// How far it's turned, in radians clockwise, around the middle of
+  /// [dstRect] (which is its box before turning). Saved; older versions show
+  /// it unturned.
+  var rotation = 0.0;
+
+  /// The box it takes up on the page, turned by [rotation].
+  Rect get bounds {
+    if (rotation == 0) return dstRect;
+    final c = cos(rotation).abs(), s = sin(rotation).abs();
+    final w = dstRect.width, h = dstRect.height;
+    return Rect.fromCenter(
+      center: dstRect.center,
+      width: w * c + h * s,
+      height: w * s + h * c,
+    );
+  }
+
   @protected
   new({
     required this.id,
@@ -187,7 +205,9 @@ sealed class EditorImage extends ChangeNotifier {
         assetCache: assetCache,
       );
     }
-    return image..quarterTurns = json['qt'] ?? 0;
+    return image
+      ..quarterTurns = json['qt'] ?? 0
+      ..rotation = (json[Stroke.rotationKey] as num?)?.toDouble() ?? 0;
   }
 
   @mustBeOverridden
@@ -209,6 +229,7 @@ sealed class EditorImage extends ChangeNotifier {
     if (naturalSize.width != 0) 'nw': naturalSize.width,
     if (naturalSize.height != 0) 'nh': naturalSize.height,
     if (quarterTurns != 0) 'qt': quarterTurns,
+    if (rotation != 0) Stroke.rotationKey: rotation,
   };
 
   /// Images are loaded out after 5 seconds of not being visible.

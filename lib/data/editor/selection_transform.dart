@@ -89,7 +89,7 @@ class SelectionBox {
     Rect? bounds;
     for (final rect in [
       for (final stroke in strokes) stroke.lowQualityPath.getBounds(),
-      for (final image in images) image.dstRect,
+      for (final image in images) image.bounds,
     ]) {
       bounds = bounds?.expandToInclude(rect) ?? rect;
     }
@@ -242,11 +242,33 @@ class SelectionTransform {
     ]);
   }
 
-  /// [rect] moved by this transform, which mustn't rotate (e.g. an image's
-  /// place, as images can't be rotated).
+  /// [rect] moved by this transform, which mustn't rotate (e.g. a page's
+  /// background when the page is stretched).
   Rect applyToRect(Rect rect) {
-    assert(rotation == 0, "Images can't be rotated");
+    assert(rotation == 0, 'Use applyToImage to turn');
     return Rect.fromPoints(map(rect.topLeft), map(rect.bottomRight));
+  }
+
+  /// A picture's box [rect], turned by [turned] around its middle (see
+  /// [EditorImage.rotation]), moved by this transform: its middle goes where
+  /// this takes it, its sides are scaled (along its own sides, as a picture
+  /// can't be skewed) and it's turned by [rotation] more.
+  ({Rect rect, double rotation}) applyToImage(Rect rect, double turned) {
+    // How much each of its own sides stretches: the scale along its turned
+    // width and height.
+    double along(double angle) {
+      final c = cos(angle), s = sin(angle);
+      return Offset(c * scaleX, s * scaleY).distance;
+    }
+
+    return (
+      rect: Rect.fromCenter(
+        center: map(rect.center),
+        width: rect.width * along(turned),
+        height: rect.height * along(turned + pi / 2),
+      ),
+      rotation: turned + rotation,
+    );
   }
 
   /// A copy of [stroke] moved by this transform, with its width scaled.
@@ -267,6 +289,7 @@ class SelectionTransform {
     return transformed
       ..options.size *= widthScale
       ..lineStyleOffset *= widthScale
+      ..rotation = stroke.rotation + rotation
       ..markPolygonNeedsUpdating();
   }
 }

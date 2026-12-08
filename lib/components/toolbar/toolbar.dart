@@ -67,6 +67,8 @@ class Toolbar extends StatefulWidget {
     required this.deleteSelection,
     required this.selectionAdditions,
     this.selectedImageOptions,
+    this.selectionRotation,
+    required this.rotateSelectionTo,
     required this.exportAsSba,
     required this.exportAsPdf,
     required this.exportAsPng,
@@ -122,6 +124,11 @@ class Toolbar extends StatefulWidget {
 
   /// Opens the selected picture's options, if a picture alone is selected.
   final VoidCallback? selectedImageOptions;
+
+  /// How far the selection is turned from how it was, in degrees, and
+  /// turning it to a value (see [SelectionBar.rotation]).
+  final double? selectionRotation;
+  final ValueChanged<double> rotateSelectionTo;
 
   final Future Function(BuildContext)? exportAsSba;
   final Future Function(BuildContext)? exportAsPdf;
@@ -761,6 +768,8 @@ class _ToolbarState extends State<Toolbar> {
                     finishThickness: widget.finishSelectionThickness,
                     deleteSelection: widget.deleteSelection,
                     imageOptions: widget.selectedImageOptions,
+                    rotation: widget.selectionRotation,
+                    rotateTo: widget.rotateSelectionTo,
                   ),
                   .insert => _GroupBar(
                     axis: isToolbarVertical ? Axis.vertical : Axis.horizontal,

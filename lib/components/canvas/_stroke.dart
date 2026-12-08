@@ -57,6 +57,11 @@ class Stroke {
   /// versions ignore, so there it's an ordinary opaque stroke.
   bool isTape;
 
+  /// How far it's been turned since it was drawn, in radians clockwise (see
+  /// [SelectionTransform.apply]), so it can be turned back. Saved; older
+  /// versions ignore it.
+  double rotation = 0;
+
   /// The shape this stroke is drawn along, if it's one that can be edited as
   /// a shape (see [setShape]). Changing its points makes it an ordinary
   /// stroke.
@@ -244,8 +249,13 @@ class Stroke {
         isTape: json['tape'] == true,
       )
       ..points.addAll(points)
-      .._shape = StrokeShape.fromJson(json);
+      .._shape = StrokeShape.fromJson(json)
+      ..rotation = (json[rotationKey] as num?)?.toDouble() ?? 0;
   }
+
+  /// Where [rotation] is saved, for strokes and pictures alike.
+  static const rotationKey = 'ro';
+
   Map<String, dynamic> toJson() {
     // these json keys should not be the same as the ones in [StrokeOptions.toJson]
     return {
@@ -262,6 +272,7 @@ class Stroke {
       if (lineStyle != .solid && lineStyleOffset != 0) 'lo': lineStyleOffset,
       if (lineStyle != .solid && lineGap != LineStyle.defaultGap) 'lg': lineGap,
       if (isTape) 'tape': true,
+      if (rotation != 0) rotationKey: rotation,
       ...?shape?.toJson(),
     }..addAll(options.toJson());
   }
@@ -655,6 +666,7 @@ class Stroke {
       lineStyle: lineStyle,
       lineGap: lineGap,
     );
+    restyled.rotation = rotation;
     if (StrokeShape.of(this) case final shape?) {
       return restyled..setShape(shape);
     }
@@ -676,6 +688,7 @@ class Stroke {
         )
         ..points.addAll(points)
         .._shape = _shape
+        ..rotation = rotation
         // The same outline, which is slow to work out (e.g. for many copies
         // of a selection); lists copied, as [shift] moves them in place.
         .._lowQualityPieces = _copyPieces(_lowQualityPieces)
