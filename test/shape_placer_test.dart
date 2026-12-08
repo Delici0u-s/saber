@@ -154,5 +154,19 @@ void main() {
     final triangle = page.strokes.last.shape! as PathShape;
     expect(triangle.closed, isTrue);
     expect(triangle.points, hasLength(3));
+    expect(page.strokes, hasLength(2));
+
+    // Undo goes back to the stroke as drawn, then takes it away.
+    state.undo();
+    await tester.pump();
+    expect(page.strokes, hasLength(2));
+    expect(page.strokes.last.shape, isNull);
+    state.undo();
+    await tester.pump();
+    expect(page.strokes, hasLength(1));
+    state.redo();
+    state.redo();
+    await tester.pump();
+    expect(page.strokes.last.shape, triangle);
   });
 }

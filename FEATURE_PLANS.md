@@ -1120,7 +1120,16 @@ writing prints slightly small) stays available for whoever prefers it.
 **Built already (fixes):**
 - Circles drawn with a gap of about a tenth, or drawn on past their start, are recognised. A stroke
   counts as closed where it comes back near its start after its far side.
+- Hooks where the pen lands or lifts (up to 0.15 of the size, turning more than 75°) are left out
+  when trying a closed shape, so a circle with curled ends is still one.
+- With *Tidy shapes* on, a recognised ellipse becomes a circle (a squashed circle is meant as one);
+  stretch it into an ellipse afterwards. With it off, ellipses stay as drawn.
+- Undo after a stroke became a shape goes back to the stroke as drawn, then removes it.
 - Number boxes in mm: dragging across them moves 0.1 mm a step, − and + stay 0.5 mm.
+
+**Decisions (2026-12-09):** the order in 19j is fine; the pencil joins the pen (19f); shapes go
+in category buttons that open grids (19g); dragging a side's middle handle bends it (19d);
+equations live in the text tool, exported as pictures for now (19i).
 
 ### 19a. Fill any closed area (a real paint bucket)
 
@@ -1184,30 +1193,38 @@ long-press it → *Smooth*.
   and curved parts stay arcs (19d), so it can still be edited.
 - Needs 19d first. With 19a, crossed shapes can already be *filled* in parts without this.
 
-### 19f. Fewer toolbar buttons
+### 19f. Fewer toolbar buttons (decided)
 
-The writing group has 7 buttons: pen, pencil, highlighter, fill, colour, select and eraser.
-- **Fill joins the highlighter's button** (recommended): its tab holds highlighter, tape and fill,
-  and the button shows the one in use, as it does for tape now. 7 → 6.
-- **Pencil joins the pen's button** (optional): the pen tab holds fountain pen, ballpoint and
-  pencil. 6 → 5, but switching between pen and pencil takes two taps.
-- **Customise toolbar** (10a, later): choose in the settings which buttons sit in the bar and which
-  in a group.
+The writing group goes from 7 buttons to 5:
+- **Fill joins the highlighter's button:** its tab holds highlighter, tape and fill, and the button
+  shows the one in use, as it does for tape now.
+- **The pencil joins the pen's button,** as a modifier: the pen tab already chooses *dynamic size*
+  (fountain pen, follows pressure) or *consistent size* (ballpoint). Next to that comes
+  **Ink · Pencil**: the same pen drawn with the pencil's grain. So there are four pens: fountain,
+  ballpoint, pencil with pressure (today's pencil) and pencil with a consistent size (new).
+  - Each keeps its own colour, size, style and opacity, as now, so switching back gets your pencil
+    settings back.
+  - Saved strokes don't change: the pencil is still told apart by its tool, and pressure is already
+    saved per stroke.
+  - Notes last left on the pencil open on the pen button with *Pencil* chosen.
+- **Customise toolbar** (10a): later, if more buttons arrive.
 - The tools in 19h add no toolbar buttons: the eraser filter goes in the eraser tab, the eyedropper
-  in the colour bar, insert space in the select tab, the compass in the ruler's picker, and the
-  equation box in Insert.
+  in the colour bar, insert space in the select tab, the compass in the ruler's picker.
 
-### 19g. A shorter shapes bar
+### 19g. Shapes in grids (decided: category buttons, like painting apps)
 
-Now: *Auto* plus 10 shapes, then corners, size, line style and opacity.
-- *Triangle* becomes *Polygon* with 3 corners (the corner count is remembered).
-- *Arrow* and *Double arrow* become **ends** on *Line* and *Arc* (none, one or both), as one small
-  picker that shows only for those two.
-- **Result:** Auto · Line · Arc · Rectangle · Ellipse · Parallelogram · Polygon · Star · Axes,
-  9 buttons instead of 11, even with the new arc.
-- Notes or settings saved with *triangle* or *arrow* open as the new equivalents.
-- **Alternative** (fewer buttons, one more tap): one button showing the current shape, which opens a
-  grid of all of them.
+The shapes bar becomes: **Auto · Lines · Shapes · Graphs**, then size, line style and opacity.
+- Each category button shows the shape last picked in it. A tap picks that shape; a tap on the
+  button already picked opens its grid, a small panel of shapes drawn as themselves.
+  - **Lines:** line, arrow, double arrow, arc, curve (smooth, through the points you add).
+  - **Shapes:** rectangle, ellipse, triangle, parallelogram, polygon, star, half circle, pie slice.
+    Polygon and star show the corner count picker inside the grid.
+  - **Graphs:** axes (room for more later, e.g. a grid or a number line).
+- The grid panel sizes itself to its shapes and stays inside the window, opening towards the page.
+- Settings saved with a shape name keep working; each name belongs to one category.
+- Engineering: categories are data (`ShapeSample` gets a category), so a new shape is one entry.
+  Tests: every shape reachable within two taps, the grid inside the window at phone and desktop
+  sizes and with the toolbar on each side.
 
 ### 19h. More tools (first the most useful, each built and tested on its own)
 
@@ -1221,32 +1238,37 @@ Now: *Auto* plus 10 shapes, then corners, size, line style and opacity.
    everything below it down; drag up to pull it up (only into empty space). Medium.
 4. **Compass:** a fourth instrument in the ruler's picker. Set the centre and the radius, then draw
    along it; it makes arc shapes (19d), so it comes after them. Medium.
-5. **Equation box:** see 19i. Medium.
+5. **Equations:** in the text tool, see 19i. Medium.
 
-### 19i. Equation box: typing, pasting and importing
+### 19i. Equations in the text tool (decided: no separate box)
 
-- **Saved as LaTeX** (the common format) inside the note. Rendered on the device with a pure Dart
-  KaTeX renderer (`flutter_math_fork`), so it works offline and on every platform.
-- **Typing:** a box from Insert opens a field with a live preview and a small row of common symbols
-  (fraction, root, power, index, Greek letters) for writing without knowing LaTeX.
-- **Pasting:** LaTeX pastes as is. MathML (from websites and Word's *Copy as MathML*) is converted
-  where it can be. Word and LibreOffice can also copy LaTeX directly.
-- **Imported PDFs:** their equations are already drawn as part of the page, so nothing changes;
-  you can write or place boxes on top.
-- **Notes from other apps** (if importers come later, e.g. Xournal++, which also saves LaTeX):
-  their LaTeX becomes equation boxes.
-- **PDF export:** first as a sharp picture at the export resolution. Later as real vector text,
-  together with typed text as PDF text, since both need fonts embedded in the PDF.
-- **Later:** handwritten maths to LaTeX (ink recognition), as part of *handwriting to text*.
+- **Writing one:** in typed text, `$…$` becomes an equation in the line, `$$…$$` one on its own
+  line, once the closing `$` is typed. Tapping it shows the source to edit. A literal dollar is
+  `\$`. No new button.
+- **Two ways of writing, mixed freely:**
+  - **LaTeX:** `\frac{a}{b}`, `x^{2}`, `\sqrt{x}`, `\alpha`.
+  - **Word's quick equations** (UnicodeMath, Word's linear format): `a/b` builds a fraction,
+    `(a+b)/(c+d)` too, `x^2`, `x_(i+1)`, `\sqrt(x)`, `\alpha`, and symbols typed directly
+    (α, ², √, ≤). A literal slash is `\/`, as in Word.
+  - Both are turned into one form (LaTeX) for drawing and saving, so an equation looks the same
+    whichever way it was written; the source stays as you typed it.
+- **Drawing:** a pure Dart KaTeX renderer (`flutter_math_fork`), offline on every platform. The
+  text tool (Quill) already supports embedded items, which is how equations sit in the text.
+- **Pasting:** LaTeX and UnicodeMath paste as text and become equations inside `$…$`. MathML (from
+  websites and Word's *Copy as MathML*) is converted where it can be.
+- **Imported PDFs** keep their equations as drawn on the page.
+- **PDF export:** as a sharp picture for now; real text later, with typed text as PDF text.
+- **Tests:** the UnicodeMath → LaTeX conversion on Word's documented examples, `$` edge cases
+  (prices like `$5`, escaped dollars, unclosed `$`), and saving and loading.
 
-### 19j. Suggested order
+### 19j. Order (agreed)
 
-1. Toolbar and shapes bar trimming (19f, 19g without the arc). Small, and it makes room for what
-   comes next.
-2. The eraser filter and the eyedropper (19h 1–2). Small.
-3. Fill any closed area, fill colour from the outline, erasing fills (19a–c). Large.
-4. Arcs (19d), then combining shapes (19e) and the compass (19h 4).
-5. Insert space and the equation box (19h 3, 19i).
+1. Toolbar (19f: fill into the highlighter's button, pencil into the pen's) and the shapes grids
+   (19g, without arc, curve, half circle and pie slice until 19d).
+2. The eraser filter and the eyedropper (19h 1–2).
+3. Fill any closed area, fill colour from the outline, erasing fills (19a–c).
+4. Arcs (19d, adding the arc shapes to the grids), then combining shapes (19e) and the compass.
+5. Insert space (19h 3) and equations in text (19i).
 
 ## Order
 

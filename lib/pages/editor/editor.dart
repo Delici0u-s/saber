@@ -2419,15 +2419,32 @@ class EditorState extends State<Editor> {
         }
 
         createPage(newStroke.pageIndex);
-        page.insertStroke(newStroke);
+        // Made into a shape: drawn, then reshaped, so undo goes back to the
+        // stroke as drawn first.
+        final drawn = Pen.drawnStroke;
+        Pen.drawnStroke = null;
+        page.insertStroke(drawn ?? newStroke);
         history.recordChange(
           EditorHistoryItem(
             type: .draw,
             pageIndex: dragPageIndex!,
-            strokes: [newStroke],
+            strokes: [drawn ?? newStroke],
             images: [],
           ),
         );
+        if (drawn != null) {
+          _swapStrokes([drawn], [newStroke]);
+          history.recordChange(
+            EditorHistoryItem(
+              type: .transform,
+              pageIndex: dragPageIndex!,
+              strokes: [drawn],
+              replacementStrokes: [newStroke],
+              images: [],
+              imageRectChange: {},
+            ),
+          );
+        }
       } else if (currentTool is Eraser) {
         _setEraserOutline(page, null);
         final erased = (currentTool as Eraser).onDragEnd();

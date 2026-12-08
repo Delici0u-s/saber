@@ -165,7 +165,7 @@ settings:
     syncPullInterval: How often to check the server for changes while Saber is open (it always checks when opened)
     shapeRecognitionDelay: How often to update the shape preview
     holdToShape: Hold any pen still at the end of a stroke to turn it into a shape. Keep the pen down to adjust the shape
-    tidyShapes: Recognised shapes snap to neat angles, and nearly regular shapes, squares and circles become exact
+    tidyShapes: Recognised shapes snap to neat angles, nearly regular shapes and squares become exact, and ellipses become circles (stretch them into ellipses afterwards)
     autoStraightenLines: Straightens long lines without having to use the shape pen
     shouldAlwaysAlertForUpdates: Tell me about updates as soon as they're available
     sentry:

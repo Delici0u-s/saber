@@ -40,6 +40,12 @@ abstract final class ShapeRecognizer {
   /// teardrop's point.
   static const maxEllipseCorner = 60 * pi / 180;
 
+  /// A closed shape's stroke may start or end with a hook (the pen curling
+  /// as it lands or lifts) up to this share of the diagonal long, turning
+  /// more than [hookTurn]; it's left out.
+  static const hookLength = 0.15;
+  static const hookTurn = 75 * pi / 180;
+
   /// A closed stroke comes back closer than this share of the diagonal to
   /// where it started (its end may stop short or go on past it).
   static const closedGap = 0.25;
@@ -85,8 +91,8 @@ abstract final class ShapeRecognizer {
   /// angles is a rectangle.
   static const rightAngle = 15 * pi / 180;
 
-  /// A rectangle whose sides, or an ellipse whose axes, are at least this
-  /// share of each other is a square or circle.
+  /// A rectangle whose sides are at least this share of each other is a
+  /// square.
   static const roundRatio = 0.88;
 
   /// A star's inner corners are at most this share of its outer corners'
@@ -96,7 +102,7 @@ abstract final class ShapeRecognizer {
   /// The shape [points] (a stroke [strokeSize] wide) were drawn as, or null
   /// if they're not one. [tidy] snaps it into its neat form: angles to
   /// steps of [angleStep], nearly regular polygons regular, nearly square
-  /// rectangles square and nearly round ellipses circles.
+  /// rectangles square and ellipses circles.
   static StrokeShape? recognize(
     List<Offset> points, {
     required double strokeSize,
@@ -113,7 +119,50 @@ abstract final class ShapeRecognizer {
       _length(points) / maxResampled,
     );
 
-    // Where it comes back closest to its start, after the far side.
+    // A closed shape, without hooks at the ends; failing that, an open one.
+    final unhooked = _withoutHook(
+      _withoutHook(points, diagonal).reversed.toList(),
+      diagonal,
+    ).reversed.toList();
+    return _closedShape(unhooked, spacing, diagonal, tidy) ??
+        _open(points, spacing, diagonal, tidy);
+  }
+
+  /// [points] without a hook at their start (see [hookLength]).
+  static List<Offset> _withoutHook(List<Offset> points, double diagonal) {
+    final reach = hookLength * diagonal;
+    // The point [length] along from [from], or the last.
+    int along(int from, double length) {
+      var i = from;
+      while (i < points.length - 1 && length > 0) {
+        length -= (points[i + 1] - points[i]).distance;
+        i++;
+      }
+      return i;
+    }
+
+    var cut = 0;
+    var cutTurn = hookTurn;
+    final last = along(0, reach);
+    for (var i = 1; i < last; i++) {
+      final turn = _turn(points.first, points[i], points[along(i, reach)]);
+      if (turn.abs() > cutTurn) {
+        cut = i;
+        cutTurn = turn.abs();
+      }
+    }
+    return points.sublist(cut);
+  }
+
+  /// The closed shape [points] were drawn as, if they come back near their
+  /// start after the far side (stopping short or going on past it).
+  static StrokeShape? _closedShape(
+    List<Offset> points,
+    double spacing,
+    double diagonal,
+    bool tidy,
+  ) {
+    if (points.length < 3) return null;
     var far = 0;
     for (var i = 1; i < points.length; i++) {
       if ((points[i] - points.first).distance >
@@ -128,11 +177,10 @@ abstract final class ShapeRecognizer {
         back = i;
       }
     }
-    final closed =
-        (points[back] - points.first).distance < closedGap * diagonal;
-    // A stroke there and back again is no closed shape, but may be open one.
-    return (closed ? _closed(points, back, spacing, diagonal, tidy) : null) ??
-        _open(points, spacing, diagonal, tidy);
+    if ((points[back] - points.first).distance >= closedGap * diagonal) {
+      return null;
+    }
+    return _closed(points, back, spacing, diagonal, tidy);
   }
 
   // Closed shapes.
@@ -226,21 +274,14 @@ abstract final class ShapeRecognizer {
     return (ellipse, error / loop.length);
   }
 
+  /// A circle as big as [ellipse] on average: a circle drawn a bit squashed
+  /// is meant as one, and an ellipse is made by stretching it afterwards.
   static StrokeShape _tidyEllipse(EllipseShape ellipse) {
-    final a = ellipse.u.distance, b = ellipse.v.distance;
-    if (min(a, b) >= roundRatio * max(a, b)) {
-      final r = (a + b) / 2;
-      return EllipseShape(
-        center: ellipse.center,
-        u: Offset(r, 0),
-        v: Offset(0, r),
-      );
-    }
-    final angle = _snapAngle(ellipse.u.direction);
+    final r = (ellipse.u.distance + ellipse.v.distance) / 2;
     return EllipseShape(
       center: ellipse.center,
-      u: Offset.fromDirection(angle, a),
-      v: Offset.fromDirection(angle + pi / 2, b),
+      u: Offset(r, 0),
+      v: Offset(0, r),
     );
   }
 

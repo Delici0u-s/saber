@@ -291,6 +291,7 @@ class ShapePlacer extends Pen {
     _start = null;
     final stroke = Pen.currentStroke;
     Pen.currentStroke = null;
+    Pen.drawnStroke = null;
     if (stroke == null || stroke.shape == null) return null;
     final bounds = stroke.shape!.anchors.fold<Rect?>(
       null,

@@ -128,6 +128,10 @@ class Pen extends Tool {
   /// other pen still for [Stows.holdToShapeDelay] ("hold to shape").
   static StrokeShape? detectedShape;
 
+  /// The stroke as drawn, when [onDragEnd] made it into a shape (so undo can
+  /// go back to it), or null.
+  static Stroke? drawnStroke;
+
   /// The shape recognized by holding still, and where the pen was held:
   /// moving on before lifting the pen adjusts it (see [_adjustHeldShape]).
   static (StrokeShape, Offset)? _heldShape;
@@ -282,6 +286,7 @@ class Pen extends Tool {
 
     final stroke = currentStroke;
     currentStroke = null;
+    drawnStroke = shape == null ? null : stroke;
     if (stroke == null) return null;
 
     stroke

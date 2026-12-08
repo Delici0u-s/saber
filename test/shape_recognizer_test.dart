@@ -195,6 +195,16 @@ void main() {
     );
 
     _everyWay(
+      'a circle with its ends curling in',
+      () {
+        final arc = _regular(64).take(59).toList();
+        // Hooks turning back in towards the middle.
+        return [arc.first * 0.85, ...arc, arc.last * 0.85];
+      }(),
+      (shape, size, turn) => expect(shape, isA<EllipseShape>()),
+    );
+
+    _everyWay(
       'a circle drawn on past its start',
       _regular(64),
       closed: true,
@@ -211,15 +221,13 @@ void main() {
     );
 
     _everyWay(
-      'an ellipse',
+      'an ellipse is meant as a circle',
       [for (final p in _regular(64)) Offset(p.dx, p.dy * 0.5)],
       closed: true,
       (shape, size, turn) {
-        expect(shape, isA<EllipseShape>());
-        final ellipse = shape! as EllipseShape;
-        final (a, b) = (ellipse.u.distance, ellipse.v.distance);
-        expect(max(a, b), closeTo(size / 2, size * 0.05));
-        expect(min(a, b), closeTo(size / 4, size * 0.05));
+        final circle = shape! as EllipseShape;
+        expect(circle.u.distance, circle.v.distance);
+        expect(circle.u.distance, closeTo(size * 3 / 8, size * 0.05));
       },
     );
 
@@ -370,6 +378,23 @@ void main() {
               )!
               as EllipseShape;
       expect(shape.u.distance, shape.v.distance);
+    });
+
+    test('without tidying, an ellipse stays one', () {
+      final shape =
+          _recognize(
+                _placed(
+                  _drawn([
+                    for (final p in _regular(64)) Offset(p.dx, p.dy * 0.5),
+                  ], closed: true),
+                  scale: 300,
+                ),
+                tidy: false,
+              )!
+              as EllipseShape;
+      final (a, b) = (shape.u.distance, shape.v.distance);
+      expect(max(a, b), closeTo(150, 15));
+      expect(min(a, b), closeTo(75, 15));
     });
 
     test('without tidying, shapes stay as drawn', () {
