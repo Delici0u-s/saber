@@ -131,6 +131,18 @@ class CanvasGestureDetector extends StatefulWidget {
     return widthMm * logicalPixelsPerMm / laidOutWidth;
   }
 
+  /// The zoom level that shows pages as big as [scale] did when the
+  /// container was [oldWidth] wide, now that it's [newWidth] wide (pages are
+  /// laid out to the container's width, see [realSizeScaleFor]).
+  static double scaleKeepingSize({
+    required double scale,
+    required double oldWidth,
+    required double newWidth,
+  }) =>
+      scale *
+      min(EditorPage.defaultWidth, oldWidth) /
+      min(EditorPage.defaultWidth, newWidth);
+
   static double getTopOfPage({
     required int pageIndex,
     required List<EditorPage> pages,
@@ -554,6 +566,38 @@ class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
         transformation;
   }
 
+  /// With zoom locked, keeps pages as big on screen when the container goes
+  /// from [oldWidth] to [newWidth] wide (e.g. split screen), so a locked
+  /// real size stays real (see [CanvasGestureDetector.scaleKeepingSize]).
+  void _keepLockedZoom(double oldWidth, double newWidth) {
+    final locked = zoomLockedValue;
+    if (locked == null || oldWidth == newWidth) return;
+    if (!oldWidth.isFinite || oldWidth <= 0 || !newWidth.isFinite) return;
+    final scale = CanvasGestureDetector.scaleKeepingSize(
+      scale: locked,
+      oldWidth: oldWidth,
+      newWidth: newWidth,
+    );
+    if (scale < CanvasGestureDetector.kMinScale ||
+        scale > CanvasGestureDetector.kMaxScale) {
+      return;
+    }
+    zoomLockedValue = scale;
+    // Not while building: the viewer listens to the controller.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final transformation = widget._transformationController.value;
+      widget._transformationController.value =
+          setZoom(
+            scaleDelta: scale - transformation.approxScale,
+            transformation: transformation,
+            containerBounds: containerBounds,
+          ) ??
+          transformation;
+      setState(() {});
+    });
+  }
+
   /// Leeway for floating point error when comparing zoom levels.
   static const _scaleEpsilon = 0.001;
 
@@ -716,6 +760,10 @@ class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
               child: LayoutBuilder(
                 builder:
                     (BuildContext context, BoxConstraints containerBounds) {
+                      _keepLockedZoom(
+                        this.containerBounds.maxWidth,
+                        containerBounds.maxWidth,
+                      );
                       this.containerBounds = containerBounds;
 
                       final lockedScale = widget.lockPosition
