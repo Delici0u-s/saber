@@ -1543,8 +1543,10 @@ class EditorState extends State<Editor> {
         if (bounds == null) return const [];
         return arrayOffsets(
           bounds: bounds,
-          count: options.count,
-          direction: options.direction,
+          across: options.across,
+          down: options.down,
+          leftward: options.leftward,
+          upward: options.upward,
           gap: EditorPage.mmToExactUnits(options.gapMm),
         );
       }

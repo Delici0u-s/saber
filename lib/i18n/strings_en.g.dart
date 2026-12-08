@@ -1580,8 +1580,8 @@ class Translations$editor$selectionBar$en {
 	/// en: 'Divide (select one line or box)'
 	String get divideUnavailable => 'Divide (select one line or box)';
 
-	/// en: 'Repeat side by side'
-	String get array => 'Repeat side by side';
+	/// en: 'Repeat'
+	String get array => 'Repeat';
 
 	/// en: 'Parts'
 	String get parts => 'Parts';
@@ -1592,11 +1592,17 @@ class Translations$editor$selectionBar$en {
 	/// en: 'Rows'
 	String get rows => 'Rows';
 
-	/// en: 'In all'
-	String get count => 'In all';
+	/// en: 'Across'
+	String get across => 'Across';
 
-	/// en: 'Direction'
-	String get direction => 'Direction';
+	/// en: 'Down'
+	String get down => 'Down';
+
+	/// en: 'Right or left'
+	String get directionAcross => 'Right or left';
+
+	/// en: 'Down or up'
+	String get directionDown => 'Down or up';
 
 	/// en: 'Gap'
 	String get gap => 'Gap';

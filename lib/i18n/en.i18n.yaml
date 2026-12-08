@@ -431,12 +431,14 @@ editor:
     thickness: Thickness
     divide: Divide into equal parts
     divideUnavailable: Divide (select one line or box)
-    array: Repeat side by side
+    array: Repeat
     parts: Parts
     columns: Columns
     rows: Rows
-    count: In all
-    direction: Direction
+    across: Across
+    down: Down
+    directionAcross: Right or left
+    directionDown: Down or up
     gap: Gap
   shapes:
     corner: Corner

@@ -122,19 +122,47 @@ void main() {
     });
   });
 
-  test('repeating: copies side by side, gap apart', () {
+  group('repeating', () {
     const bounds = Rect.fromLTWH(10, 10, 50, 20);
-    expect(arrayOffsets(bounds: bounds, count: 3, direction: .right, gap: 5), [
-      const Offset(55, 0),
-      const Offset(110, 0),
-    ]);
-    expect(arrayOffsets(bounds: bounds, count: 2, direction: .down, gap: 0), [
-      const Offset(0, 20),
-    ]);
-    expect(
-      arrayOffsets(bounds: bounds, count: 1, direction: .down, gap: 0),
-      isEmpty,
-    );
+
+    test('a row or a column, gap apart', () {
+      expect(arrayOffsets(bounds: bounds, across: 3, down: 1, gap: 5), [
+        const Offset(55, 0),
+        const Offset(110, 0),
+      ]);
+      expect(arrayOffsets(bounds: bounds, across: 1, down: 2, gap: 0), [
+        const Offset(0, 20),
+      ]);
+      expect(arrayOffsets(bounds: bounds, across: 1, down: 1, gap: 0), isEmpty);
+    });
+
+    test('a grid, row by row, any way round', () {
+      expect(arrayOffsets(bounds: bounds, across: 2, down: 2, gap: 5), [
+        const Offset(55, 0),
+        const Offset(0, 25),
+        const Offset(55, 25),
+      ]);
+      expect(
+        arrayOffsets(
+          bounds: bounds,
+          across: 2,
+          down: 2,
+          leftward: true,
+          upward: true,
+          gap: 5,
+        ),
+        [const Offset(-55, 0), const Offset(0, -25), const Offset(-55, -25)],
+      );
+    });
+
+    test('never more copies than the limit', () {
+      for (final other in [1, 2, 3, 7, arrayCountRange.max]) {
+        final along = arrayMaxAlong(other);
+        expect(along, inInclusiveRange(1, arrayCountRange.max));
+        expect(along * other, lessThanOrEqualTo(arrayMaxCopies));
+      }
+      expect(arrayMaxAlong(1), arrayCountRange.max);
+    });
   });
 
   testGoldens('from the selection bar, with undo', (tester) async {
@@ -172,12 +200,16 @@ void main() {
       of: find.text(label),
       matching: find.byType(NumberStepper),
     );
-    Future<void> tapIn(Finder stepper, IconData icon) async {
-      await tester.tap(
-        find.descendant(of: stepper, matching: find.byIcon(icon)),
-      );
+    // The bar scrolls sideways on a phone: to each control first.
+    Future<void> tapOn(Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
       await tester.pumpAndSettle();
     }
+
+    Future<void> tapIn(Finder stepper, IconData icon) =>
+        tapOn(find.descendant(of: stepper, matching: find.byIcon(icon)));
 
     // A box, selected.
     const box = Rect.fromLTWH(200, 300, 300, 200);
@@ -201,8 +233,7 @@ void main() {
     expect(SelectBox.currentSelect.selectResult.strokes, hasLength(1));
 
     // Dividing shows 2 columns at once, on the page and selected.
-    await tester.tap(find.byTooltip(strings.divide));
-    await tester.pumpAndSettle();
+    await tapOn(find.byTooltip(strings.divide));
     expect(strokes(), hasLength(2));
     // + makes 3 columns; dragging across the rows makes 4 rows.
     await tapIn(stepper(strings.columns), Icons.add);
@@ -211,10 +242,14 @@ void main() {
       of: stepper(strings.rows),
       matching: find.byType(TextField),
     );
+    await tester.ensureVisible(rows);
+    await tester.pumpAndSettle();
     await tester.drag(
       rows,
       // 3 steps, past the touch slop.
       const Offset(NumberStepping.dragPerStep * 3.5, 0),
+      // The stepper takes the drag, over its field.
+      warnIfMissed: false,
     );
     await tester.pumpAndSettle();
     // 2 columns and 3 rows of lines.
@@ -227,16 +262,13 @@ void main() {
       isFalse,
     );
     // ✕ takes them away again; dividing once more and ✓ keeps them.
-    await tester.tap(find.byTooltip(t.common.cancel));
-    await tester.pumpAndSettle();
+    await tapOn(find.byTooltip(t.common.cancel));
     expect(strokes(), hasLength(1));
     expect(SelectBox.currentSelect.selectResult.strokes, hasLength(1));
-    await tester.tap(find.byTooltip(strings.divide));
-    await tester.pumpAndSettle();
+    await tapOn(find.byTooltip(strings.divide));
     await tapIn(stepper(strings.columns), Icons.add);
     await tapIn(stepper(strings.rows), Icons.add);
-    await tester.tap(find.byTooltip(t.common.done));
-    await tester.pumpAndSettle();
+    await tapOn(find.byTooltip(t.common.done));
     expect(strokes(), hasLength(4));
     expect(SelectBox.currentSelect.selectResult.strokes, hasLength(4));
 
@@ -244,12 +276,15 @@ void main() {
     expect(find.byTooltip(strings.divideUnavailable), findsOneWidget);
 
     // Repeated 3 times in all, downwards, 5 mm apart.
-    await tester.tap(find.byTooltip(strings.array));
-    await tester.pumpAndSettle();
+    await tapOn(find.byTooltip(strings.array));
     expect(strokes(), hasLength(8));
-    await tapIn(stepper(strings.count), Icons.add);
-    await tester.tap(find.byTooltip(strings.direction));
-    await tester.pumpAndSettle();
+    // Across back to 1 and 3 down, then up instead.
+    await tapIn(stepper(strings.across), Icons.remove);
+    await tapIn(stepper(strings.down), Icons.add);
+    await tapIn(stepper(strings.down), Icons.add);
+    await tapOn(find.byTooltip(strings.directionDown));
+    await tapOn(find.byTooltip(strings.directionDown));
+    await tester.ensureVisible(stepper(strings.gap));
     await tester.enterText(
       find.descendant(
         of: stepper(strings.gap),
@@ -258,8 +293,7 @@ void main() {
       '5',
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip(t.common.done));
-    await tester.pumpAndSettle();
+    await tapOn(find.byTooltip(t.common.done));
     expect(strokes(), hasLength(12));
     final step = box.height + 3 + EditorPage.mmToExactUnits(5);
     final tops = {

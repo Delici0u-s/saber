@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
@@ -97,9 +98,16 @@ class DivisibleBox extends Divisible {
 /// columns) and, for a box, [rows].
 typedef DivideOptions = ({int parts, int rows});
 
-/// How to repeat a selection (see [arrayOffsets]): [count] in all,
-/// towards [direction], [gapMm] apart.
-typedef RepeatOptions = ({int count, ArrayDirection direction, double gapMm});
+/// How to repeat a selection (see [arrayOffsets]): a grid of [across] by
+/// [down] copies, the selection included, going left instead of right if
+/// [leftward] and up instead of down if [upward], [gapMm] apart.
+typedef RepeatOptions = ({
+  int across,
+  int down,
+  bool leftward,
+  bool upward,
+  double gapMm,
+});
 
 /// Dividing or repeating the selection, shown on the page while its
 /// options change ([previewDivide], [previewRepeat]) until [finish]ed.
@@ -121,30 +129,45 @@ class SelectionAdditions {
 
   static const DivideOptions defaultDivide = (parts: 2, rows: 1);
   static const RepeatOptions defaultRepeat = (
-    count: 2,
-    direction: ArrayDirection.right,
+    across: 2,
+    down: 1,
+    leftward: false,
+    upward: false,
     gapMm: 0,
   );
 }
 
-/// Which way an array of copies goes (see [arrayOffsets]).
-enum ArrayDirection { right, down }
+/// The fewest and most copies across or down an array, the selection
+/// included.
+const arrayCountRange = (min: 1, max: 100);
 
-/// The fewest and most copies in an array, the selection included.
-const arrayCountRange = (min: 2, max: 100);
+/// The most copies an array has in all, so a preview stays quick.
+const arrayMaxCopies = 400;
+
+/// The most copies [arrayCountRange] allows along one side of an array
+/// with [other] along the other side, keeping within [arrayMaxCopies].
+int arrayMaxAlong(int other) => (arrayMaxCopies ~/ max(other, 1)).clamp(
+  arrayCountRange.min,
+  arrayCountRange.max,
+);
 
 /// Where to put copies of a selection whose content is within [bounds] so
-/// there are [count] of them in all, side by side towards [direction],
-/// [gap] apart: the offset of each copy after the selection itself.
+/// there are [across] by [down] of them, side by side, [gap] apart (going
+/// left if [leftward], up if [upward]): the offset of each copy, row by row,
+/// leaving out the selection itself.
 List<Offset> arrayOffsets({
   required Rect bounds,
-  required int count,
-  required ArrayDirection direction,
+  required int across,
+  required int down,
+  bool leftward = false,
+  bool upward = false,
   required double gap,
 }) {
-  final step = switch (direction) {
-    .right => Offset(bounds.width + gap, 0),
-    .down => Offset(0, bounds.height + gap),
-  };
-  return [for (var i = 1; i < count; i++) step * i.toDouble()];
+  final stepX = (bounds.width + gap) * (leftward ? -1 : 1);
+  final stepY = (bounds.height + gap) * (upward ? -1 : 1);
+  return [
+    for (var row = 0; row < down; row++)
+      for (var column = 0; column < across; column++)
+        if (row != 0 || column != 0) Offset(stepX * column, stepY * row),
+  ];
 }

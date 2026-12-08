@@ -172,27 +172,50 @@ class _SelectionBarState extends State<SelectionBar> {
       ],
       .repeat => [
         _count(
-          strings.count,
-          _repeat.count,
-          arrayCountRange,
-          (count) => _setRepeat((
-            count: count,
-            direction: _repeat.direction,
+          strings.across,
+          _repeat.across,
+          (min: arrayCountRange.min, max: arrayMaxAlong(_repeat.down)),
+          (across) => _setRepeat((
+            across: across,
+            down: _repeat.down,
+            leftward: _repeat.leftward,
+            upward: _repeat.upward,
             gapMm: _repeat.gapMm,
           )),
         ),
         IconButton(
-          tooltip: strings.direction,
-          icon: Icon(switch (_repeat.direction) {
-            .right => Icons.arrow_forward,
-            .down => Icons.arrow_downward,
-          }),
+          tooltip: strings.directionAcross,
+          icon: Icon(_repeat.leftward ? Icons.arrow_back : Icons.arrow_forward),
           onPressed: () => _setRepeat((
-            count: _repeat.count,
-            direction: switch (_repeat.direction) {
-              .right => .down,
-              .down => .right,
-            },
+            across: _repeat.across,
+            down: _repeat.down,
+            leftward: !_repeat.leftward,
+            upward: _repeat.upward,
+            gapMm: _repeat.gapMm,
+          )),
+        ),
+        _count(
+          strings.down,
+          _repeat.down,
+          (min: arrayCountRange.min, max: arrayMaxAlong(_repeat.across)),
+          (down) => _setRepeat((
+            across: _repeat.across,
+            down: down,
+            leftward: _repeat.leftward,
+            upward: _repeat.upward,
+            gapMm: _repeat.gapMm,
+          )),
+        ),
+        IconButton(
+          tooltip: strings.directionDown,
+          icon: Icon(
+            _repeat.upward ? Icons.arrow_upward : Icons.arrow_downward,
+          ),
+          onPressed: () => _setRepeat((
+            across: _repeat.across,
+            down: _repeat.down,
+            leftward: _repeat.leftward,
+            upward: !_repeat.upward,
             gapMm: _repeat.gapMm,
           )),
         ),
@@ -204,8 +227,10 @@ class _SelectionBarState extends State<SelectionBar> {
           min: 0,
           decimals: 1,
           onChanged: (gapMm) => _setRepeat((
-            count: _repeat.count,
-            direction: _repeat.direction,
+            across: _repeat.across,
+            down: _repeat.down,
+            leftward: _repeat.leftward,
+            upward: _repeat.upward,
             gapMm: gapMm,
           )),
         ),
