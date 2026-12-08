@@ -368,6 +368,7 @@ class CanvasBackgroundPainter extends CustomPainter {
         to,
         isMajor: i == 0,
         isFine: i % millimetreMediumEvery != 0,
+        isMedium: i != 0 && i % millimetreMediumEvery == 0,
       );
     }
 
@@ -488,7 +489,14 @@ class PatternElement {
   /// millimetre paper), drawn [fineWidthFactor] times as thick.
   final bool isFine;
 
-  static const majorWidthFactor = 2.0, fineWidthFactor = 0.5;
+  /// Whether this is a line between the main ones and the fine ones (e.g.
+  /// every 5 mm on millimetre paper), drawn [mediumWidthFactor] times as
+  /// thick, so it stands out from the fine ones.
+  final bool isMedium;
+
+  static const majorWidthFactor = 2.0,
+      mediumWidthFactor = 1.5,
+      fineWidthFactor = 0.5;
 
   const new(
     this.start,
@@ -497,11 +505,14 @@ class PatternElement {
     this.secondaryColor = false,
     this.isMajor = false,
     this.isFine = false,
+    this.isMedium = false,
   });
 
   /// How much thicker than the pattern's line thickness it's drawn.
   double get widthFactor => isMajor
       ? majorWidthFactor
+      : isMedium
+      ? mediumWidthFactor
       : isFine
       ? fineWidthFactor
       : 1;

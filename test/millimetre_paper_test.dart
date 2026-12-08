@@ -29,11 +29,13 @@ void main() {
       .map((e) => Rect.fromPoints(e.start, e.end))
       .reduce((a, b) => a.expandToInclude(b));
 
+  String kindOf(PatternElement e) =>
+      e.isMajor ? 'bold' : (e.isMedium ? 'medium' : 'fine');
+
   /// Horizontal lines by height, with their kind.
   Map<double, String> rows(List<PatternElement> elements) => {
     for (final e in elements)
-      if (e.start.dy == e.end.dy)
-        e.start.dy: e.isMajor ? 'bold' : (e.isFine ? 'fine' : 'medium'),
+      if (e.start.dy == e.end.dy) e.start.dy: kindOf(e),
   };
 
   for (final size in [
@@ -72,6 +74,12 @@ void main() {
       }
       expect(byY[grid.top], 'bold');
       expect(byY[grid.bottom], 'bold');
+
+      // Medium lines stand out from the fine ones, bold ones from both.
+      double widthOf(String kind) =>
+          elements.firstWhere((e) => kindOf(e) == kind).widthFactor;
+      expect(widthOf('medium'), greaterThan(widthOf('fine') * 2));
+      expect(widthOf('bold'), greaterThan(widthOf('medium')));
 
       // The thickest lines drawn last.
       final factors = elements.map((e) => e.widthFactor).toList();

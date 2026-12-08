@@ -14,7 +14,7 @@ features since October is in `README.md`.
 Only these two go in the next release's notes (the rest of this round waits until you've tested it):
 
 ```text
-• New millimetre paper pattern: orange, like the printed paper. The spacing setting sets the big squares, which are divided into tenths with a medium line at the half: at 10 mm spacing that's 1, 5 and 10 mm lines. The grid is whole squares, centred with at least 1 cm of margin (the pattern's own margins replace it).
+• New millimetre paper pattern: orange, like the printed paper. The spacing setting sets the big squares, which are divided into tenths with a stronger medium line at the half: at 10 mm spacing that's 1, 5 and 10 mm lines. The grid is whole squares, centred with at least 1 cm of margin (the pattern's own margins replace it).
 • Any page can have its own pattern: choose "This page" instead of "All pages" in the pattern menu to change that page's pattern, spacing, line thickness and layout. The pattern belongs to the page, so it stays with it when pages are moved or added. Typed text and exports follow it. The page manager marks these pages, and its button gives them the note's pattern again.
 ```
 
