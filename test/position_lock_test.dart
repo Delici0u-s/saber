@@ -185,7 +185,8 @@ void main() {
         tester,
         find.byType(InteractiveCanvasViewer),
       );
-      controller.value = controller.value.clone()..translate(1.0);
+      controller.value = controller.value.clone()
+        ..translateByDouble(1, 0, 0, 1);
       await tester.pump();
 
       await tester.tap(pan());
