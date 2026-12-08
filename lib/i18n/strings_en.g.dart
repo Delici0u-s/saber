@@ -1592,6 +1592,21 @@ class Translations$editor$selectionBar$en {
 	/// en: 'Rows'
 	String get rows => 'Rows';
 
+	/// en: 'Divide by length in mm'
+	String get byLength => 'Divide by length in mm';
+
+	/// en: 'Divide into a number of parts'
+	String get byParts => 'Divide into a number of parts';
+
+	/// en: 'Every'
+	String get every => 'Every';
+
+	/// en: 'Column width'
+	String get columnWidth => 'Column width';
+
+	/// en: 'Row height'
+	String get rowHeight => 'Row height';
+
 	/// en: 'Across'
 	String get across => 'Across';
 

@@ -435,6 +435,11 @@ editor:
     parts: Parts
     columns: Columns
     rows: Rows
+    byLength: Divide by length in mm
+    byParts: Divide into a number of parts
+    every: Every
+    columnWidth: Column width
+    rowHeight: Row height
     across: Across
     down: Down
     directionAcross: Right or left

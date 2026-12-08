@@ -48,6 +48,64 @@ void main() {
       expect(line.marks(1), isEmpty);
     });
 
+    test('by length: a part every step, the rest left at the end', () {
+      expect(Divisible.fractionsEvery(30, 100), [0.3, 0.6, 0.9]);
+      // No mark right on the end.
+      expect(Divisible.fractionsEvery(25, 100), [0.25, 0.5, 0.75]);
+      expect(Divisible.fractionsEvery(150, 100), isEmpty);
+      expect(Divisible.fractionsEvery(0, 100), isEmpty);
+      expect(Divisible.fractionsEvery(5, 0), isEmpty);
+      // Never more parts than allowed, however short the step.
+      expect(
+        Divisible.fractionsEvery(1e-6, 1000),
+        hasLength(Divisible.partsRange.max - 1),
+      );
+      for (final length in [0.1, 3.0, 49.9, 1000.0, 1e6]) {
+        final step = Divisible.shortestStep(length, 0.5);
+        expect(step % 0.5, moreOrLessEquals(0));
+        expect(
+          (length / step).ceil(),
+          lessThanOrEqualTo(Divisible.partsRange.max),
+        );
+      }
+
+      final line =
+          Divisible.of([
+                _shaped(PathShape.line(Offset.zero, const Offset(0, 100))),
+              ], const [])!
+              as DivisibleLine;
+      expect(line.length, 100);
+      final marks = line.marksAt(Divisible.fractionsEvery(40, line.length));
+      expect(
+        [for (final mark in marks) (mark.$1.dy + mark.$2.dy) / 2],
+        [40, 80],
+      );
+
+      final box =
+          Divisible.of([
+                _shaped(
+                  PathShape.polygon(const [
+                    Offset.zero,
+                    Offset(300, 0),
+                    Offset(300, 200),
+                    Offset(0, 200),
+                  ]),
+                ),
+              ], const [])!
+              as DivisibleBox;
+      expect((box.width, box.height), (300, 200));
+      final lines = box.linesAt(
+        columns: Divisible.fractionsEvery(100, box.width),
+        rows: Divisible.fractionsEvery(70, box.height),
+      );
+      expect(lines, [
+        (const Offset(100, 0), const Offset(100, 200)),
+        (const Offset(200, 0), const Offset(200, 200)),
+        (const Offset(0, 70), const Offset(300, 70)),
+        (const Offset(0, 140), const Offset(300, 140)),
+      ]);
+    });
+
     test('a box, also turned: columns and rows between its sides', () {
       const corners = [
         Offset.zero,
@@ -235,6 +293,37 @@ void main() {
     // Dividing shows 2 columns at once, on the page and selected.
     await tapOn(find.byTooltip(strings.divide));
     expect(strokes(), hasLength(2));
+    // By length: columns as wide as the 2 shown, then 10 mm narrower.
+    await tapOn(find.byTooltip(strings.byLength));
+    expect(strokes(), hasLength(2));
+    final widthMm = EditorPage.unitsToMm(box.width);
+    final columnMm = tester
+        .widget<NumberStepper>(stepper(strings.columnWidth))
+        .value;
+    expect(columnMm, moreOrLessEquals(widthMm / 2, epsilon: 0.5));
+    await tester.ensureVisible(stepper(strings.columnWidth));
+    await tester.enterText(
+      find.descendant(
+        of: stepper(strings.columnWidth),
+        matching: find.byType(TextField),
+      ),
+      '${(columnMm - 10).round()}',
+    );
+    await tester.pumpAndSettle();
+    expect(
+      strokes(),
+      hasLength(
+        1 +
+            Divisible.fractionsEvery(
+              EditorPage.mmToExactUnits((columnMm - 10).roundToDouble()),
+              box.width,
+            ).length,
+      ),
+    );
+    // Back to parts: as before.
+    await tapOn(find.byTooltip(strings.byParts));
+    expect(strokes(), hasLength(2));
+
     // + makes 3 columns; dragging across the rows makes 4 rows.
     await tapIn(stepper(strings.columns), Icons.add);
     expect(strokes(), hasLength(3));

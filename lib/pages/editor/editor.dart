@@ -1527,16 +1527,28 @@ class EditorState extends State<Editor> {
   }
 
   late final _selectionAdditions = (
-    previewDivide: (DivideOptions options) => _showAddition(
-      (_, divisible) => switch (divisible) {
-        final DivisibleLine line => line.strokesFor(line.marks(options.parts)),
-        final DivisibleBox box => box.strokesFor(
-          box.lines(columns: options.parts, rows: options.rows),
-        ),
-        null => const [],
-      },
-      (_) => const [],
-    ),
+    previewDivide: (DivideOptions options) {
+      // Where the parts meet along a [length], as fractions of it.
+      List<double> fractions(int parts, double mm, double length) =>
+          options.byLength
+          ? Divisible.fractionsEvery(EditorPage.mmToExactUnits(mm), length)
+          : Divisible.equalFractions(parts);
+      _showAddition(
+        (_, divisible) => switch (divisible) {
+          final DivisibleLine line => line.strokesFor(
+            line.marksAt(fractions(options.parts, options.partMm, line.length)),
+          ),
+          final DivisibleBox box => box.strokesFor(
+            box.linesAt(
+              columns: fractions(options.parts, options.partMm, box.width),
+              rows: fractions(options.rows, options.rowMm, box.height),
+            ),
+          ),
+          null => const [],
+        },
+        (_) => const [],
+      );
+    },
     previewRepeat: (RepeatOptions options) {
       List<Offset> offsets(List<Stroke> strokes, List<EditorImage> images) {
         final bounds = SelectionBox.boundsOf(strokes, images);

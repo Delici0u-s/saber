@@ -7,6 +7,7 @@ import 'package:saber/components/number_field.dart';
 import 'package:saber/components/theming/adaptive_icon.dart';
 import 'package:saber/components/toolbar/size_picker.dart';
 import 'package:saber/data/editor/divide_and_array.dart';
+import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/editor/pattern_layout.dart';
 import 'package:saber/data/extensions/axis_extensions.dart';
 import 'package:saber/data/prefs.dart';
@@ -84,6 +85,75 @@ class _SelectionBarState extends State<SelectionBar> {
     setState(() => _adding = null);
   }
 
+  /// How long what's divided is, in mm: a line's length, or a box's width
+  /// ([across]) and height ([down]).
+  ({double across, double? down}) get _lengthsMm => switch (_divisible) {
+    final DivisibleLine line => (
+      across: EditorPage.unitsToMm(line.length),
+      down: null,
+    ),
+    final DivisibleBox box => (
+      across: EditorPage.unitsToMm(box.width),
+      down: EditorPage.unitsToMm(box.height),
+    ),
+    null => (across: 0, down: null),
+  };
+
+  DivideOptions _withDivide({
+    int? parts,
+    int? rows,
+    bool? byLength,
+    double? partMm,
+    double? rowMm,
+  }) => (
+    parts: parts ?? _divide.parts,
+    rows: rows ?? _divide.rows,
+    byLength: byLength ?? _divide.byLength,
+    partMm: partMm ?? _divide.partMm,
+    rowMm: rowMm ?? _divide.rowMm,
+  );
+
+  /// Switches between dividing into a number of parts and by length,
+  /// starting from parts as long as the ones shown.
+  void _toggleDivideByLength() {
+    if (_divide.byLength) {
+      _setDivide(_withDivide(byLength: false));
+      return;
+    }
+    const step = PatternLayout.mmStep;
+    double lengthFor(int parts, double length) => max(
+      Divisible.shortestStep(length, step),
+      (length / parts / step).round() * step,
+    );
+    final lengths = _lengthsMm;
+    _setDivide(
+      _withDivide(
+        byLength: true,
+        partMm: lengthFor(_divide.parts, lengths.across),
+        rowMm: lengths.down == null
+            ? null
+            : lengthFor(_divide.rows, lengths.down!),
+      ),
+    );
+  }
+
+  /// A length in mm to divide [lengthMm] by.
+  Widget _lengthStepper(
+    String label,
+    double value,
+    double lengthMm,
+    ValueChanged<double> onChanged,
+  ) => NumberStepper(
+    label: label,
+    suffix: t.editor.rulerOptions.mm,
+    value: value,
+    step: PatternLayout.mmStep,
+    min: Divisible.shortestStep(lengthMm, PatternLayout.mmStep),
+    max: max(lengthMm, PatternLayout.mmStep),
+    decimals: 1,
+    onChanged: onChanged,
+  );
+
   void _setDivide(DivideOptions divide) {
     setState(() => _divide = divide);
     _preview(() => widget.additions.previewDivide(divide));
@@ -155,19 +225,40 @@ class _SelectionBarState extends State<SelectionBar> {
         ),
       ],
       .divide => [
-        _count(
-          _divisible is DivisibleBox ? strings.columns : strings.parts,
-          _divide.parts,
-          Divisible.partsRange,
-          (parts) => _setDivide((parts: parts, rows: _divide.rows)),
+        IconButton(
+          tooltip: _divide.byLength ? strings.byParts : strings.byLength,
+          icon: Icon(_divide.byLength ? Icons.tag : Icons.straighten),
+          onPressed: _toggleDivideByLength,
         ),
-        if (_divisible is DivisibleBox)
+        if (!_divide.byLength) ...[
           _count(
-            strings.rows,
-            _divide.rows,
+            _divisible is DivisibleBox ? strings.columns : strings.parts,
+            _divide.parts,
             Divisible.partsRange,
-            (rows) => _setDivide((parts: _divide.parts, rows: rows)),
+            (parts) => _setDivide(_withDivide(parts: parts)),
           ),
+          if (_divisible is DivisibleBox)
+            _count(
+              strings.rows,
+              _divide.rows,
+              Divisible.partsRange,
+              (rows) => _setDivide(_withDivide(rows: rows)),
+            ),
+        ] else ...[
+          _lengthStepper(
+            _divisible is DivisibleBox ? strings.columnWidth : strings.every,
+            _divide.partMm,
+            _lengthsMm.across,
+            (partMm) => _setDivide(_withDivide(partMm: partMm)),
+          ),
+          if (_lengthsMm.down case final down?)
+            _lengthStepper(
+              strings.rowHeight,
+              _divide.rowMm,
+              down,
+              (rowMm) => _setDivide(_withDivide(rowMm: rowMm)),
+            ),
+        ],
         ..._finishButtons,
       ],
       .repeat => [

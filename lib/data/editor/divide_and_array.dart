@@ -36,6 +36,28 @@ sealed class Divisible {
   /// The stroke divided, whose look the new lines take.
   Stroke get stroke;
 
+  /// Where [parts] equal parts meet, as fractions of the way along.
+  static List<double> equalFractions(int parts) => [
+    for (var i = 1; i < parts; i++) i / parts,
+  ];
+
+  /// Where parts [step] long meet along a [length], as fractions of the way
+  /// along: the remainder is left at the end. At most [partsRange]'s parts.
+  static List<double> fractionsEvery(double step, double length) {
+    if (!(step > 0) || !(length > 0)) return const [];
+    // Short of the end by a hair's breadth: no mark right on it.
+    final last = length * (1 - 1e-9);
+    return [
+      for (var i = 1; i < partsRange.max && step * i < last; i++)
+        step * i / length,
+    ];
+  }
+
+  /// The shortest step [fractionsEvery] is to be given along [length] to
+  /// stay within [partsRange], rounded up to whole [stepOf]s.
+  static double shortestStep(double length, double stepOf) =>
+      max(stepOf, (length / partsRange.max / stepOf).ceil() * stepOf);
+
   /// The new lines, as strokes looking like [stroke], from the [ends] of
   /// each.
   List<Stroke> strokesFor(Iterable<(Offset, Offset)> ends) => [
@@ -55,17 +77,24 @@ class DivisibleLine extends Divisible {
   /// How long the marks across the line are, in widths of [stroke].
   static const markLengthPerWidth = 4.0;
 
+  /// How long the line is.
+  double get length => (end - start).distance;
+
   /// The marks dividing the line into [parts] equal parts, across it.
-  List<(Offset, Offset)> marks(int parts) {
+  List<(Offset, Offset)> marks(int parts) =>
+      marksAt(Divisible.equalFractions(parts));
+
+  /// Marks across the line at [fractions] of the way along it.
+  List<(Offset, Offset)> marksAt(List<double> fractions) {
     final along = end - start;
-    if (parts < 2 || along.distance == 0) return const [];
+    if (fractions.isEmpty || along.distance == 0) return const [];
     final across =
         Offset(-along.dy, along.dx) /
         along.distance *
         (stroke.options.size * markLengthPerWidth / 2);
     return [
-      for (var i = 1; i < parts; i++)
-        if (Offset.lerp(start, end, i / parts)! case final point)
+      for (final fraction in fractions)
+        if (Offset.lerp(start, end, fraction)! case final point)
           (point - across, point + across),
     ];
   }
@@ -83,20 +112,44 @@ class DivisibleBox extends Divisible {
   /// The lines dividing the box into [columns] equal parts between its
   /// first and second corner (across, for a rectangle drawn from its top
   /// left) and [rows] between its first and last.
-  List<(Offset, Offset)> lines({required int columns, required int rows}) {
+  List<(Offset, Offset)> lines({required int columns, required int rows}) =>
+      linesAt(
+        columns: Divisible.equalFractions(columns),
+        rows: Divisible.equalFractions(rows),
+      );
+
+  /// How wide the box is along its first side (between its first and
+  /// second corner), and how tall along its last.
+  double get width => (corners[1] - corners[0]).distance;
+  double get height => (corners[3] - corners[0]).distance;
+
+  /// Lines between its opposite sides at [columns] of the way across (from
+  /// its first corner to its second) and [rows] of the way down (from its
+  /// first corner to its last).
+  List<(Offset, Offset)> linesAt({
+    required List<double> columns,
+    required List<double> rows,
+  }) {
     final [a, b, c, d] = corners;
     Offset at(Offset from, Offset to, double t) => Offset.lerp(from, to, t)!;
     return [
-      for (var i = 1; i < columns; i++)
-        (at(a, b, i / columns), at(d, c, i / columns)),
-      for (var i = 1; i < rows; i++) (at(a, d, i / rows), at(b, c, i / rows)),
+      for (final t in columns) (at(a, b, t), at(d, c, t)),
+      for (final t in rows) (at(a, d, t), at(b, c, t)),
     ];
   }
 }
 
 /// How to divide a [Divisible]: into [parts] (a line's parts, or a box's
-/// columns) and, for a box, [rows].
-typedef DivideOptions = ({int parts, int rows});
+/// columns) and, for a box, [rows]; or, [byLength], into parts [partMm]
+/// long (a box's columns that wide) and rows [rowMm] tall, leaving the
+/// remainder at the end.
+typedef DivideOptions = ({
+  int parts,
+  int rows,
+  bool byLength,
+  double partMm,
+  double rowMm,
+});
 
 /// How to repeat a selection (see [arrayOffsets]): a grid of [across] by
 /// [down] copies, the selection included, going left instead of right if
@@ -127,7 +180,13 @@ class SelectionAdditions {
   /// Keeps what's shown, or removes it if not [keep].
   final void Function({required bool keep}) finish;
 
-  static const DivideOptions defaultDivide = (parts: 2, rows: 1);
+  static const DivideOptions defaultDivide = (
+    parts: 2,
+    rows: 1,
+    byLength: false,
+    partMm: 10,
+    rowMm: 10,
+  );
   static const RepeatOptions defaultRepeat = (
     across: 2,
     down: 1,
