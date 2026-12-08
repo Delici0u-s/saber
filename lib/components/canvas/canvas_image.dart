@@ -155,30 +155,33 @@ class _CanvasImageState extends State<CanvasImage> {
               // Turned around its middle (a background never is).
               child: Transform.rotate(
                 angle: widget.isBackground ? 0 : widget.image.rotation,
-                child: SizedBox(
-                  width: widget.isBackground
-                      ? widget.pageSize.width
-                      : max(
-                          widget.image.dstRect.width,
-                          CanvasImage.minImageSize,
-                        ),
-                  height: widget.isBackground
-                      ? widget.pageSize.height
-                      : max(
-                          widget.image.dstRect.height,
-                          CanvasImage.minImageSize,
-                        ),
-                  child: RotatedBox(
-                    quarterTurns: widget.image.quarterTurns,
-                    child: SizedOverflowBox(
-                      size: widget.image.srcRect.size,
-                      child: Transform.translate(
-                        offset: -widget.image.srcRect.topLeft,
-                        child: widget.image.buildImageWidget(
-                          context: context,
-                          overrideBoxFit: widget.overrideBoxFit,
-                          isBackground: widget.isBackground,
-                          invert: imageBrightness == .dark,
+                child: Opacity(
+                  opacity: widget.image.opacity,
+                  child: SizedBox(
+                    width: widget.isBackground
+                        ? widget.pageSize.width
+                        : max(
+                            widget.image.dstRect.width,
+                            CanvasImage.minImageSize,
+                          ),
+                    height: widget.isBackground
+                        ? widget.pageSize.height
+                        : max(
+                            widget.image.dstRect.height,
+                            CanvasImage.minImageSize,
+                          ),
+                    child: RotatedBox(
+                      quarterTurns: widget.image.quarterTurns,
+                      child: SizedOverflowBox(
+                        size: widget.image.srcRect.size,
+                        child: Transform.translate(
+                          offset: -widget.image.srcRect.topLeft,
+                          child: widget.image.buildImageWidget(
+                            context: context,
+                            overrideBoxFit: widget.overrideBoxFit,
+                            isBackground: widget.isBackground,
+                            invert: imageBrightness == .dark,
+                          ),
                         ),
                       ),
                     ),

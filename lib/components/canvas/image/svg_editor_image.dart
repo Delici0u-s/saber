@@ -215,6 +215,7 @@ class SvgEditorImage extends EditorImage {
         isThumbnail: isThumbnail,
       )
       ..quarterTurns = quarterTurns
-      ..rotation = rotation;
+      ..rotation = rotation
+      ..opacity = opacity;
   }
 }

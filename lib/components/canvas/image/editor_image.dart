@@ -139,6 +139,12 @@ sealed class EditorImage extends ChangeNotifier {
   /// it unturned.
   var rotation = 0.0;
 
+  /// How opaque it's drawn, from 0 (invisible) to 1. Saved under
+  /// [opacityKey]; older versions show it opaque.
+  var opacity = 1.0;
+
+  static const opacityKey = 'op';
+
   /// The box it takes up on the page, turned by [rotation].
   Rect get bounds {
     if (rotation == 0) return dstRect;
@@ -207,7 +213,8 @@ sealed class EditorImage extends ChangeNotifier {
     }
     return image
       ..quarterTurns = json['qt'] ?? 0
-      ..rotation = (json[Stroke.rotationKey] as num?)?.toDouble() ?? 0;
+      ..rotation = (json[Stroke.rotationKey] as num?)?.toDouble() ?? 0
+      ..opacity = (json[opacityKey] as num?)?.toDouble() ?? 1;
   }
 
   @mustBeOverridden
@@ -230,6 +237,7 @@ sealed class EditorImage extends ChangeNotifier {
     if (naturalSize.height != 0) 'nh': naturalSize.height,
     if (quarterTurns != 0) 'qt': quarterTurns,
     if (rotation != 0) Stroke.rotationKey: rotation,
+    if (opacity != 1) opacityKey: opacity,
   };
 
   /// Images are loaded out after 5 seconds of not being visible.

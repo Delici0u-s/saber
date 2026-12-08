@@ -308,7 +308,13 @@ abstract class EditorExporter {
         default:
           return null;
       }
-      return (widget: widget, rect: image.dstRect, rotation: image.rotation);
+      return (
+        widget: image.opacity == 1
+            ? widget
+            : pw.Opacity(opacity: image.opacity, child: widget),
+        rect: image.dstRect,
+        rotation: image.rotation,
+      );
     } on Object catch (e) {
       log.warning('Picture drawn as pixels instead: $e');
       return null;
