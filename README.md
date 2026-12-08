@@ -82,6 +82,12 @@
 > - **Log paper:** semi-log either way or log-log, 1–6 decades per page.
 > - **Exact page patterns:** spacing in mm with decimals, where the first line and column start,
 >   margins without pattern, and a print scale for PDF exports (note menu → *Pattern layout*).
+> - **Millimetre paper:** orange, the spacing's square divided into 1/10 with a medium line at
+>   1/2 and a frame (1, 5 and 10 mm at the usual 10 mm spacing).
+>   ([`a70b6e99`](https://github.com/Delici0u-s/saber/commit/a70b6e99))
+> - **A pattern per page:** *All pages / Page n* in the pattern menu; a page's own pattern,
+>   spacing, thickness and layout, marked in the page manager, whose button gives it the note's
+>   again. ([`b622fca`](https://github.com/Delici0u-s/saber/commit/b622fca6))
 > - **Finer ruler marks when zoomed in:** half and tenth millimetres (1/32 and 1/64 inch), and
 >   small mm labels between the cm labels.
 > - **Restyle selected strokes from the pen tabs:** with strokes selected, tap the pen, pencil or

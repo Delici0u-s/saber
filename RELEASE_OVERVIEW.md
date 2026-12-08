@@ -9,23 +9,15 @@ features since October is in `README.md`.
 > the 17 screenshot tests that already failed before (home, login, settings, glassy container,
 > sentry consent screenshots). Nothing was installed on the tablet or on Linux.
 
-## Waiting for you
+## Being built (answered 2026-12-08)
 
-Answer these and I'll build them:
-
-1. **PDF size (18a):** build steps 1–4 (patterns, highlighter and pictures as what they are,
-   pixels only for pencil and typed text)? And add the *Smaller file / Best quality* choice too,
-   or not?
-2. **Copy between notebooks (18b):** Copy, Cut and Paste through Saber's own clipboard as planned?
-   Also put a picture of the selection on the system clipboard for other apps?
-3. **Rotating below 45° (18c):** ink already turns in 1° steps. Did you mean pictures, which can't
-   be turned at all? If so, should pictures get free rotation?
-4. **Millimetre paper (18d):** fine step fixed at 1 mm, or set by the spacing? Classic orange or
-   green, or the note's pattern colour?
-5. **A pattern per page (18e):** *All pages / This page* in the pattern menu, as planned?
-6. **What the printer leaves out (18f):** a shaded strip on the page, exports that print the
-   printable area true to size (writing included), and a warning when something lies in the strip.
-   Build steps 1–3 together?
+- [ ] **Free rotation (18c):** ink and pictures turn freely; a *Rotation* field in the selection
+      bar shows how far from how it was originally, with a reset.
+- [ ] **What the printer leaves out (18f):** a shaded strip where the printer can't print (on
+      screen only, when a printer is set up), exports that print the printable area true to size,
+      a warning when something lies in the strip, and *Fit everything* kept.
+- [ ] **PDF size (18a):** patterns, highlighter and pictures exported as what they are, pixels
+      only for pencil and typed text, and a *Smaller file / Best quality* choice.
 
 ## This round (2026-12-06 to 12-08)
 
@@ -50,13 +42,15 @@ Answer these and I'll build them:
 | Selections stay on the page | Some of a dragged selection always stays on the page, unless it goes onto the page above or below. |
 | Number boxes | The value is no longer hidden behind its unit (e.g. *mm*). |
 
-### Pictures
+### Pictures, PDFs and copying
 
 | What | How it works now |
 |---|---|
 | One set of handles | A picture is selected like ink (tap it) and moved and resized with the selection's box. Its own extra handles are gone. |
 | Picture options | A *Picture options* button in the selection bar when one picture is selected, or long-press it. |
 | Adding pictures | They show straight away (no tap needed), quickly (a smaller copy replaces them when ready), in the middle of the view. |
+| Imported PDFs stay sharp | Pages render at the size they're shown; zoomed in, the part on screen is rendered sharp on top once zooming stops. |
+| Copy between notes | *Copy* in the selection bar (or Ctrl+C, Ctrl+X to cut). *Paste* in the menu (⋮) or Ctrl+V puts it in the middle of the view, selected. A picture of it also goes on the system clipboard for other apps. |
 
 ### Patterns, ruler and printing
 
@@ -64,6 +58,8 @@ Answer these and I'll build them:
 |---|---|
 | Pattern margins | Left, right, top and bottom each on their own. |
 | Log paper | Decades up as well as across, each axis can count from the other side, and the options line up in rows. |
+| Millimetre paper | A new pattern: orange, the spacing's square divided into tenths with a medium line at the half and a frame. At the usual 10 mm spacing that's 1, 5 and 10 mm lines. |
+| A pattern per page | The pattern menu has *All pages / Page n*. On *Page n*, the pattern, spacing, thickness and layout change that page only; typed text and exports follow it. The page manager marks such pages, and its button gives them the note's pattern again. Older versions show the note's pattern. |
 | Printer setting | Settings → Printer (or the pattern menu): paper, margins, *Shrinks to fit* or *Cuts off*. Exports adjust the pattern so it prints true to size. |
 | Screen density | Settings → *Measure…*: match an on-screen ruler to a real one with a slider, or type what you measured. |
 | Ruler | Opacity 0–100 %; can be pinned to the page (scrolls and zooms with it; not saved). |
