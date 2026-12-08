@@ -3,6 +3,7 @@ import 'package:golden_screenshot/golden_screenshot.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/canvas/_stroke.dart';
 import 'package:saber/components/canvas/interactive_canvas.dart';
+import 'package:saber/components/toolbar/selection_bar.dart';
 import 'package:saber/data/editor/selection_transform.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/flavor_config.dart';
@@ -14,7 +15,7 @@ import 'package:saber/pages/editor/editor.dart';
 import 'utils/test_mock_channel_handlers.dart';
 
 void main() {
-  testGoldens('resizing, rotating and thickening a selection, with undo', (
+  testGoldens('resizing and rotating a selection, with undo, then unselecting', (
     tester,
   ) async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -87,17 +88,38 @@ void main() {
     final rotatedBounds = strokes().single.lowQualityPath.getBounds();
     expect(rotatedBounds.height, greaterThan(rotatedBounds.width * 3));
 
-    // The thickness slider.
-    final sizeBefore = strokes().single.options.size;
+    // Copy, then Unselect, at the end of the bar; no thickness slider.
+    final tooltips = tester
+        .widgetList<IconButton>(
+          find.descendant(
+            of: find.byType(SelectionBar),
+            matching: find.byType(IconButton),
+          ),
+        )
+        .map((button) => button.tooltip)
+        .toList();
+    expect(tooltips.sublist(tooltips.length - 2), [
+      t.editor.selectionBar.copy,
+      t.editor.selectionBar.unselect,
+    ]);
+    expect(
+      find.descendant(
+        of: find.byType(SelectionBar),
+        matching: find.byType(Slider),
+      ),
+      findsNothing,
+    );
     // (The bar scrolls on a phone.)
-    await tester.ensureVisible(find.byType(Slider));
+    final unselect = find.byTooltip(t.editor.selectionBar.unselect);
+    await tester.ensureVisible(unselect);
     await tester.pumpAndSettle();
-    await tester.drag(find.byType(Slider), const Offset(60, 0));
+    await tester.tap(unselect);
     await tester.pumpAndSettle();
-    expect(strokes().single.options.size, greaterThan(sizeBefore));
+    expect(select.doneSelecting, isFalse);
+    expect(find.byType(SelectionBar), findsNothing);
 
     // Each was one step: undo them all and the original is back.
-    for (var i = 0; i < 3; i++) {
+    for (var i = 0; i < 2; i++) {
       state.undo();
       await tester.pump();
     }

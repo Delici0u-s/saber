@@ -63,9 +63,8 @@ class Toolbar extends StatefulWidget {
     required this.duplicateSelection,
     required this.copySelection,
     required this.pasteSelection,
-    required this.changeSelectionThickness,
+    required this.unselect,
     this.restyleSelection,
-    required this.finishSelectionThickness,
     required this.deleteSelection,
     required this.selectionAdditions,
     this.selectedImageOptions,
@@ -114,14 +113,13 @@ class Toolbar extends StatefulWidget {
   /// Pastes what was copied (see [SelectModal.paste]).
   final VoidCallback pasteSelection;
 
-  /// See [SelectionBar.changeThickness].
-  final ValueChanged<double> changeSelectionThickness;
-
   /// Makes the selected strokes look drawn with a pen, as its tab is opened
   /// or its options change while strokes are selected (and makes it the
   /// current one of its kind); one undo step once done.
   final void Function(Pen pen, {required bool done})? restyleSelection;
-  final VoidCallback finishSelectionThickness;
+
+  /// Unselects what's selected (see [SelectionBar.unselect]).
+  final VoidCallback unselect;
   final VoidCallback deleteSelection;
 
   /// See [SelectionBar.additions].
@@ -774,8 +772,7 @@ class _ToolbarState extends State<Toolbar> {
                     duplicateSelection: widget.duplicateSelection,
                     copySelection: widget.copySelection,
                     additions: widget.selectionAdditions,
-                    changeThickness: widget.changeSelectionThickness,
-                    finishThickness: widget.finishSelectionThickness,
+                    unselect: widget.unselect,
                     deleteSelection: widget.deleteSelection,
                     imageOptions: widget.selectedImageOptions,
                     rotation: widget.selectionRotation,

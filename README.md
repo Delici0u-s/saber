@@ -50,7 +50,7 @@
 > - **Tape:** a mode in the highlighter tab; tape hides what's under it until tapped, and hides again
 >   when the note is reopened. ([`8a432da`](https://github.com/Delici0u-s/saber/commit/8a432dab))
 > - **Selection handles:** a selection gets a box with handles to resize (corners keep proportions,
->   sides stretch) and rotate (15° steps), and a thickness slider. ([`8a432da`](https://github.com/Delici0u-s/saber/commit/8a432dab))
+>   sides stretch) and rotate. (Thickness: through the pen tabs, see below.) ([`8a432da`](https://github.com/Delici0u-s/saber/commit/8a432dab))
 > - **Editable shapes:** recognised and placed shapes stay shapes (also rotated or stretched). Select
 >   one to drag its corners, bend its sides, or tap a corner to make it smooth or delete it; corners
 >   snap onto other shapes, the ruler and 15° angles. Other Saber versions show them as plain strokes.
@@ -95,6 +95,8 @@
 > - **Copy between notes:** *Copy* in the selection bar (Ctrl+C, Ctrl+X), *Paste* in the menu
 >   (Ctrl+V) in any note; a picture of it goes on the system clipboard too.
 >   ([`80e852b`](https://github.com/Delici0u-s/saber/commit/80e852b6))
+> - **Selection bar:** *Copy* and *Unselect* at its right end; the thickness slider is gone (the
+>   pen tabs restyle a selection).
 > - **Picture opacity:** a slider in *Picture options*, undoable, also in exports.
 > - **Sharp imported PDFs:** pages render at the size they're shown, and the part on screen sharp
 >   when zoomed in. ([`ffad166`](https://github.com/Delici0u-s/saber/commit/ffad166d))

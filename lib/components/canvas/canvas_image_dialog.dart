@@ -163,13 +163,15 @@ class _CanvasImageDialogState extends State<CanvasImageDialog> {
     ];
 
     // How opaque the picture is (see [EditorImage.opacity]).
-    final opacity = Row(
-      children: [
-        const Icon(Icons.opacity),
-        Expanded(
+    children.add(
+      _CanvasImageDialogItem(
+        onTap: null,
+        title:
+            '${t.editor.imageOptions.opacity} '
+            '${(widget.image.opacity * 100).round()} %',
+        child: Center(
           child: Slider(
             value: widget.image.opacity,
-            label: '${(widget.image.opacity * 100).round()} %',
             divisions: 20,
             onChangeStart: (_) => _opacityBefore = widget.image.opacity,
             onChanged: (value) => setState(() {
@@ -187,7 +189,7 @@ class _CanvasImageDialogState extends State<CanvasImageDialog> {
             },
           ),
         ),
-      ],
+      ),
     );
 
     final gridView = GridView.count(
@@ -199,21 +201,12 @@ class _CanvasImageDialogState extends State<CanvasImageDialog> {
     );
     // issues with intrinsic sizes with each type of dialog
     if (platform.isCupertino) {
-      return Column(
-        mainAxisSize: .min,
-        children: [
-          opacity,
-          AspectRatio(
-            aspectRatio: widget.singleRow ? children.length / 1 : 2,
-            child: gridView,
-          ),
-        ],
+      return AspectRatio(
+        aspectRatio: widget.singleRow ? children.length / 1 : 2,
+        child: gridView,
       );
     } else {
-      return SizedBox(
-        width: 250,
-        child: Column(mainAxisSize: .min, children: [opacity, gridView]),
-      );
+      return SizedBox(width: 250, child: gridView);
     }
   }
 }

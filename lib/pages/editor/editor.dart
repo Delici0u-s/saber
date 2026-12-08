@@ -2206,20 +2206,6 @@ class EditorState extends State<Editor> {
     autosaveAfterDelay();
   }
 
-  /// Scales the widths of the selected strokes by [factor] (relative to when
-  /// the change started), see [_finishSelectionThickness].
-  void _changeSelectionThickness(double factor) {
-    final select = currentTool;
-    if (select is! Select || !select.doneSelecting) return;
-    final change = _selectionChange ??= _SelectionChange(select);
-    setState(() {
-      change.update(
-        coreInfo.pages[select.selectResult.pageIndex],
-        SelectionTransform(widthScale: factor),
-      );
-    });
-  }
-
   /// Makes the selected strokes look drawn with [pen] (e.g. as its size or
   /// kind changes in its options, see [Pen.restyle]), and makes [pen] the
   /// current one of its kind, so new strokes match. One undo step once
@@ -2253,12 +2239,11 @@ class EditorState extends State<Editor> {
     }
   }
 
-  void _finishSelectionThickness() {
-    final change = _selectionChange;
-    if (change == null || change.handle != null) return;
-    _selectionChange = null;
-    setState(() => _finishSelectionChange(change));
-    autosaveAfterDelay();
+  /// Unselects what's selected, as tapping where nothing is does.
+  void _unselect() {
+    final select = currentTool;
+    if (select is! Select) return;
+    setState(select.unselect);
   }
 
   /// Puts each of [to] in place of the stroke of [from] at the same index
@@ -3560,8 +3545,7 @@ class EditorState extends State<Editor> {
           },
           restyleSelection: _restyleSelection,
           currentTool: currentTool,
-          changeSelectionThickness: _changeSelectionThickness,
-          finishSelectionThickness: _finishSelectionThickness,
+          unselect: () => _selectionOwner._unselect(),
           duplicateSelection: () => _selectionOwner._duplicateSelection(),
           copySelection: copySelection,
           pasteSelection: pasteSelection,

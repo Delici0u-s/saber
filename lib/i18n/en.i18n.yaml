@@ -422,6 +422,7 @@ editor:
   imageOptions:
     title: Image options
     invertible: Invertible
+    opacity: Opacity
     download: Download
     crop: Crop
     setAsBackground: Set as background
@@ -436,6 +437,7 @@ editor:
     delete: Delete
     duplicate: Duplicate
     copy: Copy, to paste into any note
+    unselect: Unselect
     rotation: Rotation
     rotationReset: Back to how it was
     copied: Copied. Paste it into any note from the selection tool's bar, the menu (⋮) or with Ctrl+V.

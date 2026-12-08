@@ -1548,6 +1548,9 @@ class Translations$editor$imageOptions$en {
 	/// en: 'Invertible'
 	String get invertible => 'Invertible';
 
+	/// en: 'Opacity'
+	String get opacity => 'Opacity';
+
 	/// en: 'Download'
 	String get download => 'Download';
 
@@ -1601,6 +1604,9 @@ class Translations$editor$selectionBar$en {
 
 	/// en: 'Copy, to paste into any note'
 	String get copy => 'Copy, to paste into any note';
+
+	/// en: 'Unselect'
+	String get unselect => 'Unselect';
 
 	/// en: 'Rotation'
 	String get rotation => 'Rotation';

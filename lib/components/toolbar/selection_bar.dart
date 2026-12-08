@@ -5,7 +5,6 @@ import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/number_field.dart';
 import 'package:saber/components/theming/adaptive_icon.dart';
-import 'package:saber/components/toolbar/size_picker.dart';
 import 'package:saber/data/editor/divide_and_array.dart';
 import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/editor/pattern_layout.dart';
@@ -20,10 +19,8 @@ class SelectionBar extends StatefulWidget {
   /// Copies the selection to paste into any note.
   final VoidCallback copySelection;
 
-  /// Scales the selected strokes' widths by a factor, relative to their
-  /// widths when the slider was grabbed; [finishThickness] when it's let go.
-  final ValueChanged<double> changeThickness;
-  final VoidCallback finishThickness;
+  /// Unselects what's selected, as tapping where nothing is does.
+  final VoidCallback unselect;
 
   /// Dividing and repeating the selection.
   final SelectionAdditions additions;
@@ -41,8 +38,7 @@ class SelectionBar extends StatefulWidget {
     required this.duplicateSelection,
     required this.deleteSelection,
     required this.copySelection,
-    required this.changeThickness,
-    required this.finishThickness,
+    required this.unselect,
     required this.additions,
     this.imageOptions,
     this.rotation,
@@ -222,12 +218,6 @@ class _SelectionBarState extends State<SelectionBar> {
           ),
         ),
         IconButton(
-          onPressed: widget.copySelection,
-          style: buttonStyle,
-          tooltip: strings.copy,
-          icon: const Icon(Icons.copy_all),
-        ),
-        IconButton(
           onPressed: widget.deleteSelection,
           style: buttonStyle,
           tooltip: strings.delete,
@@ -258,10 +248,17 @@ class _SelectionBarState extends State<SelectionBar> {
           tooltip: strings.rotation,
           icon: const Icon(Icons.rotate_right),
         ),
-        _ThicknessSlider(
-          axis: axis,
-          change: widget.changeThickness,
-          finish: widget.finishThickness,
+        IconButton(
+          onPressed: widget.copySelection,
+          style: buttonStyle,
+          tooltip: strings.copy,
+          icon: const Icon(Icons.copy_all),
+        ),
+        IconButton(
+          onPressed: widget.unselect,
+          style: buttonStyle,
+          tooltip: strings.unselect,
+          icon: const Icon(Icons.deselect),
         ),
       ],
       .divide => [
@@ -430,66 +427,3 @@ class _SelectionBarState extends State<SelectionBar> {
 
 /// A slider from [_minFactor] to [_maxFactor] times the selection's
 /// thickness, back in the middle (×1) whenever it's let go.
-class _ThicknessSlider extends StatefulWidget {
-  const new({required this.axis, required this.change, required this.finish});
-
-  final Axis axis;
-  final ValueChanged<double> change;
-  final VoidCallback finish;
-
-  static const _minFactor = 0.5, _maxFactor = 3.0;
-
-  @override
-  State<_ThicknessSlider> createState() => _ThicknessSliderState();
-}
-
-class _ThicknessSliderState extends State<_ThicknessSlider> {
-  /// The factor's logarithm, so ×0.5 and ×2 are as far from ×1.
-  var _logFactor = 0.0;
-
-  double get _factor => exp(_logFactor);
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = ColorScheme.of(context);
-    final horizontal = widget.axis == Axis.horizontal;
-    return Flex(
-      direction: widget.axis,
-      mainAxisSize: .min,
-      children: [
-        Column(
-          children: [
-            Text(
-              t.editor.selectionBar.thickness,
-              style: TextStyle(
-                color: colorScheme.onSurface.withValues(alpha: 0.8),
-                fontSize: 10,
-                height: 1,
-              ),
-            ),
-            Text('×${_factor.toStringAsFixed(1)}'),
-          ],
-        ),
-        RotatedBox(
-          quarterTurns: horizontal ? 0 : 1,
-          child: SizedBox(
-            width: SizePicker.largeLength,
-            child: Slider(
-              min: log(_ThicknessSlider._minFactor),
-              max: log(_ThicknessSlider._maxFactor),
-              value: _logFactor,
-              onChanged: (logFactor) {
-                setState(() => _logFactor = logFactor);
-                widget.change(_factor);
-              },
-              onChangeEnd: (_) {
-                widget.finish();
-                setState(() => _logFactor = 0);
-              },
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
