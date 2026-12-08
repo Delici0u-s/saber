@@ -198,30 +198,16 @@ class PdfEditorImage extends EditorImage {
         if (pdfDocument == null) {
           return SizedBox.fromSize(size: srcRect.size);
         }
-        // [PdfPageView] always keeps the page's shape, so it's laid out in
-        // that shape and fitted from outside. It renders at the size it's
-        // laid out at, so that's at least as big as it's shown, to stay sharp.
+        // Laid out in the page's shape and fitted from outside; it renders
+        // as sharp as it ends up shown (see [SharpPdfPage]).
         return InvertWidget(
           invert: invert,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final scale = max(
-                constraints.maxWidth / naturalSize.width,
-                constraints.maxHeight / naturalSize.height,
-              );
-              return FittedBox(
-                fit: boxFit,
-                child: SizedBox.fromSize(
-                  size: scale.isFinite ? naturalSize * scale : naturalSize,
-                  child: PdfPageView(
-                    document: pdfDocument,
-                    // [PdfPageView.pageNumber] starts at 1 not 0
-                    pageNumber: pdfPage + 1,
-                    decoration: const BoxDecoration(),
-                  ),
-                ),
-              );
-            },
+          child: FittedBox(
+            fit: boxFit,
+            child: SizedBox.fromSize(
+              size: naturalSize,
+              child: SharpPdfPage(document: pdfDocument, pageIndex: pdfPage),
+            ),
           ),
         );
       },
