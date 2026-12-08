@@ -95,6 +95,7 @@
 > - **Copy between notes:** *Copy* in the selection bar (Ctrl+C, Ctrl+X), *Paste* in the menu
 >   (Ctrl+V) in any note; a picture of it goes on the system clipboard too.
 >   ([`80e852b`](https://github.com/Delici0u-s/saber/commit/80e852b6))
+> - **Picture opacity:** a slider in *Picture options*, undoable, also in exports.
 > - **Sharp imported PDFs:** pages render at the size they're shown, and the part on screen sharp
 >   when zoomed in. ([`ffad166`](https://github.com/Delici0u-s/saber/commit/ffad166d))
 > - **What the printer leaves out:** with a printer set up, a shaded strip where it won't print

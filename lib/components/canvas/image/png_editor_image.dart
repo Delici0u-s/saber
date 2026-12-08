@@ -318,7 +318,8 @@ class PngEditorImage extends EditorImage {
         ..onReplaceImage = onReplaceImage
         ..quarterTurns = quarterTurns
         ..rotation = rotation
-        ..opacity = opacity;
+        ..opacity = opacity
+        ..onOpacityChange = onOpacityChange;
 }
 
 /// Resizes the image [rawImage] to [width] and [height].

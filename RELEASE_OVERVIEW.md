@@ -52,6 +52,7 @@ Only these two go in the next release's notes (the rest of this round waits unti
 | Smaller PDF exports | Patterns, highlighter (see-through, as on screen) and pens are exported as shapes, pictures as their own files (SVGs as shapes), and only pencil and typed text as pixels, cut to where they are. Settings → *Best quality PDFs* keeps pictures as they are and doubles the resolution of the pixels, for bigger files. Imported PDF pages stay pictures. |
 | Turning freely | Ink and pictures selected together turn by any angle with the handle. A *Rotation* field in the selection bar (*⟳* row) shows how far from how they were originally, takes a typed angle, and has a reset. Older versions show pictures unturned. |
 | Copy between notes | *Copy* in the selection bar (or Ctrl+C, Ctrl+X to cut). *Paste* in the menu (⋮) or Ctrl+V puts it in the middle of the view, selected. A picture of it also goes on the system clipboard for other apps. |
+| Picture opacity | An *opacity* slider at the top of *Picture options* (0–100 %). Each drag is one undo step; saved with the picture and kept in copies and PDF exports. Older versions show it opaque. |
 
 ### Patterns, ruler and printing
 

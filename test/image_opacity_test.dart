@@ -1,0 +1,129 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:saber/components/canvas/_asset_cache.dart';
+import 'package:saber/components/canvas/canvas_image_dialog.dart';
+import 'package:saber/components/canvas/image/editor_image.dart';
+import 'package:saber/data/editor/page.dart';
+import 'package:saber/data/editor/selection_clipboard.dart';
+import 'package:saber/data/file_manager/file_manager.dart';
+import 'package:saber/data/flavor_config.dart';
+import 'package:saber/data/tools/select.dart';
+import 'package:saber/i18n/strings.g.dart';
+import 'package:saber/pages/editor/editor.dart';
+
+import 'utils/test_mock_channel_handlers.dart';
+
+void main() {
+  FlavorConfig.setup();
+
+  PngEditorImage picture(Uint8List bytes) => PngEditorImage(
+    id: 0,
+    extension: '.png',
+    imageProvider: MemoryImage(bytes),
+    pageIndex: 0,
+    pageSize: EditorPage.defaultSize,
+    onMoveImage: null,
+    onDeleteImage: null,
+    onMiscChange: null,
+    onLoad: null,
+    assetCache: AssetCache(),
+    dstRect: const Rect.fromLTWH(300, 300, 200, 150),
+    naturalSize: const Size(6, 4),
+  );
+
+  final someBytes = Uint8List(8);
+
+  test('saved only when not opaque, read back, and kept by copies', () {
+    final image = picture(someBytes);
+    expect(image.toJson(OrderedAssetCache()), isNot(contains('op')));
+    image.opacity = 0.35;
+    final json = image.toJson(OrderedAssetCache());
+    expect(json[EditorImage.opacityKey], 0.35);
+    expect(image.copy().opacity, 0.35);
+    final read = EditorImage.fromJson(
+      json,
+      inlineAssets: [someBytes],
+      sbnPath: '/opacity',
+      assetCache: AssetCache(),
+    );
+    expect(read.opacity, 0.35);
+  });
+
+  testWidgets('the slider in Picture options: one undo step per drag', (
+    tester,
+  ) async {
+    setupMockPathProvider();
+    await tester.runAsync(
+      () => FileManager.init(shouldWatchRootDirectory: false),
+    );
+    tester.view.physicalSize = const Size(1200, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      TranslationProvider(child: MaterialApp(home: Editor())),
+    );
+    final state = tester.state<EditorState>(find.byType(Editor));
+    addTearDown(state.cancelAutosaveAndMarkSaved);
+    await tester.pumpAndSettle();
+
+    final png = (await tester.runAsync(() async {
+      final recorder = ui.PictureRecorder();
+      Canvas(recorder).drawRect(
+        const Rect.fromLTWH(0, 0, 6, 4),
+        Paint()..color = const Color(0xFF336699),
+      );
+      final image = await recorder.endRecording().toImage(6, 4);
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      return data!.buffer.asUint8List();
+    }))!;
+
+    // Pasted, so it's the editor's picture like any other, and selected.
+    SelectionClipboard.current = await tester.runAsync<SelectionClipboard?>(
+      () => SelectionClipboard.of(const [], [picture(png)]),
+    );
+    addTearDown(() => SelectionClipboard.current = null);
+    state.currentTool = Select.current;
+    state.pasteSelection();
+    await tester.pumpAndSettle();
+    final page = state.coreInfo.pages.first;
+    final image = page.images.single;
+    expect(image.opacity, 1);
+
+    await tester.tap(find.byTooltip(t.editor.imageOptions.title));
+    await tester.pumpAndSettle();
+    final slider = find.descendant(
+      of: find.byType(CanvasImageDialog),
+      matching: find.byType(Slider),
+    );
+    expect(slider, findsOneWidget);
+    // From full (the thumb at the right end) a quarter of the way down.
+    final track = tester.getRect(slider);
+    await tester.dragFrom(
+      // The right end: full, where it already is.
+      Offset(track.right - 1, track.center.dy),
+      Offset(-track.width / 4, 0),
+    );
+    await tester.pumpAndSettle();
+    final dragged = image.opacity;
+    expect(dragged, inExclusiveRange(0, 1));
+
+    Navigator.of(tester.element(slider)).pop();
+    await tester.pumpAndSettle();
+
+    state.undo();
+    await tester.pump();
+    expect(image.opacity, 1);
+    state.redo();
+    await tester.pump();
+    expect(image.opacity, dragged);
+
+    // Let the picture's unloading timer run out.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(minutes: 1));
+  });
+}

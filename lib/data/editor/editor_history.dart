@@ -171,6 +171,7 @@ class EditorHistoryItem {
     this.pagePatternChange,
     this.imageRectChange,
     this.imageRotationChange,
+    this.imageOpacityChange,
     this.quarterTurns,
     this.backgroundFitChange,
   }) : assert(
@@ -212,6 +213,10 @@ class EditorHistoryItem {
        assert(
          type != .pagePattern || pagePatternChange != null,
          'Page pattern change must be provided for pagePattern',
+       ),
+       assert(
+         type != .imageOpacity || imageOpacityChange != null,
+         'Image opacity change must be provided for imageOpacity',
        ),
        assert(
          type != .replaceImage || replacementImages.length == images.length,
@@ -265,6 +270,10 @@ class EditorHistoryItem {
   /// and is turned (see [EditorImage.rotation]), if that changed.
   final Map<EditorImage, Change<double>>? imageRotationChange;
 
+  /// For [EditorHistoryItemType.imageOpacity]: how opaque each of [images]
+  /// was and is (see [EditorImage.opacity]).
+  final Map<EditorImage, Change<double>>? imageOpacityChange;
+
   /// For [EditorHistoryItemType.reshapePage]: how many quarter turns
   /// clockwise the page's background was turned by (negative: anticlockwise;
   /// 0 when it was stretched).
@@ -291,6 +300,7 @@ class EditorHistoryItem {
     Change<PagePattern?>? pagePatternChange,
     Map<EditorImage, Change<Rect>>? imageRectChange,
     Map<EditorImage, Change<double>>? imageRotationChange,
+    Map<EditorImage, Change<double>>? imageOpacityChange,
     int? quarterTurns,
     Change<BoxFit>? backgroundFitChange,
   }) {
@@ -312,6 +322,7 @@ class EditorHistoryItem {
       pagePatternChange: pagePatternChange ?? this.pagePatternChange,
       imageRectChange: imageRectChange ?? this.imageRectChange,
       imageRotationChange: imageRotationChange ?? this.imageRotationChange,
+      imageOpacityChange: imageOpacityChange ?? this.imageOpacityChange,
       quarterTurns: quarterTurns ?? this.quarterTurns,
       backgroundFitChange: backgroundFitChange ?? this.backgroundFitChange,
     );
@@ -338,6 +349,10 @@ enum EditorHistoryItemType {
   /// Page [pageIndex] given its own pattern, or the note's again (see
   /// [EditorHistoryItem.pagePatternChange]).
   pagePattern,
+
+  /// [EditorHistoryItem.images] made more or less see-through (see
+  /// [EditorHistoryItem.imageOpacityChange]).
+  imageOpacity,
   replaceImage,
 
   /// Resizing, rotating or changing the thickness of a selection: [strokes]

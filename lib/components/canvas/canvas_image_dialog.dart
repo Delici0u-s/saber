@@ -38,6 +38,9 @@ class CanvasImageDialog extends StatefulWidget {
 }
 
 class _CanvasImageDialogState extends State<CanvasImageDialog> {
+  /// [EditorImage.opacity] when its slider started moving.
+  double? _opacityBefore;
+
   void setInvertible([bool? value]) => setState(() {
     widget.image.invertible = value ?? !widget.image.invertible;
     widget.image.onMiscChange?.call();
@@ -168,11 +171,20 @@ class _CanvasImageDialogState extends State<CanvasImageDialog> {
             value: widget.image.opacity,
             label: '${(widget.image.opacity * 100).round()} %',
             divisions: 20,
+            onChangeStart: (_) => _opacityBefore = widget.image.opacity,
             onChanged: (value) => setState(() {
               widget.image.opacity = value;
               widget.redrawImage();
             }),
-            onChangeEnd: (_) => widget.image.onMiscChange?.call(),
+            onChangeEnd: (_) {
+              final image = widget.image;
+              if (image.onOpacityChange case final changed?) {
+                changed(image, _opacityBefore ?? image.opacity);
+              } else {
+                image.onMiscChange?.call();
+              }
+              _opacityBefore = null;
+            },
           ),
         ),
       ],

@@ -216,6 +216,7 @@ class SvgEditorImage extends EditorImage {
       )
       ..quarterTurns = quarterTurns
       ..rotation = rotation
-      ..opacity = opacity;
+      ..opacity = opacity
+      ..onOpacityChange = onOpacityChange;
   }
 }

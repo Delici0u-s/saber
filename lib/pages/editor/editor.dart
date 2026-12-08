@@ -660,6 +660,12 @@ class EditorState extends State<Editor> {
             image.rotation = change.previous;
           }
 
+        case .imageOpacity:
+          for (final MapEntry(key: image, value: change)
+              in item.imageOpacityChange!.entries) {
+            image.opacity = change.previous;
+          }
+
         case .reshapePage:
           _reshapePage(_reversedPageReshape(item));
       }
@@ -749,6 +755,14 @@ class EditorState extends State<Editor> {
               (image, change) => MapEntry(image, change.reverse()),
             ),
             imageRotationChange: item.imageRotationChange?.map(
+              (image, change) => MapEntry(image, change.reverse()),
+            ),
+          ),
+        );
+      case .imageOpacity:
+        undo(
+          item.copyWith(
+            imageOpacityChange: item.imageOpacityChange!.map(
               (image, change) => MapEntry(image, change.reverse()),
             ),
           ),
@@ -1453,11 +1467,30 @@ class EditorState extends State<Editor> {
 
   /// Lets this editor know when [image] is moved, deleted, replaced or
   /// changed.
-  void _attachImage(EditorImage image) => image
+  EditorImage _attachImage(EditorImage image) => image
     ..onMoveImage = onMoveImage
     ..onDeleteImage = onDeleteImage
     ..onMiscChange = autosaveAfterDelay
-    ..onReplaceImage = onReplaceImage;
+    ..onReplaceImage = onReplaceImage
+    ..onOpacityChange = _onImageOpacityChange;
+
+  /// Records [image]'s opacity going from [previous] to what it is now (one
+  /// undo step per drag of its slider), and saves.
+  void _onImageOpacityChange(EditorImage image, double previous) {
+    if (image.opacity == previous) return;
+    history.recordChange(
+      EditorHistoryItem(
+        type: .imageOpacity,
+        pageIndex: image.pageIndex,
+        strokes: const [],
+        images: [image],
+        imageOpacityChange: {
+          image: Change(previous: previous, current: image.opacity),
+        },
+      ),
+    );
+    autosaveAfterDelay();
+  }
 
   /// Puts what's selected on [SelectionClipboard], to paste into any note,
   /// and a picture of it on the system clipboard; with [cut], also deletes
@@ -3102,32 +3135,36 @@ class EditorState extends State<Editor> {
         continue;
       } else if (photoInfo.extension == '.svg') {
         images.add(
-          SvgEditorImage(
-            id: coreInfo.nextImageId++,
-            svgString: utf8.decode(photoInfo.bytes),
-            svgFile: null,
-            pageIndex: currentPageIndex,
-            pageSize: coreInfo.pages[currentPageIndex].size,
-            onMoveImage: onMoveImage,
-            onDeleteImage: onDeleteImage,
-            onMiscChange: autosaveAfterDelay,
-            onLoad: () => setState(() {}),
-            assetCache: coreInfo.assetCache,
+          _attachImage(
+            SvgEditorImage(
+              id: coreInfo.nextImageId++,
+              svgString: utf8.decode(photoInfo.bytes),
+              svgFile: null,
+              pageIndex: currentPageIndex,
+              pageSize: coreInfo.pages[currentPageIndex].size,
+              onMoveImage: onMoveImage,
+              onDeleteImage: onDeleteImage,
+              onMiscChange: autosaveAfterDelay,
+              onLoad: () => setState(() {}),
+              assetCache: coreInfo.assetCache,
+            ),
           ),
         );
       } else {
         images.add(
-          PngEditorImage(
-            id: coreInfo.nextImageId++,
-            extension: photoInfo.extension,
-            imageProvider: MemoryImage(photoInfo.bytes),
-            pageIndex: currentPageIndex,
-            pageSize: coreInfo.pages[currentPageIndex].size,
-            onMoveImage: onMoveImage,
-            onDeleteImage: onDeleteImage,
-            onMiscChange: autosaveAfterDelay,
-            onLoad: () => setState(() {}),
-            assetCache: coreInfo.assetCache,
+          _attachImage(
+            PngEditorImage(
+              id: coreInfo.nextImageId++,
+              extension: photoInfo.extension,
+              imageProvider: MemoryImage(photoInfo.bytes),
+              pageIndex: currentPageIndex,
+              pageSize: coreInfo.pages[currentPageIndex].size,
+              onMoveImage: onMoveImage,
+              onDeleteImage: onDeleteImage,
+              onMiscChange: autosaveAfterDelay,
+              onLoad: () => setState(() {}),
+              assetCache: coreInfo.assetCache,
+            ),
           ),
         );
       }
