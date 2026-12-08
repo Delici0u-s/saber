@@ -265,11 +265,7 @@ class _EditorBottomSheetState extends State<EditorBottomSheet> {
                     ),
                     ButtonSegment(
                       value: true,
-                      label: Text(
-                        t.editor.menu.patternFor.thisPage(
-                          page: widget.currentPageIndex! + 1,
-                        ),
-                      ),
+                      label: Text(t.editor.menu.patternFor.thisPage),
                     ),
                   ],
                   selected: {_thisPage},

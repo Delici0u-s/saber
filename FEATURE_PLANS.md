@@ -1056,7 +1056,7 @@ patterns?
 
 ### 18e. A different pattern on some pages
 
-**Built:** *All pages / Page n* in the pattern menu; the page manager marks such pages. Code: `lib/data/editor/page_pattern.dart`, test `test/page_pattern_test.dart`.
+**Built:** *All pages / This page* in the pattern menu; the page manager marks such pages. Code: `lib/data/editor/page_pattern.dart`, test `test/page_pattern_test.dart`.
 
 Each page can have its own pattern and layout, overriding the note's. The pattern menu gets a
 choice of *All pages* or *This page*. The page manager marks pages that have their own pattern,

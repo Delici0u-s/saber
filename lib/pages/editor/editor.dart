@@ -566,11 +566,13 @@ class EditorState extends State<Editor> {
           }
 
         case .insertPage:
-          // remove the page at the given index
-          coreInfo.pages.removeAt(item.pageIndex);
+          // remove the page that was added, wherever it has moved to since
+          final at = coreInfo.pages.indexOf(item.page!);
+          final index = at >= 0 ? at : item.pageIndex;
+          coreInfo.pages.removeAt(index);
 
           // fix the page indices of all pages after this one
-          for (int i = item.pageIndex; i < coreInfo.pages.length; ++i) {
+          for (int i = index; i < coreInfo.pages.length; ++i) {
             final page = coreInfo.pages[i];
             page.updatePageIndex(i);
           }
@@ -639,8 +641,8 @@ class EditorState extends State<Editor> {
           coreInfo.backgroundPattern = item.backgroundPatternChange!.previous;
 
         case .pagePattern:
-          coreInfo.pages[item.pageIndex].pattern =
-              item.pagePatternChange!.previous;
+          // The page itself, wherever it has moved to since.
+          item.page!.pattern = item.pagePatternChange!.previous;
 
         case .replaceImage:
           for (var i = 0; i < item.images.length; ++i) {
@@ -3939,6 +3941,7 @@ class EditorState extends State<Editor> {
         EditorHistoryItem(
           type: .pagePattern,
           pageIndex: pageIndex,
+          page: page,
           pagePatternChange: Change(previous: previous, current: pattern),
           strokes: const [],
           images: const [],

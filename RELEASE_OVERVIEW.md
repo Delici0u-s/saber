@@ -15,7 +15,7 @@ Only these two go in the next release's notes (the rest of this round waits unti
 
 ```text
 • New millimetre paper pattern: orange, like the printed paper, with 1, 5 and 10 mm lines at the usual 10 mm spacing. The spacing setting sets the size of the big squares, which are divided into tenths.
-• Any page can have its own pattern: choose "Page n" instead of "All pages" in the pattern menu to change that page's pattern, spacing, line thickness and layout. Typed text and exports follow it. The page manager marks these pages, and its button gives them the note's pattern again.
+• Any page can have its own pattern: choose "This page" instead of "All pages" in the pattern menu to change that page's pattern, spacing, line thickness and layout. The pattern belongs to the page, so it stays with it when pages are moved or added. Typed text and exports follow it. The page manager marks these pages, and its button gives them the note's pattern again.
 ```
 
 ## This round (2026-12-06 to 12-08)
@@ -60,7 +60,7 @@ Only these two go in the next release's notes (the rest of this round waits unti
 | Pattern margins | Left, right, top and bottom each on their own. |
 | Log paper | Decades up as well as across, each axis can count from the other side, and the options line up in rows. |
 | Millimetre paper | A new pattern: orange, the spacing's square divided into tenths with a medium line at the half and a frame. At the usual 10 mm spacing that's 1, 5 and 10 mm lines. |
-| A pattern per page | The pattern menu has *All pages / Page n*. On *Page n*, the pattern, spacing, thickness and layout change that page only; typed text and exports follow it. The page manager marks such pages, and its button gives them the note's pattern again. Older versions show the note's pattern. |
+| A pattern per page | The pattern menu has *All pages / This page*. On *This page*, the pattern, spacing, thickness and layout change that page only; typed text and exports follow it. The page manager marks such pages, and its button gives them the note's pattern again. Older versions show the note's pattern. |
 | Printer setting | Settings → Printer (or the pattern menu): paper, margins, *Shrinks to fit* or *Cuts off*. Exports adjust the pattern so it prints true to size. |
 | What the printer leaves out | With a printer set up, a shaded strip shows on the page where it won't print (on screen only; can be turned off in the printer dialog). Exports print the rest true to size. If something lies in the strip, exporting asks first, with *Show me*. *Fit everything* (in the printer dialog) shrinks the whole page instead, as before. |
 | Screen density | Settings → *Measure…*: match an on-screen ruler to a real one with a slider, or type what you measured. |

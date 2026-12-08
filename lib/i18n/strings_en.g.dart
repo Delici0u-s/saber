@@ -2236,8 +2236,8 @@ class Translations$editor$menu$patternFor$en {
 	/// en: 'All pages'
 	String get allPages => 'All pages';
 
-	/// en: 'Page $page'
-	String thisPage({required Object page}) => 'Page ${page}';
+	/// en: 'This page'
+	String get thisPage => 'This page';
 }
 
 // Path: editor.menu.bgPatterns

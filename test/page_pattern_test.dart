@@ -117,7 +117,7 @@ void main() {
 
       await tester.tap(find.byIcon(Icons.more_vert));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(t.editor.menu.patternFor.thisPage(page: 1)));
+      await tester.tap(find.text(t.editor.menu.patternFor.thisPage));
       await tester.pumpAndSettle();
       final preview = find.text(wanted.localizedName);
       await tester.scrollUntilVisible(
@@ -188,4 +188,59 @@ void main() {
       expect(mark, findsNothing);
     },
   );
+
+  testWidgets('the pattern stays with its page when pages move', (
+    tester,
+  ) async {
+    setupMockPathProvider();
+    await tester.runAsync(
+      () => FileManager.init(shouldWatchRootDirectory: false),
+    );
+    await tester.pumpWidget(
+      TranslationProvider(child: MaterialApp(home: Editor())),
+    );
+    final state = tester.state<EditorState>(find.byType(Editor));
+    addTearDown(state.cancelAutosaveAndMarkSaved);
+    await tester.pumpAndSettle();
+    final pages = state.coreInfo.pages;
+    while (pages.length < 4) {
+      state.insertPageAfter(pages.length - 1);
+    }
+    final own = PagePattern(
+      pattern: CanvasBackgroundPattern.values.firstWhere(
+        (p) => p != state.coreInfo.backgroundPattern && p != .none,
+      ),
+      lineHeight: state.coreInfo.lineHeight,
+      lineThickness: state.coreInfo.lineThickness,
+      layout: state.coreInfo.patternLayout,
+    );
+    final marked = pages[1];
+    state.setPagePattern(1, own);
+
+    // A page added before it, then it moved to the front, as the page
+    // manager does.
+    state.insertPageAfter(0);
+    final added = pages[1];
+    expect(pages.indexOf(marked), 2);
+    pages.insert(0, pages.removeAt(pages.indexOf(marked)));
+    for (final (i, page) in pages.indexed) {
+      page.updatePageIndex(i);
+    }
+    for (final page in pages) {
+      expect(page.pattern, page == marked ? own : isNull);
+    }
+    final others = pages.where((p) => p != added).toList();
+
+    // Undone after moving: the added page goes, wherever it is now...
+    state.undo();
+    expect(pages, others);
+    // ...then that page loses its pattern, and no other page changes.
+    state.undo();
+    expect(pages, others);
+    for (final page in pages) {
+      expect(page.pattern, isNull);
+    }
+    state.redo();
+    expect(marked.pattern, own);
+  });
 }

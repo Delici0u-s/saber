@@ -85,7 +85,7 @@
 > - **Millimetre paper:** orange, the spacing's square divided into 1/10 with a medium line at
 >   1/2 and a frame (1, 5 and 10 mm at the usual 10 mm spacing).
 >   ([`a70b6e99`](https://github.com/Delici0u-s/saber/commit/a70b6e99))
-> - **A pattern per page:** *All pages / Page n* in the pattern menu; a page's own pattern,
+> - **A pattern per page:** *All pages / This page* in the pattern menu; a page's own pattern,
 >   spacing, thickness and layout, marked in the page manager, whose button gives it the note's
 >   again. ([`b622fca`](https://github.com/Delici0u-s/saber/commit/b622fca6))
 > - **Free rotation:** selected ink and pictures turn by any angle; a *Rotation* field in the

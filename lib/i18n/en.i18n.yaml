@@ -545,7 +545,7 @@ editor:
     ownPattern: "Own pattern ($pattern): use the note's"
     patternFor:
       allPages: All pages
-      thisPage: Page $page
+      thisPage: This page
     bgPatterns:
       none: Blank
       college: College-ruled
