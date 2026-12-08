@@ -22,7 +22,9 @@ class CanvasHud extends HookWidget {
     required this.singleFingerPanLock,
     required this.setSingleFingerPanLock,
     required this.panMode,
-    required this.setPanMode,
+    required this.setPositionLock,
+    required this.setAxisAligned,
+    required this.axisAligned,
     required this.wake,
   });
 
@@ -37,7 +39,17 @@ class CanvasHud extends HookWidget {
   final bool singleFingerPanLock;
   final ValueChanged<bool> setSingleFingerPanLock;
   final PanMode panMode;
-  final ValueChanged<PanMode> setPanMode;
+
+  /// Pins or unpins the view's position ([PanMode.locked]), keeping the
+  /// direction panning is in otherwise.
+  final ValueChanged<bool> setPositionLock;
+
+  /// Pans only horizontally or vertically ([PanMode.aligned]), or in any
+  /// direction.
+  final ValueChanged<bool> setAxisAligned;
+
+  /// Whether panning is only horizontal or vertical when not pinned.
+  final bool axisAligned;
 
   /// Shows the HUD when it notifies, e.g. when the user tries to move a view
   /// that's locked (which doesn't change [transformationController]).
@@ -100,14 +112,18 @@ class CanvasHud extends HookWidget {
                         ? t.editor.hud.unlockSingleFingerPan
                         : t.editor.hud.lockSingleFingerPan,
                   ),
+                  // Tap: pin or unpin. Hold: switch the direction (and
+                  // unpin, so it shows).
                   CanvasGestureLockBtn(
                     lock: panMode != .free,
-                    setLock: (_) => setPanMode(panMode.next),
-                    tooltip: switch (panMode) {
-                      .free => t.editor.hud.lockAxisAlignedPan,
-                      .aligned => t.editor.hud.lockPosition,
-                      .locked => t.editor.hud.unlockPosition,
+                    setLock: (_) => setPositionLock(panMode != .locked),
+                    onLongPress: () {
+                      setAxisAligned(!axisAligned);
+                      setPositionLock(false);
                     },
+                    tooltip:
+                        '${panMode == .locked ? t.editor.hud.unlockPosition : t.editor.hud.lockPosition}\n'
+                        '${axisAligned ? t.editor.hud.holdForAnyDirection : t.editor.hud.holdForAligned}',
                     child: AnimatedSwitcher(
                       duration: _iconDuration,
                       child: panMode == .locked
@@ -167,8 +183,5 @@ enum PanMode {
   aligned,
 
   /// No panning or scrolling; zooming stays around where the pinch started.
-  locked;
-
-  /// The mode the pan button switches to next.
-  PanMode get next => values[(index + 1) % values.length];
+  locked,
 }

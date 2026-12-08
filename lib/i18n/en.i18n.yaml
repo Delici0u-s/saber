@@ -594,6 +594,8 @@ editor:
     lockSingleFingerPan: Disable single-finger panning
     unlockAxisAlignedPan: Unlock panning to horizontal or vertical
     lockAxisAlignedPan: Lock panning to horizontal or vertical
+    holdForAligned: 'Hold: pan only horizontally or vertically'
+    holdForAnyDirection: 'Hold: pan in any direction'
     realSize: Zoom to real size ($paper page width)
   pages: Pages
   untitled: Untitled

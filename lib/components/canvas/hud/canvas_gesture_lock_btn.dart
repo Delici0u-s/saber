@@ -11,6 +11,7 @@ class CanvasGestureLockBtn extends StatelessWidget {
     required this.tooltip,
     this.icon,
     this.child,
+    this.onLongPress,
   }) : assert(icon != null || child != null);
 
   final bool lock;
@@ -19,11 +20,16 @@ class CanvasGestureLockBtn extends StatelessWidget {
   final IconData? icon;
   final Widget? child;
 
+  /// What holding it does, if anything (its tooltip then shows on hover
+  /// only, as holding is taken).
+  final VoidCallback? onLongPress;
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = ColorScheme.of(context);
     return GestureDetector(
       onTap: () => setLock(!lock),
+      onLongPress: onLongPress,
       child: Container(
         decoration: BoxDecoration(
           color: colorScheme.surface.withValues(alpha: 0.5),
@@ -32,6 +38,7 @@ class CanvasGestureLockBtn extends StatelessWidget {
         padding: const .all(5),
         child: Tooltip(
           message: tooltip,
+          triggerMode: onLongPress != null ? .manual : null,
           child:
               child ??
               AnimatedSwitcher(

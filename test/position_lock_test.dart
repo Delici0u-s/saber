@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/components/canvas/hud/canvas_gesture_lock_btn.dart';
 import 'package:saber/components/canvas/hud/canvas_hud.dart';
 import 'package:saber/components/canvas/interactive_canvas.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
@@ -128,12 +129,6 @@ void main() {
     });
   }
 
-  test('the pan button cycles free, aligned, locked', () {
-    expect(PanMode.free.next, PanMode.aligned);
-    expect(PanMode.aligned.next, PanMode.locked);
-    expect(PanMode.locked.next, PanMode.free);
-  });
-
   group('in the editor', () {
     setUp(() async {
       TestWidgetsFlutterBinding.ensureInitialized();
@@ -164,6 +159,62 @@ void main() {
               .first,
         )
         .opacity;
+
+    testWidgets('the pan button: tap pins or unpins, hold switches the '
+        'direction', (tester) async {
+      stows.lastPositionLock.value = false;
+      final aligned = stows.lastAxisAlignedPanLock.value;
+      addTearDown(() => stows.lastAxisAlignedPanLock.value = aligned);
+      stows.lastAxisAlignedPanLock.value = false;
+      await tester.pumpWidget(
+        TranslationProvider(child: MaterialApp(home: Editor())),
+      );
+      final editor = tester.state<EditorState>(find.byType(Editor));
+      addTearDown(editor.cancelAutosaveAndMarkSaved);
+      await tester.pump();
+      CanvasHud hud() => tester.widget<CanvasHud>(find.byType(CanvasHud));
+      // The HUD shows once the view moves; its pan button holds a pin icon
+      // when pinned, a pan icon otherwise.
+      final button = find.descendant(
+        of: find.byType(CanvasHud),
+        matching: find.byType(CanvasGestureLockBtn),
+      );
+      Finder pan() => button.at(2);
+      // (Moving the view shows the buttons.)
+      final controller = controllerOf(
+        tester,
+        find.byType(InteractiveCanvasViewer),
+      );
+      controller.value = controller.value.clone()..translate(1.0);
+      await tester.pump();
+
+      await tester.tap(pan());
+      await tester.pump();
+      expect(hud().panMode, PanMode.locked);
+      await tester.tap(pan());
+      await tester.pump();
+      expect(hud().panMode, PanMode.free);
+
+      // Hold: horizontal or vertical only, and back.
+      await tester.longPress(pan());
+      await tester.pump();
+      expect(hud().panMode, PanMode.aligned);
+      // Pinned, it comes back to that direction when unpinned.
+      await tester.tap(pan());
+      await tester.pump();
+      expect(hud().panMode, PanMode.locked);
+      await tester.tap(pan());
+      await tester.pump();
+      expect(hud().panMode, PanMode.aligned);
+      // Holding while pinned unpins, in the other direction.
+      await tester.tap(pan());
+      await tester.pump();
+      await tester.longPress(pan());
+      await tester.pump();
+      expect(hud().panMode, PanMode.free);
+      expect(stows.lastPositionLock.value, isFalse);
+      await tester.pump(const Duration(seconds: 10));
+    });
 
     for (final size in const [Size(400, 800), Size(1600, 1000)]) {
       testWidgets('with zoom and position locked, trying to move shows the '

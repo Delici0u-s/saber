@@ -61,8 +61,9 @@
 > - **Move handle:** every selection has a handle below it to move it (handy when it's too
 >   small to grab).
 >   ([`cc86af5`](https://github.com/Delici0u-s/saber/commit/cc86af51))
-> - **Position lock:** the third state of the pan-direction button (top left of the canvas: any
->   direction → horizontal/vertical → pinned) stops scrolling and panning; pinching still zooms,
+> - **Position lock:** the pan button (top left of the canvas): tap pins or unpins the view,
+>   hold switches between any direction and horizontal/vertical only. Pinned stops scrolling
+>   and panning; pinching still zooms,
 >   but around where the pinch started, so the page stays put. Trying to move a locked view
 >   shows the buttons, so they can be unlocked again.
 > - **Zooming out** goes down to the minimum also on short notes (e.g. one landscape page,

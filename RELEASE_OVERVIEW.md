@@ -67,6 +67,7 @@ Only these two go in the next release's notes (the rest of this round waits unti
 | Printer setting | Settings → Printer (or the pattern menu): paper, margins, *Shrinks to fit* or *Cuts off*. Exports adjust the pattern so it prints true to size. |
 | What the printer leaves out | With a printer set up, a shaded strip shows on the page where it won't print (on screen only; can be turned off in the printer dialog). Exports print the rest true to size. If something lies in the strip, exporting asks first, with *Show me*. *Fit everything* (in the printer dialog) shrinks the whole page instead, as before. |
 | Screen density | Settings → *Measure…*: match an on-screen ruler to a real one with a slider, or type what you measured. |
+| Page position pin | The pan button (top left of the canvas): tap pins or unpins the view, hold switches between any direction and horizontal/vertical only (and unpins). Unpinning goes back to the direction it had. |
 | Ruler | Opacity 0–100 %; can be pinned to the page (scrolls and zooms with it, and can't be moved or turned by hand until unpinned, its turning ring hidden; not saved). The custom mark spacing has − and + and can be dragged. The small labels between centimetres read .1 to .9. |
 
 ### Speed
@@ -86,9 +87,6 @@ Only these two go in the next release's notes (the rest of this round waits unti
 
 From most to least asked for. Each gets a plan for you to confirm before it's built.
 
-- [ ] **Page position pin from the move icon:** in the small sidebar, tapping the
-      move-direction icon pins or unpins the page position; holding it switches the move
-      direction.
 - [ ] **Shapes (13):** filling shapes (E), then better shape recognition: corners, ellipses,
       arrows (B).
 - [ ] **More tools (11):** research what other apps offer (fill, eyedropper, compass, angle

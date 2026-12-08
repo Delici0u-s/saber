@@ -800,11 +800,14 @@ class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
               stows.lastSingleFingerPanLock.value = singleFingerPanLock;
             }),
             panMode: panMode,
-            setPanMode: (PanMode mode) => setState(() {
-              positionLock = mode == .locked;
-              axisAlignedPanLock = mode == .aligned;
-              stows.lastPositionLock.value = positionLock;
-              stows.lastAxisAlignedPanLock.value = axisAlignedPanLock;
+            axisAligned: axisAlignedPanLock,
+            setPositionLock: (lock) => setState(() {
+              positionLock = lock;
+              stows.lastPositionLock.value = lock;
+            }),
+            setAxisAligned: (aligned) => setState(() {
+              axisAlignedPanLock = aligned;
+              stows.lastAxisAlignedPanLock.value = aligned;
             }),
             wake: _hudWake,
           ),

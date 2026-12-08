@@ -1934,6 +1934,12 @@ class Translations$editor$hud$en {
 	/// en: 'Lock panning to horizontal or vertical'
 	String get lockAxisAlignedPan => 'Lock panning to horizontal or vertical';
 
+	/// en: 'Hold: pan only horizontally or vertically'
+	String get holdForAligned => 'Hold: pan only horizontally or vertically';
+
+	/// en: 'Hold: pan in any direction'
+	String get holdForAnyDirection => 'Hold: pan in any direction';
+
 	/// en: 'Zoom to real size ($paper page width)'
 	String realSize({required Object paper}) => 'Zoom to real size (${paper} page width)';
 }
