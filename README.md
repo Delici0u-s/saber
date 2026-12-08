@@ -42,7 +42,10 @@
 > - **Crop images:** *Crop* in an image's long-press menu (pictures only). Crops the pixels, so the result
 >   looks the same in other Saber versions; undo restores the original. ([`256e423`](https://github.com/Delici0u-s/saber/commit/256e423e))
 > - **Hold to shape:** hold any pen still at the end of a stroke (setting *Hold to shape*, default 1s)
->   to turn it into a line, rectangle, circle, triangle or star (editable, see below). ([`8c142f2`](https://github.com/Delici0u-s/saber/commit/8c142f25))
+>   to turn it into a shape (editable, see below); keep the pen down to stretch and turn it. Shapes are
+>   read from the stroke's corners: any polygon (3–12 corners), stars, ellipses, lines, connected lines,
+>   arrows and double arrows; *Tidy shapes* snaps angles and makes nearly regular shapes, squares and
+>   circles exact. The shape pen is now *Auto* in *Insert → Shapes*. ([`8c142f2`](https://github.com/Delici0u-s/saber/commit/8c142f25))
 > - **Line styles:** solid, dashed, dotted or dash-dot strokes, picked in the pen and pencil tabs (each
 >   pen remembers its own), also kept by hold to shape. Other Saber versions draw these strokes
 >   solid. ([`6005f64`](https://github.com/Delici0u-s/saber/commit/6005f64a), [`8a432da`](https://github.com/Delici0u-s/saber/commit/8a432dab))

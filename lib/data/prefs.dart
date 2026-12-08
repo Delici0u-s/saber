@@ -203,6 +203,9 @@ class Stows {
     1000,
     volatile: !_isOnMainIsolate,
   );
+
+  /// Whether recognised shapes are tidied (see `ShapeRecognizer.recognize`).
+  final tidyShapes = PlainStow('tidyShapes', true, volatile: !_isOnMainIsolate);
   final shapeRecognitionDelay = PlainStow(
     'shapeRecognitionDelay',
     500,
@@ -451,12 +454,6 @@ class Stows {
         Pen.pencilOptions,
         fromJson: _strokeOptionsFromJson,
         volatile: !_isOnMainIsolate,
-      ),
-      lastShapePenOptions = PlainStow.json(
-        'lastShapePenProperties',
-        Pen.shapePenOptions,
-        fromJson: _strokeOptionsFromJson,
-        volatile: !_isOnMainIsolate,
       );
 
   /// [LineStyle.name] of the last style used with each pen.
@@ -526,11 +523,6 @@ class Stows {
       ),
       lastPencilColor = PlainStow(
         'lastPencilColor',
-        Colors.black.toARGB32(),
-        volatile: !_isOnMainIsolate,
-      ),
-      lastShapePenColor = PlainStow(
-        'lastShapePenColor',
         Colors.black.toARGB32(),
         volatile: !_isOnMainIsolate,
       );

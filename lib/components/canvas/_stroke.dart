@@ -8,9 +8,11 @@ import 'package:one_dollar_unistroke_recognizer/one_dollar_unistroke_recognizer.
 import 'package:perfect_freehand/perfect_freehand.dart';
 import 'package:saber/components/canvas/_circle_stroke.dart';
 import 'package:saber/components/canvas/_rectangle_stroke.dart';
+import 'package:saber/components/canvas/shape_recognizer.dart';
 import 'package:saber/components/canvas/stroke_shape.dart';
 import 'package:saber/data/extensions/list_extensions.dart';
 import 'package:saber/data/extensions/point_extensions.dart';
+import 'package:saber/data/prefs.dart';
 import 'package:saber/data/tools/line_style.dart';
 import 'package:sbn/has_size.dart';
 import 'package:sbn/tool_id.dart';
@@ -594,10 +596,13 @@ class Stroke {
     return points.isEmpty ? 0 : points.map((point) => point.y).reduce(max);
   }
 
-  RecognizedUnistroke? detectShape() {
-    if (points.length < 3) return null;
-    return recognizeUnistroke(points);
-  }
+  /// The shape this stroke was drawn as (see [ShapeRecognizer]), tidied if
+  /// [Stows.tidyShapes], or null if it isn't one.
+  StrokeShape? detectShape() => ShapeRecognizer.recognize(
+    points,
+    strokeSize: options.size,
+    tidy: stows.tidyShapes.value,
+  );
 
   /// Uses the one_dollar_unistroke_recognizer package
   /// only to recognize straight lines.

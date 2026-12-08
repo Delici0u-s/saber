@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:one_dollar_unistroke_recognizer/one_dollar_unistroke_recognizer.dart';
 import 'package:perfect_freehand/perfect_freehand.dart';
 import 'package:saber/components/canvas/_stroke.dart';
 import 'package:saber/components/canvas/stroke_shape.dart';
@@ -127,7 +126,11 @@ class Pen extends Tool {
   /// The shape recognized in [currentStroke], previewed while drawing and
   /// applied when the stroke ends. Set by the shape pen, or by holding any
   /// other pen still for [Stows.holdToShapeDelay] ("hold to shape").
-  static RecognizedUnistroke? detectedShape;
+  static StrokeShape? detectedShape;
+
+  /// The shape recognized by holding still, and where the pen was held:
+  /// moving on before lifting the pen adjusts it (see [_adjustHeldShape]).
+  static (StrokeShape, Offset)? _heldShape;
 
   /// Called when [detectedShape] changes while the pen isn't moving,
   /// so the preview can be redrawn.
@@ -179,6 +182,7 @@ class Pen extends Tool {
   /// width of where it's held. Moving again cancels a recognized shape.
   void _watchForHold(Offset position) {
     if (heldStill) return;
+    if (_heldShape != null) return _adjustHeldShape(position);
 
     final holdPosition = _holdPosition;
     if (holdPosition != null &&
@@ -199,8 +203,9 @@ class Pen extends Tool {
           stows.holdToShapeDelay.value >= 0 &&
           !_isScribbling(stroke)) {
         final shape = stroke.detectShape();
-        if (shape?.name != null) {
+        if (shape != null) {
           detectedShape = shape;
+          _heldShape = (shape, position);
           onDetectedShapeChanged?.call();
           return;
         }
@@ -214,6 +219,32 @@ class Pen extends Tool {
     _holdTimer?.cancel();
     _holdTimer = null;
     _holdPosition = null;
+    _heldShape = null;
+  }
+
+  /// Stretches and turns the shape recognized by holding still so the point
+  /// where the pen was held follows it to [position], around the shape's
+  /// anchor furthest from there (like dragging a corner).
+  static void _adjustHeldShape(Offset position) {
+    final (shape, heldAt) = _heldShape!;
+    final pivot = shape.anchors.reduce(
+      (a, b) => (a - heldAt).distance >= (b - heldAt).distance ? a : b,
+    );
+    final from = heldAt - pivot, to = position - pivot;
+    final lengthSquared = from.dx * from.dx + from.dy * from.dy;
+    if (lengthSquared == 0) return;
+    // Multiplying by to / from, as complex numbers.
+    final real = (to.dx * from.dx + to.dy * from.dy) / lengthSquared;
+    final imaginary = (to.dy * from.dx - to.dx * from.dy) / lengthSquared;
+    detectedShape = shape.map((point) {
+      final d = point - pivot;
+      return pivot +
+          Offset(
+            d.dx * real - d.dy * imaginary,
+            d.dx * imaginary + d.dy * real,
+          );
+    });
+    onDetectedShapeChanged?.call();
   }
 
   void onDragStart(
@@ -239,7 +270,8 @@ class Pen extends Tool {
   }
 
   void onDragUpdate(Offset position, double? pressure) {
-    currentStroke?.addPoint(position, pressure);
+    // A shape held into shape follows the pen instead of the ink.
+    if (_heldShape == null) currentStroke?.addPoint(position, pressure);
     _watchForHold(position);
   }
 
@@ -261,47 +293,9 @@ class Pen extends Tool {
   /// Replaces [rawStroke] with the recognized [shape] (one that can be
   /// edited as a shape, see [StrokeShape]), keeping the stroke's color,
   /// options, tool and line style.
-  static Stroke toShape(Stroke rawStroke, RecognizedUnistroke shape) {
-    switch (shape.name) {
-      case null:
-        log.info('Detected unknown shape');
-        return rawStroke;
-      case DefaultUnistrokeNames.line:
-        log.info('Detected line');
-        return rawStroke..convertToLine();
-      case DefaultUnistrokeNames.rectangle:
-        final rect = shape.convertToRect();
-        log.info('Detected rectangle: $rect');
-        return shapeStroke(
-          rawStroke,
-          PathShape.polygon([
-            rect.topLeft,
-            rect.topRight,
-            rect.bottomRight,
-            rect.bottomLeft,
-          ]),
-        );
-      case DefaultUnistrokeNames.circle:
-        final (center, radius) = shape.convertToCircle();
-        log.info('Detected circle: c=$center, r=$radius');
-        return shapeStroke(
-          rawStroke,
-          EllipseShape(
-            center: center,
-            u: Offset(radius, 0),
-            v: Offset(0, radius),
-          ),
-        );
-      case DefaultUnistrokeNames.triangle:
-      case DefaultUnistrokeNames.star:
-        final polygon = [...shape.convertToCanonicalPolygon()];
-        log.info('Detected ${shape.name}');
-        // Without the last corner if it's the first again.
-        if (polygon.length > 1 && polygon.first == polygon.last) {
-          polygon.removeLast();
-        }
-        return shapeStroke(rawStroke, PathShape.polygon(polygon));
-    }
+  static Stroke toShape(Stroke rawStroke, StrokeShape shape) {
+    log.info('Detected ${shape.runtimeType}');
+    return shapeStroke(rawStroke, shape);
   }
 
   /// Whether [restyle] makes strokes look drawn with this pen. Not with
@@ -346,8 +340,6 @@ class Pen extends Tool {
 
   static StrokeOptions get fountainPenOptions => defaultOptions.copyWith();
   static StrokeOptions get ballpointPenOptions => defaultOptions.copyWith();
-  static StrokeOptions get shapePenOptions =>
-      defaultOptions.copyWith(smoothing: 0, streamline: 0);
   static StrokeOptions get highlighterOptions =>
       defaultOptions.copyWith(size: 50);
   static StrokeOptions get pencilOptions => defaultOptions.copyWith(

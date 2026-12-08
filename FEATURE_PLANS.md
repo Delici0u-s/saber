@@ -566,6 +566,23 @@ polygons, no ellipses, and no arrows.
 **Also (your request from 13c):** the shape pen moves out of the pen tab into the *Shapes* row,
 as its first entry, *Auto* (draw roughly and it's recognised).
 
+**Built (2026-12-08): B and Auto.** `components/canvas/shape_recognizer.dart` (all thresholds
+named there). Differences from the plan:
+- Corners: ShortStraw finds candidates; close ones are judged together (a corner cut off at the
+  stroke's join is one corner), and each is kept only where the line turns at least 25° and does
+  so all at once (at least 3/4 of the turn across twice the distance), so curves and waves have
+  none. An ellipse is rejected when the loop has a point sharper than 60° (a teardrop stays ink).
+- Arrows: a few short pieces after the shaft's end (at most 3, within 0.4 of the shaft), the
+  first turning back over 100°, so both one-hook heads and V heads drawn in one go count.
+- Keep the pen down: the point held follows the pen and the shape's anchor furthest from it
+  stays put (stretching and turning together); the ink stops growing meanwhile.
+- *Auto* is a mode of the shapes tool (`ShapePlacer.auto`), using the last pen's colour and
+  size like the other shapes; `ShapePen` and its own colour/size settings are gone. A saved last
+  tool of the shape pen opens the fountain pen.
+- Tests: `test/shape_recognizer_test.dart` (every sample at 3 sizes, 3 turns, 3 wobbles; non-shapes:
+  arc, wave, teardrop, scribble, tiny), `hold_to_shape_test.dart` (adjusting), `shape_placer_test.dart`
+  (Auto through the editor).
+
 ## 14. Later: smaller requests (your list, 2026-10-21, plan each first)
 
 - **Performance:** it only slows down on really long notes with a lot on them; find out what

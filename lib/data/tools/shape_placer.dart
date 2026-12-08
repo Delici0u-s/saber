@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/services.dart';
@@ -145,8 +146,9 @@ enum ShapeSample {
   static const _snapAngle = pi / 12;
 }
 
-/// Places a [ShapeSample] by dragging it out, with the colour, size, line
-/// style and opacity of the pen used last ([Pen.currentPen]).
+/// Places a [ShapeSample] by dragging it out, or in [auto] recognises the
+/// shape drawn roughly (see [Stroke.detectShape]), with the colour, size,
+/// line style and opacity of the pen used last ([Pen.currentPen]).
 class ShapePlacer extends Pen {
   @override
   bool get restylesStrokes => false;
@@ -170,9 +172,29 @@ class ShapePlacer extends Pen {
 
   static const shapesIcon = Icons.category_outlined;
 
-  /// The shape placed.
+  /// The shape placed, unless [auto].
   ShapeSample get sample => .fromJson(stows.lastShapeSample.value);
   set sample(ShapeSample sample) => stows.lastShapeSample.value = sample.name;
+
+  /// Whether shapes are drawn roughly and recognised (the row's *Auto*)
+  /// instead of dragged out.
+  bool get auto => stows.lastShapeSample.value == _autoName;
+  void chooseAuto() => stows.lastShapeSample.value = _autoName;
+
+  /// [auto]'s name where [sample]'s is saved.
+  static const _autoName = 'auto';
+
+  /// How long the pen moves before the shape drawn so far is recognised and
+  /// previewed in [auto], or null if it's only recognised when lifted
+  /// ([Stows.shapeRecognitionDelay]).
+  static Duration? get previewDelay {
+    final ms = stows.shapeRecognitionDelay.value;
+    return ms < 0 ? null : Duration(milliseconds: ms);
+  }
+
+  static Timer? _previewTimer;
+
+  void _detectShape() => Pen.detectedShape = Pen.currentStroke?.detectShape();
 
   /// How many corners a polygon or star gets.
   int get corners => stows.lastShapeCorners.value.clamp(
@@ -223,13 +245,21 @@ class ShapePlacer extends Pen {
     int pageIndex,
     double? pressure,
   ) {
-    _start = position;
+    _start = auto ? null : position;
     super.onDragStart(position, page, pageIndex, pressure);
   }
 
   /// Reshapes the stroke in place: the canvas draws the one it was given.
   @override
   void onDragUpdate(Offset position, double? pressure) {
+    if (auto) {
+      super.onDragUpdate(position, pressure);
+      final delay = previewDelay;
+      if (delay != null && !(_previewTimer?.isActive ?? false)) {
+        _previewTimer = Timer(delay, _detectShape);
+      }
+      return;
+    }
     final start = _start;
     final stroke = Pen.currentStroke;
     if (start == null || stroke == null) return;
@@ -248,9 +278,16 @@ class ShapePlacer extends Pen {
     );
   }
 
-  /// The placed shape, or null if it was too small to see (e.g. a tap).
+  /// The placed shape, or null if it was too small to see (e.g. a tap). In
+  /// [auto], the shape recognised, or the stroke as drawn.
   @override
   Stroke? onDragEnd() {
+    if (auto) {
+      _previewTimer?.cancel();
+      _previewTimer = null;
+      _detectShape();
+      return super.onDragEnd();
+    }
     _start = null;
     final stroke = Pen.currentStroke;
     Pen.currentStroke = null;

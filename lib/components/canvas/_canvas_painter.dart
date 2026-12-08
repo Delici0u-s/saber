@@ -2,9 +2,7 @@ import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
-import 'package:one_dollar_unistroke_recognizer/one_dollar_unistroke_recognizer.dart';
 import 'package:path_drawing/path_drawing.dart';
-import 'package:perfect_freehand/perfect_freehand.dart';
 import 'package:saber/components/canvas/_circle_stroke.dart';
 import 'package:saber/components/canvas/_rectangle_stroke.dart';
 import 'package:saber/components/canvas/_stroke.dart';
@@ -320,43 +318,14 @@ class CanvasPainter extends CustomPainter {
       ..color = Color.lerp(color, primaryColor, 0.5)!.withValues(alpha: 0.7)
       ..style = .stroke
       ..strokeWidth = size
-      ..strokeCap = .round;
+      ..strokeCap = .round
+      ..strokeJoin = .round;
     // In the stroke's line style, like the shape it becomes.
     final pattern = currentStroke?.linePattern ?? const <double>[];
-    void drawPath(Path path) =>
-        canvas.drawPath(_inPattern(path, pattern), shapePaint);
-
-    switch (shape.name) {
-      case null:
-        break;
-      case DefaultUnistrokeNames.line:
-        var (firstPoint, lastPoint) = shape.convertToLine();
-        (firstPoint, lastPoint) = Stroke.snapLine(
-          firstPoint is PointVector
-              ? firstPoint
-              : PointVector.fromOffset(offset: firstPoint),
-          lastPoint is PointVector
-              ? lastPoint
-              : PointVector.fromOffset(offset: lastPoint),
-        );
-        drawPath(
-          Path()
-            ..moveTo(firstPoint.dx, firstPoint.dy)
-            ..lineTo(lastPoint.dx, lastPoint.dy),
-        );
-      case DefaultUnistrokeNames.rectangle:
-        final rect = shape.convertToRect();
-        drawPath(Path()..addRect(rect));
-      case DefaultUnistrokeNames.circle:
-        final (center, radius) = shape.convertToCircle();
-        drawPath(
-          Path()..addOval(Rect.fromCircle(center: center, radius: radius)),
-        );
-      case DefaultUnistrokeNames.triangle:
-      case DefaultUnistrokeNames.star:
-        final polygon = shape.convertToCanonicalPolygon();
-        drawPath(Path()..addPolygon(polygon, true));
-    }
+    canvas.drawPath(
+      _inPattern(Path()..addPolygon(shape.outline(size), false), pattern),
+      shapePaint,
+    );
   }
 
   /// The parts of [path] that [pattern] draws (see [LineStyle.pattern], in

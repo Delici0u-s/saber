@@ -135,5 +135,24 @@ void main() {
     state.undo();
     await tester.pump();
     expect(page.strokes, hasLength(1));
+
+    // Auto: drawn roughly, recognised on lifting the pen.
+    await tester.tap(find.byTooltip(t.editor.shapes.auto));
+    await tester.pumpAndSettle();
+    expect(ShapePlacer.currentPlacer.auto, isTrue);
+    const corners = [Offset(200, 500), Offset(500, 500), Offset(350, 250)];
+    final gesture = await tester.startGesture(onScreen(corners.first));
+    for (var i = 0; i < corners.length; i++) {
+      final from = corners[i], to = corners[(i + 1) % corners.length];
+      for (var t = 1; t <= 20; t++) {
+        await gesture.moveTo(onScreen(Offset.lerp(from, to, t / 20)!));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+    }
+    await gesture.up();
+    await tester.pumpAndSettle();
+    final triangle = page.strokes.last.shape! as PathShape;
+    expect(triangle.closed, isTrue);
+    expect(triangle.points, hasLength(3));
   });
 }

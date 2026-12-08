@@ -787,6 +787,9 @@ class Translations$settings$prefLabels$en {
 	/// en: 'Hold to shape'
 	String get holdToShape => 'Hold to shape';
 
+	/// en: 'Tidy shapes'
+	String get tidyShapes => 'Tidy shapes';
+
 	/// en: 'Auto straighten lines'
 	String get autoStraightenLines => 'Auto straighten lines';
 
@@ -864,8 +867,11 @@ class Translations$settings$prefDescriptions$en {
 	/// en: 'How often to update the shape preview'
 	String get shapeRecognitionDelay => 'How often to update the shape preview';
 
-	/// en: 'Hold any pen still at the end of a stroke to turn it into a shape'
-	String get holdToShape => 'Hold any pen still at the end of a stroke to turn it into a shape';
+	/// en: 'Hold any pen still at the end of a stroke to turn it into a shape. Keep the pen down to adjust the shape'
+	String get holdToShape => 'Hold any pen still at the end of a stroke to turn it into a shape. Keep the pen down to adjust the shape';
+
+	/// en: 'Recognised shapes snap to neat angles, and nearly regular shapes, squares and circles become exact'
+	String get tidyShapes => 'Recognised shapes snap to neat angles, and nearly regular shapes, squares and circles become exact';
 
 	/// en: 'Straightens long lines without having to use the shape pen'
 	String get autoStraightenLines => 'Straightens long lines without having to use the shape pen';
@@ -1731,6 +1737,9 @@ class Translations$editor$shapes$en {
 
 	/// en: 'Delete point'
 	String get deletePoint => 'Delete point';
+
+	/// en: 'Auto (draw roughly)'
+	String get auto => 'Auto (draw roughly)';
 
 	/// en: 'Line'
 	String get line => 'Line';

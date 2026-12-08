@@ -9,8 +9,8 @@ import 'package:saber/data/tools/pen.dart';
 import 'package:saber/data/tools/shape_placer.dart';
 import 'package:saber/i18n/strings.g.dart';
 
-/// The options of [ShapePlacer]: which shape (each shown as itself), how
-/// many corners a polygon or star has, and the size, line style and
+/// The options of [ShapePlacer]: *Auto* (drawn roughly and recognised) or
+/// which shape (each shown as itself), how many corners a polygon or star has, and the size, line style and
 /// opacity of the pen it draws with.
 class ShapesBar extends StatefulWidget {
   const new({super.key});
@@ -27,11 +27,21 @@ class _ShapesBarState extends State<ShapesBar> {
     final axis = stows.editorToolbarAlignment.value.axis.opposite;
     // The pen's own, so its settings are saved with it.
     final pen = Pen.currentPen;
-    final sample = _placer.sample;
+    final auto = _placer.auto;
+    final sample = auto ? null : _placer.sample;
     return Flex(
       direction: axis,
       mainAxisAlignment: .center,
       children: [
+        ToolModeButton(
+          selected: auto,
+          tooltip: t.editor.shapes.auto,
+          onPressed: () => setState(_placer.chooseAuto),
+          icon: Icon(
+            Icons.auto_fix_high,
+            color: ToolModeButton.iconColor(context, selected: auto),
+          ),
+        ),
         for (final option in ShapeSample.values)
           ToolModeButton(
             selected: option == sample,
@@ -46,7 +56,7 @@ class _ShapesBarState extends State<ShapesBar> {
               ),
             ),
           ),
-        if (sample.hasCorners) ...[
+        if (sample?.hasCorners ?? false) ...[
           const SizedBox.square(dimension: 8),
           _CornersPicker(
             axis: axis,

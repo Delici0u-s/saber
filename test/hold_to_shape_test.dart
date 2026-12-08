@@ -9,7 +9,7 @@ import 'package:saber/data/flavor_config.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/data/tools/line_style.dart';
 import 'package:saber/data/tools/pen.dart';
-import 'package:saber/data/tools/shape_pen.dart';
+import 'package:saber/data/tools/shape_placer.dart';
 
 /// Points around a circle, ending where it started.
 List<Offset> _circle({int steps = 64}) => [
@@ -100,19 +100,47 @@ void main() {
       expect(stroke?.shape, isA<EllipseShape>());
     });
 
-    test('moving on after a shape was recognized cancels it', () {
+    test('moving on after a shape was recognized adjusts it', () {
       final pen = Pen.fountainPen();
+      // Held at the circle's right; its left stays put.
+      final heldAt = _circle().last;
       final stroke = draw(
         pen,
         _circle(),
         afterDrawing: (async) {
           async.elapse(delay * 2);
-          expect(Pen.detectedShape, isNotNull);
-          pen.onDragUpdate(_circle().last + const Offset(300, 300), null);
-          expect(Pen.detectedShape, isNull);
+          expect(Pen.detectedShape, isA<EllipseShape>());
+          final inkLength = Pen.currentStroke!.points.length;
+          pen.onDragUpdate(heldAt + const Offset(200, 0), null);
+          expect(
+            Pen.currentStroke!.points.length,
+            inkLength,
+            reason: 'the shape follows the pen, not the ink',
+          );
         },
       );
-      expect(stroke?.shape, isNull);
+      final ellipse = stroke!.shape! as EllipseShape;
+      expect(ellipse.u.distance, closeTo(300, 10));
+      expect(ellipse.v.distance, closeTo(300, 10));
+      expect(ellipse.center.dx, closeTo(600, 10));
+      expect(ellipse.center.dy, closeTo(500, 10));
+    });
+
+    test('moving on turns the shape with the pen', () {
+      final pen = Pen.fountainPen();
+      const start = Offset(100, 100), end = Offset(400, 100);
+      final stroke = draw(
+        pen,
+        [for (var i = 0; i <= 30; i++) Offset.lerp(start, end, i / 30)!],
+        afterDrawing: (async) {
+          async.elapse(delay * 2);
+          expect(Pen.detectedShape, isA<PathShape>());
+          pen.onDragUpdate(const Offset(100, 400), null);
+        },
+      );
+      final [from, to] = stroke!.shape!.anchors;
+      expect(from, start);
+      expect((to - const Offset(100, 400)).distance, lessThan(1e-6));
     });
 
     test('does nothing when disabled', () {
@@ -126,9 +154,13 @@ void main() {
     });
   });
 
-  test('the shape pen still turns a circle into a shape on release', () {
+  test("the shapes' Auto turns a circle into a shape on release", () {
     stows.holdToShapeDelay.value = -1;
-    final stroke = draw(ShapePen(), _circle(), afterDrawing: (_) {});
+    final placer = ShapePlacer.currentPlacer;
+    final sample = placer.sample;
+    addTearDown(() => placer.sample = sample);
+    placer.chooseAuto();
+    final stroke = draw(placer, _circle(), afterDrawing: (_) {});
     expect(stroke?.shape, isA<EllipseShape>());
   });
 }

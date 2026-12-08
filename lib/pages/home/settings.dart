@@ -38,7 +38,6 @@ import 'package:saber/data/prefs.dart';
 import 'package:saber/data/routes.dart';
 import 'package:saber/data/sentry/sentry_init.dart';
 import 'package:saber/data/tools/double_tap_to_erase.dart';
-import 'package:saber/data/tools/shape_pen.dart';
 import 'package:saber/i18n/strings.g.dart';
 import 'package:stow/stow.dart';
 
@@ -678,9 +677,6 @@ class _SettingsPageState extends State<SettingsPage> {
                       Text(t.settings.shapeRecognitionDisabled),
                     ),
                   ],
-                  afterChange: (ms) {
-                    ShapePen.debounceDuration = ShapePen.getDebounceFromPref();
-                  },
                 ),
                 SettingsSelection(
                   title: t.settings.prefLabels.holdToShape,
@@ -696,6 +692,12 @@ class _SettingsPageState extends State<SettingsPage> {
                       Text(t.settings.holdToShapeDisabled),
                     ),
                   ],
+                ),
+                SettingsSwitch(
+                  title: t.settings.prefLabels.tidyShapes,
+                  subtitle: t.settings.prefDescriptions.tidyShapes,
+                  icon: Icons.auto_fix_high,
+                  pref: stows.tidyShapes,
                 ),
                 // Hold to shape replaces auto straightening while it's on.
                 ListenableBuilder(

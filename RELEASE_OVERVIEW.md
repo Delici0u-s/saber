@@ -26,7 +26,9 @@ Only these two go in the next release's notes (the rest of this round waits unti
 |---|---|
 | Ink stays on the page | Strokes that run past the page's edge are cut off there. The part off the page is kept but not shown. |
 | Dotted and dashed lines | A *Gap* stepper in the pen options, ×0.5 to ×10, kept per pen and saved per stroke. |
-| Hold to shape | 0.25 s is one of the choices. |
+| Hold to shape | 0.25 s is one of the choices. Keep the pen down after the shape forms to stretch and turn it (the point where you held follows the pen, the far side stays put). |
+| Shape recognition | Read from the stroke's own corners: any polygon with 3–12 corners (also rotated rectangles, stars and pentagrams), ellipses, lines, connected lines, arrows (a short hook back at one end, or both sides of a head) and double arrows. Curves and other strokes that aren't a shape stay ink. Settings → *Tidy shapes* (on by default) snaps angles to 15° steps and makes nearly regular polygons, squares and circles exact. |
+| Shape pen → *Auto* | The shape pen is gone from the pen tab; it's *Auto* (first in *Insert → Shapes*): draw roughly, it's recognised as you draw and on lifting, with the pen's colour, size, line style and opacity like the other shapes. Notes last left with the shape pen open with the fountain pen. |
 | Hovering shows the pen's size | Outline under a hovering pen, gone after 0.75 s. |
 | Scribble to erase | Strokes about to be erased fade while you scribble; holding still keeps the scribble. |
 
@@ -87,8 +89,7 @@ Only these two go in the next release's notes (the rest of this round waits unti
 
 From most to least asked for. Each gets a plan for you to confirm before it's built.
 
-- [ ] **Shapes (13):** filling shapes (E), then better shape recognition: corners, ellipses,
-      arrows (B).
+- [ ] **Fill tool (13 E):** tap inside a closed shape to fill it (plan confirmed, next).
 - [ ] **More tools (11):** research what other apps offer (fill, eyedropper, compass, angle
       measuring, snapping to a grid, mirror drawing, sticky notes, tables, smoothing ink,
       handwriting to text) and pick from it.

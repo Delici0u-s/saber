@@ -136,6 +136,7 @@ settings:
     syncPullInterval: Check for changes
     shapeRecognitionDelay: Shape recognition delay
     holdToShape: Hold to shape
+    tidyShapes: Tidy shapes
     autoStraightenLines: Auto straighten lines
     customDataDir: Custom Saber folder
     sentry: Error reporting
@@ -163,7 +164,8 @@ settings:
     rulerSnapDistance: How close to the ruler a stroke has to start to be drawn along it
     syncPullInterval: How often to check the server for changes while Saber is open (it always checks when opened)
     shapeRecognitionDelay: How often to update the shape preview
-    holdToShape: Hold any pen still at the end of a stroke to turn it into a shape
+    holdToShape: Hold any pen still at the end of a stroke to turn it into a shape. Keep the pen down to adjust the shape
+    tidyShapes: Recognised shapes snap to neat angles, and nearly regular shapes, squares and circles become exact
     autoStraightenLines: Straightens long lines without having to use the shape pen
     shouldAlwaysAlertForUpdates: Tell me about updates as soon as they're available
     sentry:
@@ -475,6 +477,7 @@ editor:
     corner: Corner
     smooth: Smooth
     deletePoint: Delete point
+    auto: Auto (draw roughly)
     line: Line
     arrow: Arrow
     doubleArrow: Double arrow

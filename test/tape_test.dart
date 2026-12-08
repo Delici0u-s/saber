@@ -56,7 +56,7 @@ void main() {
         tape.onDragUpdate(point, null);
       }
       async.elapse(Duration(milliseconds: stows.holdToShapeDelay.value * 2));
-      expect(Pen.detectedShape?.name, isNotNull, reason: 'held into a shape');
+      expect(Pen.detectedShape, isNotNull, reason: 'held into a shape');
       final stroke = tape.onDragEnd()!;
       expect(stroke.isTape, isTrue);
       // Recognised: a perfect circle, not the points drawn.

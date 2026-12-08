@@ -66,7 +66,6 @@ import 'package:saber/data/tools/scribble_erase.dart';
 import 'package:saber/data/tools/select.dart';
 import 'package:saber/data/tools/select_box.dart';
 import 'package:saber/data/tools/select_lasso.dart';
-import 'package:saber/data/tools/shape_pen.dart';
 import 'package:saber/data/tools/shape_placer.dart';
 import 'package:saber/data/tools/tape.dart';
 import 'package:saber/i18n/strings.g.dart';
@@ -243,19 +242,15 @@ class EditorState extends State<Editor> {
 
   late Tool _currentTool = () {
     switch (stows.lastTool.value) {
-      case .fountainPen:
-        if (Pen.currentPen.toolId != stows.lastTool.value) {
+      // The shape pen is now the shapes' Auto, which notes don't open with.
+      case .fountainPen || .shapePen:
+        if (Pen.currentPen.toolId != .fountainPen) {
           Pen.currentPen = Pen.fountainPen();
         }
         return Pen.currentPen;
       case .ballpointPen:
         if (Pen.currentPen.toolId != stows.lastTool.value) {
           Pen.currentPen = Pen.ballpointPen();
-        }
-        return Pen.currentPen;
-      case .shapePen:
-        if (Pen.currentPen.toolId != stows.lastTool.value) {
-          Pen.currentPen = ShapePen();
         }
         return Pen.currentPen;
       case .highlighter:
@@ -2384,7 +2379,7 @@ class EditorState extends State<Editor> {
         // so a stroke isn't straightened before the hold delay.
         if (stows.autoStraightenLines.value &&
             stows.holdToShapeDelay.value < 0 &&
-            currentTool is! ShapePen &&
+            currentTool is! ShapePlacer &&
             newStroke.shape == null &&
             newStroke.isStraightLine()) {
           newStroke.convertToLine();
@@ -4376,7 +4371,6 @@ class EditorState extends State<Editor> {
     stows.lastBallpointPenOptions.notifyListeners();
     stows.lastHighlighterOptions.notifyListeners();
     stows.lastPencilOptions.notifyListeners();
-    stows.lastShapePenOptions.notifyListeners();
 
     super.dispose();
   }
