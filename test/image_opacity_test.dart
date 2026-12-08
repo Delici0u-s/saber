@@ -105,6 +105,11 @@ void main() {
       matching: find.byType(Slider),
     );
     expect(slider, findsOneWidget);
+    // Across (nearly) its whole cell.
+    final cell = tester.getRect(
+      find.ancestor(of: slider, matching: find.byType(InkWell)).first,
+    );
+    expect(tester.getRect(slider).width, greaterThan(cell.width * 0.9));
     // From full (the thumb at the right end) a quarter of the way down.
     final track = tester.getRect(slider);
     await tester.dragFrom(

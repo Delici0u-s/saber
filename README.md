@@ -109,7 +109,7 @@
 >   files, pixels only for pencil and typed text; *PDF quality* in Settings (Smallest / Small /
 >   Best) and *PDF+* in the export bar for one export's own values.
 > - **Finer ruler marks when zoomed in:** half and tenth millimetres (1/32 and 1/64 inch), and
->   small mm labels between the cm labels.
+>   small labels (.1 to .9) between the cm labels.
 > - **Restyle selected strokes from the pen tabs:** with strokes selected, tap the pen, pencil or
 >   highlighter tab to make them that kind; its size, line style and opacity apply to them too.
 > - **The colour bar doesn't linger:** closing a tool's options closes it too, and so does

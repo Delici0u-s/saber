@@ -63,11 +63,25 @@ void main() {
     await tester.pump();
     expect(ruler.centerIn(size), onPage + const Offset(10, -30));
 
+    // Dragged or turned by hand while pinned: nothing moves.
+    final pinnedAt = ruler.centerIn(size);
+    final angle = ruler.angle;
+    await tester.dragFrom(pinnedAt, const Offset(60, 40));
+    await tester.pump();
+    expect(ruler.centerIn(size), pinnedAt);
+    expect(ruler.angle, angle);
+
     // Unpinned: left where it is on screen, and stays there.
     ruler.pinned = false;
     expect(ruler.centerIn(size), onPage + const Offset(10, -30));
     view.value = Matrix4.identity();
     await tester.pump();
     expect(ruler.centerIn(size), onPage + const Offset(10, -30));
+
+    // Unpinned, a drag moves it again.
+    final before = ruler.centerIn(size);
+    await tester.dragFrom(before, const Offset(60, 40));
+    await tester.pump();
+    expect(ruler.centerIn(size), isNot(before));
   });
 }

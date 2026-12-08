@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 
 /// A field for a decimal number (a comma works as the decimal point too),
@@ -256,8 +254,12 @@ class NumberStepping {
   /// How far a drag goes for a step, in logical pixels.
   static const dragPerStep = 12.0;
 
-  double clamp(double value) =>
-      math.min(math.max(value, min ?? value), max ?? value);
+  /// [value] within [min] and [max] (either may be missing).
+  double clamp(double value) {
+    if (min case final min? when value < min) return min;
+    if (max case final max? when value > max) return max;
+    return value;
+  }
 
   /// [value] moved by [steps], onto a whole number of steps.
   double stepped(int steps) => clamp(((value / step).round() + steps) * step);

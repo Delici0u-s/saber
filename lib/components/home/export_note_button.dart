@@ -5,8 +5,10 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_speed_dial/flutter_speed_dial.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/theming/adaptive_circular_progress_indicator.dart';
+import 'package:saber/components/toolbar/pdf_quality_dialog.dart';
 import 'package:saber/data/editor/editor_core_info.dart';
 import 'package:saber/data/editor/editor_exporter.dart';
+import 'package:saber/data/editor/pdf_quality.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/i18n/strings.g.dart';
 
@@ -23,7 +25,13 @@ class _ExportNoteButtonState extends State<ExportNoteButton> {
   final ValueNotifier<bool> isDialOpen = ValueNotifier(false);
   var _currentlyExporting = false;
 
-  Future exportFile(List<String> selectedFiles, bool exportPdf) async {
+  /// Exports [selectedFiles] as PDFs (as sharp as [quality], by default as
+  /// set in Settings) or, if not [exportPdf], as SBAs.
+  Future exportFile(
+    List<String> selectedFiles,
+    bool exportPdf, {
+    PdfQuality? quality,
+  }) async {
     setState(() => _currentlyExporting = true);
 
     final files = <ArchiveFile>[];
@@ -36,7 +44,11 @@ class _ExportNoteButtonState extends State<ExportNoteButton> {
       );
 
       if (exportPdf) {
-        final pdfDoc = await EditorExporter.generatePdf(coreInfo, context);
+        final pdfDoc = await EditorExporter.generatePdf(
+          coreInfo,
+          context,
+          quality: quality,
+        );
         final pdfBytes = await pdfDoc.save();
         files.add(
           ArchiveFile(
@@ -99,6 +111,15 @@ class _ExportNoteButtonState extends State<ExportNoteButton> {
           child: const Icon(CupertinoIcons.doc_text),
           label: 'PDF',
           onTap: () => exportFile(widget.selectedFiles, true),
+        ),
+        SpeedDialChild(
+          child: const Icon(Icons.tune),
+          label: 'PDF+',
+          onTap: () async {
+            final quality = await PdfQualityDialog.show(context);
+            if (quality == null || !mounted) return;
+            await exportFile(widget.selectedFiles, true, quality: quality);
+          },
         ),
         SpeedDialChild(
           child: const Icon(Icons.note),

@@ -17,6 +17,7 @@ import 'package:saber/components/theming/uni_icon.dart';
 import 'package:saber/components/toolbar/color_bar.dart';
 import 'package:saber/components/toolbar/eraser_modal.dart';
 import 'package:saber/components/toolbar/export_bar.dart';
+import 'package:saber/components/toolbar/group_divider.dart';
 import 'package:saber/components/toolbar/pen_modal.dart';
 import 'package:saber/components/toolbar/ruler_modal.dart';
 import 'package:saber/components/toolbar/select_modal.dart';
@@ -183,8 +184,7 @@ class _ToolbarState extends State<Toolbar> {
     final buttonLength = _buttonLength;
     if (buttonLength == null) return false;
     final buttons = groups.fold(0, (count, group) => count + group.length);
-    return buttons * buttonLength +
-            (groups.length - 1) * _GroupDivider.length <=
+    return buttons * buttonLength + (groups.length - 1) * GroupDivider.length <=
         room;
   }
 
@@ -701,7 +701,7 @@ class _ToolbarState extends State<Toolbar> {
       mainAxisSize: .min,
       children: [
         for (final (index, group) in groups.indexed) ...[
-          if (index > 0) _GroupDivider(axis: axis),
+          if (index > 0) GroupDivider(axis: axis),
           ...group,
         ],
       ],
@@ -1009,36 +1009,6 @@ enum ToolOptions {
   selectMode,
   select,
   ruler,
-}
-
-/// A thin line between groups of toolbar buttons, as long as a button.
-class _GroupDivider extends StatelessWidget {
-  const new({required this.axis});
-
-  final Axis axis;
-
-  /// The space on either side of the line.
-  static const _gap = ToolbarIconButton.innerPadding / 2;
-
-  /// How much room it takes along the toolbar.
-  static const length = 2 * _gap + 1;
-
-  @override
-  Widget build(BuildContext context) {
-    const length =
-        ToolbarIconButton.iconSize + 2 * ToolbarIconButton.innerPadding;
-    final horizontal = axis == Axis.horizontal;
-    return Padding(
-      padding: horizontal
-          ? const .symmetric(horizontal: _gap)
-          : const .symmetric(vertical: _gap),
-      child: SizedBox(
-        width: horizontal ? 1 : length,
-        height: horizontal ? length : 1,
-        child: ColoredBox(color: ColorScheme.of(context).outlineVariant),
-      ),
-    );
-  }
 }
 
 /// The buttons of a collapsed group (e.g. Insert), each with its name, so

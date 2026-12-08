@@ -88,12 +88,15 @@ enum RulerUnit {
   static const _tenths = (parts: 10, groups: [5, 10]);
 
   /// Whether the marks between labels get small labels of their own when
-  /// there's room (see [markLabel]), e.g. "5" for 5 mm into a centimetre.
+  /// there's room (see [markLabel]), e.g. ".5" for 5 mm into a centimetre.
   final bool labelsMarks;
 
-  /// The small label of the [index]th mark from 0, counted from the last
-  /// labelled one (see [labelsMarks]).
-  String markLabel(int index) => '${index.abs() % groups.last}';
+  /// The small label of the [index]th mark from 0: how far it is past the
+  /// last labelled one, as a fraction of a label's step without its 0
+  /// (e.g. ".3" for 3 mm into a centimetre; see [labelsMarks]).
+  String markLabel(int index) =>
+      _format((index.abs() % groups.last) / groups.last)
+          .replaceFirst(RegExp('^0'), '');
 
   /// Millimetres between two marks.
   double get markMm => switch (this) {
@@ -801,6 +804,10 @@ class _RulerOverlayState extends State<RulerOverlay> {
   /// or null if the current gesture isn't on the ring.
   double? _ringDirectionAtStart;
 
+  /// Whether the ruler was [Ruler.pinned] when this gesture started (then
+  /// the gesture leaves it where it is).
+  var _heldPinned = false;
+
   @override
   Widget build(BuildContext context) {
     final ruler = widget.ruler;
@@ -851,7 +858,8 @@ class _RulerOverlayState extends State<RulerOverlay> {
 
             return Listener(
               onPointerSignal: (event) {
-                if (event is! PointerScrollEvent) return;
+                // Pinned: it stays where it is on the page.
+                if (event is! PointerScrollEvent || ruler.pinned) return;
                 GestureBinding.instance.pointerSignalResolver.register(
                   event,
                   (_) => ruler.rotateByWheel(down: event.scrollDelta.dy > 0),
@@ -860,6 +868,10 @@ class _RulerOverlayState extends State<RulerOverlay> {
               child: GestureDetector(
                 onScaleStart: (details) {
                   _angleAtStart = ruler.angle;
+                  // Pinned: neither moved nor turned by hand, until unpinned.
+                  _ringDirectionAtStart = null;
+                  _heldPinned = ruler.pinned;
+                  if (_heldPinned) return;
                   final onRing =
                       details.pointerCount == 1 &&
                       outline.inRing(
@@ -871,6 +883,7 @@ class _RulerOverlayState extends State<RulerOverlay> {
                       : null;
                 },
                 onScaleUpdate: (details) {
+                  if (_heldPinned) return;
                   if (_ringDirectionAtStart case final directionAtStart?) {
                     final direction =
                         (details.localFocalPoint - ruler.centerIn(size))

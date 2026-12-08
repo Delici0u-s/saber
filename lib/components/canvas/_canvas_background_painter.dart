@@ -415,7 +415,8 @@ class CanvasBackgroundPainter extends CustomPainter {
   /// decades [PatternElement.isMajor], counted from the left and from the
   /// bottom (or the other side, see [PatternLayout.reverseX]). Each step
   /// between them is divided by [PatternElement.isFine] lines into as many
-  /// of [logDivisions] parts as keeps them all at least [spacing] wide. Linear
+  /// of [logDivisions] parts as keeps them all at least a
+  /// [logFineFraction] of [spacing] wide. Linear
   /// axes: [spacing] apart from [start], like a grid.
   static Iterable<PatternElement> _logElements(
     Rect area,
@@ -449,7 +450,7 @@ class CanvasBackgroundPainter extends CustomPainter {
           final parts = logDivisions.firstWhere(
             (parts) =>
                 at(d, k + 1.0, decade) - at(d, k + 1 - 1 / parts, decade) >=
-                spacing,
+                spacing * logFineFraction,
             orElse: () => 1,
           );
           for (var i = 1; i < parts; i++) {
@@ -507,6 +508,10 @@ class CanvasBackgroundPainter extends CustomPainter {
   /// How many parts a step of log paper (e.g. from 2 to 3) can be divided
   /// into, most first (see [_logElements]).
   static const logDivisions = [10, 5, 2];
+
+  /// How close fine lines of log paper may be, as a part of the spacing (as
+  /// on millimetre paper, a tenth: see [millimetreDivisions]).
+  static const logFineFraction = 1 / millimetreDivisions;
 
   /// How far past the edge a log line may land and still be drawn on it.
   static const _edgeSlack = 1e-6;

@@ -49,25 +49,25 @@ Only these two go in the next release's notes (the rest of this round waits unti
 | Picture options | A *Picture options* button in the selection bar when one picture is selected, or long-press it. |
 | Adding pictures | They show straight away (no tap needed), quickly (a smaller copy replaces them when ready), in the middle of the view. |
 | Imported PDFs stay sharp | Pages render at the size they're shown; zoomed in, the part on screen is rendered sharp on top once zooming stops. |
-| Smaller PDF exports | Patterns, highlighter (see-through, as on screen) and pens are exported as shapes, pictures as their own files (SVGs as shapes), and only pencil and typed text as pixels, cut to where they are. Settings → *PDF quality* (Smallest / Small / Best) sets the default; *PDF+* in the export bar picks a preset or custom values (pencil and text dpi, JPEG quality or lossless, keep pictures) for one export. Imported PDF pages stay pictures. |
+| Smaller PDF exports | Patterns, highlighter (see-through, as on screen) and pens are exported as shapes, pictures as their own files (SVGs as shapes), and only pencil and typed text as pixels, cut to where they are. Settings → *PDF quality* (Smallest / Small / Best) sets the default; *PDF+* in the editor's export bar and the home screen's share menu picks a preset or custom values (pencil and text dpi, JPEG quality or lossless, keep pictures) for one export. Imported PDF pages stay pictures. |
 | Turning freely | Ink and pictures selected together turn by any angle with the handle. A *Rotation* field in the selection bar (*⟳* row) shows how far from how they were originally, takes a typed angle, and has a reset. Older versions show pictures unturned. |
 | Copy between notes | *Copy* in the selection bar (or Ctrl+C, Ctrl+X to cut). *Paste* in the menu (⋮) or Ctrl+V puts it in the middle of the view, selected. A picture of it also goes on the system clipboard for other apps. |
 | Picture opacity | An *Opacity* slider in its own cell of *Picture options* (0–100 %), also for background pictures and imported PDF pages. With several pictures selected, the same button sets them all at once. Each drag is one undo step; saved with the picture and kept in copies and PDF exports. Older versions show it opaque. |
-| Selection bar | *Copy* and *Unselect* (like tapping where nothing is) at its right end. The thickness slider is gone: the pen tabs change a selection's size. |
+| Selection bar | Lines between its groups of buttons; *Copy* and *Unselect* (✕, like tapping where nothing is) at its right end. The thickness slider is gone: the pen tabs change a selection's size. |
 
 ### Patterns, ruler and printing
 
 | What | How it works now |
 |---|---|
 | Pattern margins | Left, right, top and bottom each on their own. |
-| Log paper | Decades up as well as across, each axis can count from the other side, and the options line up in rows. The spacing divides each step (1 to 2, 2 to 3, …) into 2, 5 or 10 fine lines, as many as stay at least that far apart. |
+| Log paper | Decades up as well as across, each axis can count from the other side, and the options line up in rows. The spacing divides each step (1 to 2, 2 to 3, …) into 2, 5 or 10 fine lines, as many as stay at least a tenth of it apart (so the end of each decade gets some too). |
 | Spacing slider | Moves in exact 0.5 mm steps and shows mm (5 mm is exactly 5 mm, not 24 units). |
 | Millimetre paper | A new pattern: orange, the spacing's square divided into tenths with a medium line at the half (1, 5 and 10 mm lines at 10 mm spacing), in whole squares, centred, 1 cm from the edges plus the pattern's own margins. |
 | A pattern per page | The pattern menu has *All pages / This page*. On *This page*, the pattern, spacing, thickness and layout change that page only; typed text and exports follow it. The page manager marks such pages, and its button gives them the note's pattern again. Older versions show the note's pattern. |
 | Printer setting | Settings → Printer (or the pattern menu): paper, margins, *Shrinks to fit* or *Cuts off*. Exports adjust the pattern so it prints true to size. |
 | What the printer leaves out | With a printer set up, a shaded strip shows on the page where it won't print (on screen only; can be turned off in the printer dialog). Exports print the rest true to size. If something lies in the strip, exporting asks first, with *Show me*. *Fit everything* (in the printer dialog) shrinks the whole page instead, as before. |
 | Screen density | Settings → *Measure…*: match an on-screen ruler to a real one with a slider, or type what you measured. |
-| Ruler | Opacity 0–100 %; can be pinned to the page (scrolls and zooms with it; not saved). |
+| Ruler | Opacity 0–100 %; can be pinned to the page (scrolls and zooms with it, and can't be moved or turned by hand until unpinned; not saved). The custom mark spacing has − and + and can be dragged. The small labels between centimetres read .1 to .9. |
 
 ### Speed
 

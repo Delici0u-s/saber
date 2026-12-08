@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/canvas/ruler.dart';
 import 'package:saber/components/toolbar/opacity_picker.dart';
 import 'package:saber/components/toolbar/ruler_modal.dart';
+import 'package:saber/data/editor/pattern_layout.dart';
 import 'package:saber/data/flavor_config.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/i18n/strings.g.dart';
@@ -106,11 +107,17 @@ void main() {
     await pumpModal(tester);
     final field = find.byType(TextField);
     expect(find.text('1'), findsOneWidget);
+    // Plus and minus step it.
+    await tester.tap(find.byIcon(Icons.add));
+    await tester.pump();
+    expect(stows.rulerMarkSpacingMm.value, 1 + PatternLayout.mmStep);
 
     await tester.enterText(field, '2,5');
     expect(stows.rulerMarkSpacingMm.value, 2.5);
+    // Below the smallest step: the smallest step.
     await tester.enterText(field, '0');
-    expect(stows.rulerMarkSpacingMm.value, 2.5);
+    expect(stows.rulerMarkSpacingMm.value, PatternLayout.mmStep);
+    await tester.enterText(field, '2,5');
     await tester.enterText(field, '');
     expect(stows.rulerMarkSpacingMm.value, 2.5);
     await tester.enterText(field, '12.75');

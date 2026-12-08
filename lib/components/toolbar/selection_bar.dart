@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/number_field.dart';
 import 'package:saber/components/theming/adaptive_icon.dart';
+import 'package:saber/components/toolbar/group_divider.dart';
 import 'package:saber/data/editor/divide_and_array.dart';
 import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/editor/pattern_layout.dart';
@@ -200,68 +201,86 @@ class _SelectionBarState extends State<SelectionBar> {
       backgroundColor: Colors.transparent,
       shape: const CircleBorder(),
     );
-    final children = switch (_adding) {
-      null => [
-        if (widget.imageOptions case final imageOptions?)
-          IconButton(
-            onPressed: imageOptions,
-            style: buttonStyle,
-            tooltip: t.editor.imageOptions.title,
-            icon: const Icon(Icons.tune),
-          ),
-        IconButton(
-          onPressed: widget.duplicateSelection,
-          style: buttonStyle,
-          tooltip: strings.duplicate,
-          icon: const AdaptiveIcon(
-            icon: Icons.content_copy,
-            cupertinoIcon: CupertinoIcons.doc_on_clipboard,
-          ),
-        ),
-        IconButton(
-          onPressed: widget.deleteSelection,
-          style: buttonStyle,
-          tooltip: strings.delete,
-          icon: const AdaptiveIcon(
-            icon: Icons.delete,
-            cupertinoIcon: CupertinoIcons.delete,
-          ),
-        ),
-        IconButton(
-          onPressed: widget.additions.divisible != null
-              ? () => _start(.divide)
-              : null,
-          style: buttonStyle,
-          tooltip: widget.additions.divisible != null
-              ? strings.divide
-              : strings.divideUnavailable,
-          icon: const Icon(Icons.calendar_view_week),
-        ),
-        IconButton(
-          onPressed: () => _start(.repeat),
-          style: buttonStyle,
-          tooltip: strings.array,
-          icon: const Icon(Icons.dynamic_feed),
-        ),
-        IconButton(
-          onPressed: widget.rotation != null ? () => _start(.rotate) : null,
-          style: buttonStyle,
-          tooltip: strings.rotation,
-          icon: const Icon(Icons.rotate_right),
-        ),
-        IconButton(
-          onPressed: widget.copySelection,
-          style: buttonStyle,
-          tooltip: strings.copy,
-          icon: const Icon(Icons.copy_all),
-        ),
-        IconButton(
-          onPressed: widget.unselect,
-          style: buttonStyle,
-          tooltip: strings.unselect,
-          icon: const Icon(Icons.deselect),
-        ),
+    // Groups of buttons, with a line between them.
+    List<Widget> grouped(List<List<Widget>> groups) => [
+      for (final (index, group)
+          in groups.where((g) => g.isNotEmpty).indexed) ...[
+        if (index > 0) GroupDivider(axis: axis),
+        ...group,
       ],
+    ];
+    final children = switch (_adding) {
+      null => grouped([
+        [
+          if (widget.imageOptions case final imageOptions?)
+            IconButton(
+              onPressed: imageOptions,
+              style: buttonStyle,
+              tooltip: t.editor.imageOptions.title,
+              icon: const Icon(Icons.tune),
+            ),
+        ],
+        [
+          IconButton(
+            onPressed: widget.duplicateSelection,
+            style: buttonStyle,
+            tooltip: strings.duplicate,
+            icon: const AdaptiveIcon(
+              icon: Icons.content_copy,
+              cupertinoIcon: CupertinoIcons.doc_on_clipboard,
+            ),
+          ),
+          IconButton(
+            onPressed: widget.deleteSelection,
+            style: buttonStyle,
+            tooltip: strings.delete,
+            icon: const AdaptiveIcon(
+              icon: Icons.delete,
+              cupertinoIcon: CupertinoIcons.delete,
+            ),
+          ),
+        ],
+        [
+          IconButton(
+            onPressed: widget.additions.divisible != null
+                ? () => _start(.divide)
+                : null,
+            style: buttonStyle,
+            tooltip: widget.additions.divisible != null
+                ? strings.divide
+                : strings.divideUnavailable,
+            icon: const Icon(Icons.calendar_view_week),
+          ),
+          IconButton(
+            onPressed: () => _start(.repeat),
+            style: buttonStyle,
+            tooltip: strings.array,
+            icon: const Icon(Icons.dynamic_feed),
+          ),
+          IconButton(
+            onPressed: widget.rotation != null ? () => _start(.rotate) : null,
+            style: buttonStyle,
+            tooltip: strings.rotation,
+            icon: const Icon(Icons.rotate_right),
+          ),
+        ],
+        [
+          IconButton(
+            onPressed: widget.copySelection,
+            style: buttonStyle,
+            tooltip: strings.copy,
+            icon: const Icon(Icons.copy_all),
+          ),
+        ],
+        [
+          IconButton(
+            onPressed: widget.unselect,
+            style: buttonStyle,
+            tooltip: strings.unselect,
+            icon: const Icon(Icons.close),
+          ),
+        ],
+      ]),
       .divide => [
         IconButton(
           tooltip: _divide.byLength ? strings.byParts : strings.byLength,

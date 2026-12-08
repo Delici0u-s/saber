@@ -46,6 +46,9 @@ class _OpacitySliderState extends State<OpacitySlider> {
 
   @override
   Widget build(BuildContext context) => Slider(
+    // As long a track as fits in a small space (the track still leaves
+    // room for the thumb at its ends).
+    padding: EdgeInsets.zero,
     value: widget.images.first.opacity,
     divisions: OpacitySlider.divisions,
     onChangeStart: (_) =>

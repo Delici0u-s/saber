@@ -373,7 +373,8 @@ void main() {
 
     test('mm labels only where they are useful', () {
       expect(RulerUnit.mm.labelsMarks, isTrue);
-      expect(RulerUnit.mm.markLabel(23), '3');
+      expect(RulerUnit.mm.markLabel(23), '.3');
+      expect(RulerUnit.mm.markLabel(-15), '.5');
       expect(RulerUnit.inch.labelsMarks, isFalse);
     });
   });

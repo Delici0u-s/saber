@@ -3,6 +3,7 @@ import 'package:golden_screenshot/golden_screenshot.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/canvas/_stroke.dart';
 import 'package:saber/components/canvas/interactive_canvas.dart';
+import 'package:saber/components/toolbar/group_divider.dart';
 import 'package:saber/components/toolbar/selection_bar.dart';
 import 'package:saber/data/editor/selection_transform.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
@@ -108,6 +109,14 @@ void main() {
           matching: find.byType(Slider),
         ),
         findsNothing,
+      );
+      // Lines between its groups.
+      expect(
+        find.descendant(
+          of: find.byType(SelectionBar),
+          matching: find.byType(GroupDivider),
+        ),
+        findsWidgets,
       );
       // (The bar scrolls on a phone.)
       final unselect = find.byTooltip(t.editor.selectionBar.unselect);

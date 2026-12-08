@@ -230,12 +230,13 @@ void main() {
       });
 
       test('the spacing divides each step into 2, 5 or 10 fine lines, '
-          'no closer than it', () {
+          'no closer than a tenth of it', () {
         for (final spacing in [4.0, 10.0, 25.0, 60.0, 400.0]) {
           final els = elements(
             .log,
             padded.copyWith(logAxes: .both, spacing: spacing),
           );
+          final minGap = spacing * CanvasBackgroundPainter.logFineFraction;
           final all = columns(els).toList()..sort();
           for (var i = 1; i < all.length; i++) {
             final gap = all[i] - all[i - 1];
@@ -248,7 +249,7 @@ void main() {
                   (e.start.dx == all[i] || e.start.dx == all[i - 1]),
             );
             if (fineEither) {
-              expect(gap, greaterThanOrEqualTo(spacing - 1e-6));
+              expect(gap, greaterThanOrEqualTo(minGap - 1e-6));
             }
           }
           // Each step from k to k + 1 in the first decade: the most parts
@@ -267,7 +268,7 @@ void main() {
             double last(int p) =>
                 (log10(k + 1) - log10(k + 1 - 1 / p)) * decade;
             final best = CanvasBackgroundPainter.logDivisions.firstWhere(
-              (p) => last(p) >= spacing,
+              (p) => last(p) >= minGap,
               orElse: () => 1,
             );
             expect(parts, best, reason: 'spacing $spacing, $k to ${k + 1}');
@@ -279,7 +280,21 @@ void main() {
           padded.copyWith(spacing: spacing),
         ).where((e) => e.isFine).length;
         expect(count(5), greaterThan(count(30)));
-        expect(count(1000), 0);
+        expect(count(10000), 0);
+        // At the usual spacing, the high end of a decade (9 to 10) too.
+        final usual = elements(.log, padded);
+        final decade = area.width / 3;
+        final nine = area.left + log10(9) * decade;
+        expect(
+          usual.where(
+            (e) =>
+                e.isFine &&
+                e.start.dx == e.end.dx &&
+                e.start.dx > nine &&
+                e.start.dx < area.left + decade,
+          ),
+          isNotEmpty,
+        );
       });
 
       test('decades and axes are saved', () {
