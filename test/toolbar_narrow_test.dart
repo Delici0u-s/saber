@@ -42,7 +42,6 @@ void main() {
       t.editor.toolbar.photo,
       t.editor.toolbar.ruler,
       t.editor.zoomWindow.title,
-      t.editor.pens.laserPointer,
     ]) {
       expect(find.byTooltip(name), findsOneWidget, reason: name);
     }
@@ -63,7 +62,6 @@ void main() {
         [
           t.editor.toolbar.ruler,
           t.editor.zoomWindow.title,
-          t.editor.pens.laserPointer,
         ],
       ),
     ]) {

@@ -324,19 +324,20 @@ class Pen extends Tool {
 
   /// A stroke along [shape], like [stroke] (its colour, options, tool, line
   /// style and tape), e.g. [stroke] reshaped.
-  static Stroke shapeStroke(Stroke stroke, StrokeShape shape) => Stroke(
-    color: stroke.color,
-    pressureEnabled: stroke.pressureEnabled,
-    options: stroke.options.copyWith(),
-    pageIndex: stroke.pageIndex,
-    page: stroke.page,
-    toolId: stroke.toolId,
-    lineStyle: stroke.lineStyle,
-    lineGap: stroke.lineGap,
-    isTape: stroke.isTape,
-  )
-    ..fill = stroke.fill
-    ..setShape(shape);
+  static Stroke shapeStroke(Stroke stroke, StrokeShape shape) =>
+      Stroke(
+          color: stroke.color,
+          pressureEnabled: stroke.pressureEnabled,
+          options: stroke.options.copyWith(),
+          pageIndex: stroke.pageIndex,
+          page: stroke.page,
+          toolId: stroke.toolId,
+          lineStyle: stroke.lineStyle,
+          lineGap: stroke.lineGap,
+          isTape: stroke.isTape,
+        )
+        ..fill = stroke.fill
+        ..setShape(shape);
 
   /// The default stroke options.
   ///

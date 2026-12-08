@@ -1,6 +1,6 @@
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/components/theming/uni_icon.dart';
 import 'package:saber/components/toolbar/line_style_picker.dart';
 import 'package:saber/components/toolbar/opacity_picker.dart';
 import 'package:saber/components/toolbar/size_picker.dart';
@@ -8,10 +8,9 @@ import 'package:saber/components/toolbar/tool_mode_button.dart';
 import 'package:saber/data/extensions/axis_extensions.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/data/tools/_tool.dart';
-import 'package:saber/data/tools/highlighter.dart';
 import 'package:saber/data/tools/pen.dart';
 import 'package:saber/data/tools/pencil.dart';
-import 'package:saber/data/tools/tape.dart';
+import 'package:saber/data/tools/tool_tabs.dart';
 import 'package:saber/i18n/strings.g.dart';
 
 class PenModal extends StatefulWidget {
@@ -34,6 +33,33 @@ class PenModal extends StatefulWidget {
 }
 
 class _PenModalState extends State<PenModal> {
+  /// The scribbles showing how the size follows the pressure.
+  static const _scribbleWidth = 32.0, _scribbleAspect = 374 / 508;
+
+  static const _inkIcon = Icons.water_drop_outlined;
+
+  /// Picks the pen's tab's pen: [pencil] or ink (the fountain pen if
+  /// [dynamicSize], else the ballpoint), keeping what's set for each.
+  void _pick({required bool pencil, required bool dynamicSize}) {
+    // Also when restyling selected strokes: the tab's button then draws
+    // with it.
+    stows.lastPenTabIsPencil.value = pencil;
+    if (pencil) {
+      final pencil = Pencil.currentPencil..pressureEnabled = dynamicSize;
+      stows.lastPencilPressure.value = dynamicSize;
+      widget.setTool(pencil);
+      return;
+    }
+    final current = Pen.currentPen;
+    widget.setTool(
+      current.pressureEnabled == dynamicSize
+          ? current
+          : dynamicSize
+          ? Pen.fountainPen()
+          : Pen.ballpointPen(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final axis = stows.editorToolbarAlignment.value.axis.opposite;
@@ -62,80 +88,49 @@ class _PenModalState extends State<PenModal> {
           const SizedBox.square(dimension: 8),
           OpacityPicker(axis: axis, pen: currentPen, onChanged: onChanged),
         ],
-        // The highlighter's tab also draws tape.
-        if (currentPen is Highlighter || currentPen is Tape) ...[
+        // The pen's tab: how the size follows the pressure, and ink or
+        // pencil (see [ToolTabs.pen]).
+        if (ToolTabs.inPenTab(currentPen)) ...[
           const SizedBox.square(dimension: 8),
-          for (final (pen, icon) in [
-            (Highlighter.currentHighlighter, Highlighter.highlighterIcon),
-            (Tape.currentTape, Tape.tapeIcon),
-          ])
+          for (final dynamicSize in [true, false])
             ToolModeButton(
-              selected: currentPen == pen,
-              tooltip: pen.name,
-              onPressed: () => setState(() {
-                stows.lastHighlighterTabIsTape.value = pen is Tape;
-                widget.setTool(pen);
-              }),
-              icon: FaIcon(icon),
-            ),
-        ],
-        if (currentPen is! Highlighter &&
-            currentPen is! Pencil &&
-            currentPen is! Tape) ...[
-          const SizedBox.square(dimension: 8),
-          IconButton(
-            onPressed: () => setState(() {
-              widget.setTool(Pen.fountainPen());
-            }),
-            style: TextButton.styleFrom(
-              foregroundColor: Pen.currentPen.icon == Pen.fountainPenIcon
-                  ? ColorScheme.of(context).secondary
-                  : ColorScheme.of(context).onSurface,
-              backgroundColor: Pen.currentPen.icon == Pen.fountainPenIcon
-                  ? Theme.of(context).colorScheme.secondary
-                        .withValues(alpha: 0.1)
-                  : Colors.transparent,
-              shape: const CircleBorder(),
-            ),
-            tooltip: t.editor.pens.fountainPen,
-            icon: SvgPicture.asset(
-              'assets/images/scribble_fountain.svg',
-              width: 32,
-              height: 32 / 508 * 374,
-              theme: SvgTheme(
-                currentColor: Pen.currentPen.icon == Pen.fountainPenIcon
-                    ? ColorScheme.of(context).secondary
-                    : ColorScheme.of(context).onSurface,
+              selected: currentPen.pressureEnabled == dynamicSize,
+              tooltip: dynamicSize
+                  ? t.editor.penOptions.dynamicSize
+                  : t.editor.penOptions.consistentSize,
+              onPressed: () => setState(
+                () => _pick(
+                  pencil: currentPen is Pencil,
+                  dynamicSize: dynamicSize,
+                ),
+              ),
+              icon: SvgPicture.asset(
+                dynamicSize
+                    ? 'assets/images/scribble_fountain.svg'
+                    : 'assets/images/scribble_ballpoint.svg',
+                width: _scribbleWidth,
+                height: _scribbleWidth * _scribbleAspect,
+                theme: SvgTheme(
+                  currentColor: ToolModeButton.iconColor(
+                    context,
+                    selected: currentPen.pressureEnabled == dynamicSize,
+                  ),
+                ),
               ),
             ),
-          ),
           const SizedBox.square(dimension: 8),
-          IconButton(
-            onPressed: () => setState(() {
-              widget.setTool(Pen.ballpointPen());
-            }),
-            style: TextButton.styleFrom(
-              foregroundColor: Pen.currentPen.icon == Pen.ballpointPenIcon
-                  ? ColorScheme.of(context).secondary
-                  : ColorScheme.of(context).onSurface,
-              backgroundColor: Pen.currentPen.icon == Pen.ballpointPenIcon
-                  ? Theme.of(context).colorScheme.secondary
-                        .withValues(alpha: 0.1)
-                  : Colors.transparent,
-              shape: const CircleBorder(),
-            ),
-            tooltip: t.editor.pens.ballpointPen,
-            icon: SvgPicture.asset(
-              'assets/images/scribble_ballpoint.svg',
-              width: 32,
-              height: 32 / 508 * 374,
-              theme: SvgTheme(
-                currentColor: Pen.currentPen.icon == Pen.ballpointPenIcon
-                    ? ColorScheme.of(context).secondary
-                    : ColorScheme.of(context).onSurface,
+          for (final pencil in [false, true])
+            ToolModeButton(
+              selected: (currentPen is Pencil) == pencil,
+              tooltip: pencil ? t.editor.pens.pencil : t.editor.penOptions.ink,
+              onPressed: () => setState(
+                () => _pick(
+                  pencil: pencil,
+                  dynamicSize: currentPen.pressureEnabled,
+                ),
               ),
+              icon: UniIcon(pencil ? Pencil.pencilIcon : _inkIcon),
             ),
-          ),
         ],
       ],
     );

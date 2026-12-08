@@ -2,9 +2,9 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/canvas/_stroke.dart';
 import 'package:saber/data/editor/page.dart';
-import 'package:saber/data/prefs.dart';
 import 'package:saber/data/tools/highlighter.dart';
 import 'package:saber/data/tools/pen.dart';
+import 'package:saber/data/tools/tool_tabs.dart';
 import 'package:saber/i18n/strings.g.dart';
 import 'package:sbn/tool_id.dart';
 
@@ -39,10 +39,10 @@ class Tape extends Pen {
 
   static const tapeIcon = FontAwesomeIcons.tape;
 
-  /// The highlighter or tape, whichever was picked last in the
-  /// highlighter's tab.
+  /// The highlighter or tape, whichever of them was picked last in the
+  /// highlighter's tab (see [ToolTabs.marker]).
   static Pen get highlighterTab =>
-      stows.lastHighlighterTabIsTape.value ? currentTape : _highlighter;
+      ToolTabs.markerKind == .tape ? currentTape : _highlighter;
 
   /// Saved like a shape pen's stroke: other Saber versions then draw it
   /// opaque and above handwriting (see [ToolId]'s order).

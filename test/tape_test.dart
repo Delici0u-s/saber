@@ -12,9 +12,13 @@ import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/flavor_config.dart';
 import 'package:saber/data/prefs.dart';
+import 'package:saber/data/tools/fill.dart';
 import 'package:saber/data/tools/highlighter.dart';
+import 'package:saber/data/tools/laser_pointer.dart';
 import 'package:saber/data/tools/pen.dart';
+import 'package:saber/data/tools/pencil.dart';
 import 'package:saber/data/tools/tape.dart';
+import 'package:saber/data/tools/tool_tabs.dart';
 import 'package:saber/i18n/strings.g.dart';
 import 'package:saber/pages/editor/editor.dart';
 import 'package:sbn/has_size.dart';
@@ -104,12 +108,29 @@ void main() {
     );
   });
 
-  test('the highlighter tab remembers tape', () {
-    addTearDown(() => stows.lastHighlighterTabIsTape.value = false);
-    stows.lastHighlighterTabIsTape.value = true;
+  test('the highlighter tab remembers what was picked in it', () {
+    addTearDown(() => ToolTabs.remember(Highlighter.currentHighlighter));
+    ToolTabs.remember(Tape.currentTape);
     expect(Tape.highlighterTab, same(Tape.currentTape));
-    stows.lastHighlighterTabIsTape.value = false;
+    expect(ToolTabs.marker, same(Tape.currentTape));
+    ToolTabs.remember(Fill.currentFill);
+    expect(ToolTabs.marker, same(Fill.currentFill));
     expect(Tape.highlighterTab, same(Highlighter.currentHighlighter));
+    ToolTabs.remember(LaserPointer.currentLaserPointer);
+    expect(ToolTabs.marker, same(LaserPointer.currentLaserPointer));
+    // Other tools leave it as it is.
+    ToolTabs.remember(Pen.currentPen);
+    expect(ToolTabs.marker, same(LaserPointer.currentLaserPointer));
+  });
+
+  test('the pen tab remembers the pencil', () {
+    addTearDown(() => ToolTabs.remember(Pen.currentPen));
+    ToolTabs.remember(Pencil.currentPencil);
+    expect(ToolTabs.pen, same(Pencil.currentPencil));
+    ToolTabs.remember(Highlighter.currentHighlighter);
+    expect(ToolTabs.pen, same(Pencil.currentPencil));
+    ToolTabs.remember(Pen.currentPen);
+    expect(ToolTabs.pen, same(Pen.currentPen));
   });
 
   testGoldens('tapping tape shows what\'s under it, without a dot', (

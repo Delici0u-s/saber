@@ -5,9 +5,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:keybinder/keybinder.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/canvas/ruler.dart';
 import 'package:saber/components/canvas/zoom_window.dart';
@@ -17,8 +15,8 @@ import 'package:saber/components/theming/uni_icon.dart';
 import 'package:saber/components/toolbar/color_bar.dart';
 import 'package:saber/components/toolbar/eraser_modal.dart';
 import 'package:saber/components/toolbar/export_bar.dart';
-import 'package:saber/components/toolbar/fill_bar.dart';
 import 'package:saber/components/toolbar/group_divider.dart';
+import 'package:saber/components/toolbar/marker_bar.dart';
 import 'package:saber/components/toolbar/pen_modal.dart';
 import 'package:saber/components/toolbar/ruler_modal.dart';
 import 'package:saber/components/toolbar/select_modal.dart';
@@ -35,13 +33,11 @@ import 'package:saber/data/prefs.dart';
 import 'package:saber/data/tools/_tool.dart';
 import 'package:saber/data/tools/eraser.dart';
 import 'package:saber/data/tools/fill.dart';
-import 'package:saber/data/tools/highlighter.dart';
-import 'package:saber/data/tools/laser_pointer.dart';
 import 'package:saber/data/tools/pen.dart';
-import 'package:saber/data/tools/pencil.dart';
 import 'package:saber/data/tools/select.dart';
 import 'package:saber/data/tools/shape_placer.dart';
 import 'package:saber/data/tools/tape.dart';
+import 'package:saber/data/tools/tool_tabs.dart';
 import 'package:saber/i18n/strings.g.dart';
 
 class Toolbar extends StatefulWidget {
@@ -340,7 +336,6 @@ class _ToolbarState extends State<Toolbar> {
     final restylingTabOpen =
         widget.currentTool is Select &&
         (toolOptionsType.value == .pen ||
-            toolOptionsType.value == .pencil ||
             toolOptionsType.value == .highlighter);
     if (restylingTabOpen && !_restylesSelection) {
       // The selection the pen tab changed is gone.
@@ -356,71 +351,46 @@ class _ToolbarState extends State<Toolbar> {
       }
     }
 
+    // The pen's button: the fountain pen, ballpoint or pencil, whichever
+    // was picked last in its tab (see [ToolTabs.pen]).
+    final penTab = ToolTabs.pen;
     final Widget pen = ToolbarIconButton(
-      tooltip: Pen.currentPen.name,
-      selected: widget.currentTool == Pen.currentPen,
+      tooltip: penTab.name,
+      selected: widget.currentTool == penTab,
       enabled: !widget.readOnly,
       onPressed: () {
         if (_restylesSelection) {
-          _restyleWithTab(Pen.currentPen, .pen);
-        } else if (widget.currentTool == Pen.currentPen) {
+          _restyleWithTab(penTab, .pen);
+        } else if (widget.currentTool == penTab) {
           _toggleToolOptions(.pen);
         } else {
           toolOptionsType.value = .hide;
-          widget.setTool(Pen.currentPen);
+          widget.setTool(penTab);
         }
       },
       padding: buttonPadding,
-      child: UniIcon(Pen.currentPen.icon, size: 16),
+      child: UniIcon(penTab.icon, size: 16),
     );
-    final Widget pencil = ToolbarIconButton(
-      tooltip: t.editor.pens.pencil,
-      selected: widget.currentTool == Pencil.currentPencil,
-      enabled: !widget.readOnly,
-      onPressed: () {
-        if (_restylesSelection) {
-          _restyleWithTab(Pencil.currentPencil, .pencil);
-        } else if (widget.currentTool == Pencil.currentPencil) {
-          _toggleToolOptions(.pencil);
-        } else {
-          toolOptionsType.value = .hide;
-          widget.setTool(Pencil.currentPencil);
-        }
-      },
-      padding: buttonPadding,
-      child: const FaIcon(Pencil.pencilIcon, size: 16),
-    );
+    // The highlighter's button: highlighter, tape, fill or laser pointer
+    // (see [ToolTabs.marker]); only the laser pointer in a read-only note.
+    final markerKind = widget.readOnly ? MarkerKind.laser : ToolTabs.markerKind;
+    final marker = markerKind.tool;
     final Widget highlighter = ToolbarIconButton(
-      tooltip: t.editor.pens.highlighter,
-      selected: widget.currentTool == Tape.highlighterTab,
-      enabled: !widget.readOnly,
+      tooltip: markerKind.label,
+      selected: widget.currentTool == marker,
+      enabled: true,
       onPressed: () {
         if (_restylesSelection) {
           _restyleWithTab(Tape.highlighterTab, .highlighter);
-        } else if (widget.currentTool == Tape.highlighterTab) {
+        } else if (widget.currentTool == marker && !widget.readOnly) {
           _toggleToolOptions(.highlighter);
         } else {
           toolOptionsType.value = .hide;
-          widget.setTool(Tape.highlighterTab);
+          widget.setTool(marker);
         }
       },
       padding: buttonPadding,
-      child: const FaIcon(Highlighter.highlighterIcon, size: 16),
-    );
-    final Widget fill = ToolbarIconButton(
-      tooltip: t.editor.toolbar.fill,
-      selected: widget.currentTool == Fill.currentFill,
-      enabled: !widget.readOnly,
-      onPressed: () {
-        if (widget.currentTool == Fill.currentFill) {
-          _toggleToolOptions(.fill);
-        } else {
-          toolOptionsType.value = .hide;
-          widget.setTool(Fill.currentFill);
-        }
-      },
-      padding: buttonPadding,
-      child: const Icon(Fill.icon),
+      child: UniIcon(markerKind.icon, size: 16),
     );
     final Widget color = ValueListenableBuilder(
       valueListenable: showColorOptions,
@@ -543,17 +513,6 @@ class _ToolbarState extends State<Toolbar> {
       padding: buttonPadding,
       child: const Icon(ShapePlacer.shapesIcon),
     );
-    final Widget laser = ToolbarIconButton(
-      tooltip: t.editor.pens.laserPointer,
-      selected: widget.currentTool == LaserPointer.currentLaserPointer,
-      enabled: true, // even in read-only mode
-      onPressed: () {
-        toolOptionsType.value = .hide;
-        widget.setTool(LaserPointer.currentLaserPointer);
-      },
-      padding: buttonPadding,
-      child: const Icon(Symbols.stylus_laser_pointer),
-    );
     final Widget ruler = ListenableBuilder(
       listenable: widget.ruler,
       builder: (context, child) => ToolbarIconButton(
@@ -664,15 +623,13 @@ class _ToolbarState extends State<Toolbar> {
     final writing = [
       // Measured, to work out how many buttons fit (see [_fits]).
       KeyedSubtree(key: _measuredButton, child: pen),
-      pencil,
       highlighter,
-      fill,
       color,
       select,
       eraser,
     ];
     final insert = [image, text, shapes, pdf];
-    final tools = [ruler, zoomWindow, laser];
+    final tools = [ruler, zoomWindow];
     final view = [
       ?fingerDrawing,
       fullscreen,
@@ -680,10 +637,7 @@ class _ToolbarState extends State<Toolbar> {
       if (DynamicMaterialApp.isFullscreen) share,
     ];
     final edit = [undo, redo];
-    final toolsActive =
-        widget.ruler.visible ||
-        widget.zoomWindow.visible ||
-        widget.currentTool == LaserPointer.currentLaserPointer;
+    final toolsActive = widget.ruler.visible || widget.zoomWindow.visible;
     Widget groupButton(
       ToolOptions group,
       String name,
@@ -765,29 +719,21 @@ class _ToolbarState extends State<Toolbar> {
                     dimension: SizePicker.smallLength,
                   ),
                   .pen => PenModal(
-                    getTool: () => Pen.currentPen,
+                    getTool: () => ToolTabs.pen,
                     setTool: _setPenFromOptions,
                     onChanged: _restylesSelection
                         ? widget.restyleSelection
                         : null,
                   ),
-                  .highlighter => PenModal(
-                    getTool: () => Tape.highlighterTab,
-                    setTool: _setPenFromOptions,
-                    onChanged: _restylesSelection
-                        ? widget.restyleSelection
-                        : null,
-                  ),
-                  .pencil => PenModal(
-                    getTool: () => Pencil.currentPencil,
-                    setTool: _setPenFromOptions,
+                  .highlighter => MarkerBar(
+                    setTool: widget.setTool,
+                    setPen: _setPenFromOptions,
                     onChanged: _restylesSelection
                         ? widget.restyleSelection
                         : null,
                   ),
                   .eraser => EraserModal(getTool: () => Eraser.currentEraser),
                   .shapes => const ShapesBar(),
-                  .fill => const FillBar(),
                   .selectMode => SelectModal(
                     setTool: widget.setTool,
                     paste: SelectionClipboard.current != null
@@ -858,17 +804,6 @@ class _ToolbarState extends State<Toolbar> {
                         name: t.editor.zoomWindow.title,
                         selected: widget.zoomWindow.visible,
                         onPressed: widget.toggleZoomWindow,
-                      ),
-                      (
-                        icon: Symbols.stylus_laser_pointer,
-                        name: t.editor.pens.laserPointer,
-                        selected:
-                            widget.currentTool ==
-                            LaserPointer.currentLaserPointer,
-                        onPressed: () {
-                          this.toolOptionsType.value = .hide;
-                          widget.setTool(LaserPointer.currentLaserPointer);
-                        },
                       ),
                     ],
                   ),
@@ -1020,15 +955,14 @@ enum ToolOptions {
   insert,
   tools,
   pen,
+
+  /// The highlighter's tab (see [MarkerBar]).
   highlighter,
-  pencil,
   eraser,
 
   /// The options of [ShapePlacer].
   shapes,
 
-  /// The options of [Fill].
-  fill,
   selectMode,
   select,
   ruler,

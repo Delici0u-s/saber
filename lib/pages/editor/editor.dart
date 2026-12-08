@@ -69,6 +69,7 @@ import 'package:saber/data/tools/select_box.dart';
 import 'package:saber/data/tools/select_lasso.dart';
 import 'package:saber/data/tools/shape_placer.dart';
 import 'package:saber/data/tools/tape.dart';
+import 'package:saber/data/tools/tool_tabs.dart';
 import 'package:saber/i18n/strings.g.dart';
 import 'package:saber/pages/editor/pdf_page_chooser.dart';
 import 'package:saber/pages/editor/side_by_side.dart';
@@ -274,6 +275,8 @@ class EditorState extends State<Editor> {
   Tool get currentTool => widget.embedding?.getTool() ?? _currentTool;
   set currentTool(Tool tool) {
     _currentTool = tool;
+    // What the pen's and highlighter's buttons pick next.
+    ToolTabs.remember(tool);
     if (tool is Eraser) {
       Eraser.currentEraser = tool;
     } else {

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:perfect_freehand/perfect_freehand.dart';
 import 'package:saber/components/canvas/_stroke.dart';
@@ -17,6 +18,8 @@ class LaserPointer extends Tool {
 
   @override
   ToolId get toolId => .laserPointer;
+
+  static const icon = Symbols.stylus_laser_pointer;
 
   static const outerColor = Colors.red;
   final pressureEnabled = false;

@@ -46,8 +46,8 @@
 >   read from the stroke's corners: any polygon (3–12 corners), stars, ellipses, lines, connected lines,
 >   arrows and double arrows; *Tidy shapes* snaps angles, makes nearly regular shapes and squares exact
 >   and roundish ellipses circles. Circles may stop short or go past their start, and
->   undo goes back to the stroke as drawn. The shape pen is now *Auto* in *Insert → Shapes*. A *Fill* tool (bucket, next to
->   the highlighter) fills the closed shape tapped, under the ink; tap again to take the fill away. ([`8c142f2`](https://github.com/Delici0u-s/saber/commit/8c142f25))
+>   undo goes back to the stroke as drawn. The shape pen is now *Auto* in *Insert → Shapes*. A *Fill* tool (bucket, in
+>   the highlighter's tab) fills the closed shape tapped, under the ink; tap again to take the fill away. ([`8c142f2`](https://github.com/Delici0u-s/saber/commit/8c142f25))
 > - **Line styles:** solid, dashed, dotted or dash-dot strokes, picked in the pen and pencil tabs (each
 >   pen remembers its own), also kept by hold to shape. Other Saber versions draw these strokes
 >   solid. ([`6005f64`](https://github.com/Delici0u-s/saber/commit/6005f64a), [`8a432da`](https://github.com/Delici0u-s/saber/commit/8a432dab))
@@ -117,7 +117,10 @@
 >   Best) and *PDF+* in the export bar for one export's own values.
 > - **Finer ruler marks when zoomed in:** half and tenth millimetres (1/32 and 1/64 inch), and
 >   small labels (.1 to .9) between the cm labels.
-> - **Restyle selected strokes from the pen tabs:** with strokes selected, tap the pen, pencil or
+> - **Fewer toolbar buttons:** the pencil is in the pen's tab (*Ink · Pencil*, beside *size follows
+>   the pressure · same size*, so the pencil can keep one size too); fill and the laser pointer are in
+>   the highlighter's tab with tape. Each button picks what was picked last in its tab.
+> - **Restyle selected strokes from the pen tabs:** with strokes selected, tap the pen or
 >   highlighter tab to make them that kind; its size, line style and opacity apply to them too.
 > - **The colour bar doesn't linger:** closing a tool's options closes it too, and so does
 >   picking a tool without colours (eraser, laser, selection with nothing selected).

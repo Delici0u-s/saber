@@ -5,11 +5,13 @@ import 'package:perfect_freehand/perfect_freehand.dart';
 import 'package:saber/components/canvas/_rectangle_stroke.dart';
 import 'package:saber/components/canvas/_stroke.dart';
 import 'package:saber/components/canvas/stroke_shape.dart';
+import 'package:saber/components/toolbar/marker_bar.dart';
 import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/flavor_config.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/data/tools/fill.dart';
+import 'package:saber/data/tools/tool_tabs.dart';
 import 'package:saber/i18n/strings.g.dart';
 import 'package:saber/pages/editor/editor.dart';
 import 'package:sbn/has_size.dart';
@@ -149,7 +151,32 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await tester.tap(find.byTooltip(t.editor.toolbar.fill).first);
+    // In the highlighter's tab: its button picks it, again opens the tab.
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.byTooltip(ToolTabs.markerKind.label).first);
+      await tester.pumpAndSettle();
+    }
+    final fillButton = find.descendant(
+      of: find.byType(MarkerBar),
+      matching: find.byTooltip(t.editor.toolbar.fill),
+    );
+    await tester.ensureVisible(fillButton);
+    await tester.pumpAndSettle();
+    await tester.tap(fillButton);
+    await tester.pumpAndSettle();
+    // The button is the fill's now; tapping it closes the tab.
+    expect(find.byTooltip(t.editor.toolbar.fill), findsNWidgets(2));
+    final inTab = fillButton.evaluate().toSet();
+    await tester.tap(
+      find.byElementPredicate(
+        (element) =>
+            find
+                .byTooltip(t.editor.toolbar.fill)
+                .evaluate()
+                .contains(element) &&
+            !inTab.contains(element),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(state.currentTool, same(fill));
     // Notes still open with the pen.

@@ -160,6 +160,22 @@ class _CanvasImageDialogState extends State<CanvasImageDialog> {
       ),
     ];
 
+    // How opaque the picture is, in its own cell.
+    children.add(
+      _CanvasImageDialogItem(
+        onTap: null,
+        title: ImageSettingSlider.labelFor(.opacity, [widget.image]),
+        child: Center(
+          child: ImageSettingSlider(
+            setting: .opacity,
+            images: [widget.image],
+            redraw: () => setState(widget.redrawImage),
+            done: ImageSettingSlider.record,
+          ),
+        ),
+      ),
+    );
+
     final gridView = GridView.count(
       crossAxisCount: widget.singleRow ? children.length : 2,
       crossAxisSpacing: _CanvasImageDialogItem.spacing,
@@ -167,13 +183,15 @@ class _CanvasImageDialogState extends State<CanvasImageDialog> {
       shrinkWrap: true,
       children: children,
     );
-    // Under the buttons, as wide as them: the sliders don't fit in a square.
+    // Under the buttons, as wide as them: what's drawn on top of the
+    // picture.
     final sliders = Material(
       color: _CanvasImageDialogItem.color(context),
       borderRadius: _CanvasImageDialogItem.borderRadius,
       child: Padding(
         padding: _CanvasImageDialogItem.padding,
         child: ImageSettingSliders(
+          settings: ImageSetting.layering,
           images: [widget.image],
           redraw: widget.redrawImage,
         ),

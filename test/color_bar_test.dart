@@ -6,6 +6,7 @@ import 'package:saber/components/toolbar/pen_modal.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/flavor_config.dart';
 import 'package:saber/data/tools/pen.dart';
+import 'package:saber/data/tools/tool_tabs.dart';
 import 'package:saber/i18n/strings.g.dart';
 import 'package:saber/pages/editor/editor.dart';
 
@@ -73,7 +74,7 @@ void main() {
 
       // Switching to another pen keeps it; to the eraser closes it.
       await tap(t.editor.toolbar.toggleColors);
-      await tap(t.editor.pens.pencil);
+      await tap(ToolTabs.markerKind.label);
       expect(colorsOpen(), isTrue);
       await tap(t.editor.toolbar.toggleEraser);
       expect(colorsOpen(), isFalse);

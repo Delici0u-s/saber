@@ -11,6 +11,7 @@ import 'package:saber/data/tools/pen.dart';
 import 'package:saber/data/tools/pencil.dart';
 import 'package:saber/data/tools/select.dart';
 import 'package:saber/data/tools/select_box.dart';
+import 'package:saber/data/tools/tool_tabs.dart';
 import 'package:saber/i18n/strings.g.dart';
 import 'package:saber/pages/editor/editor.dart';
 import 'package:sbn/tool_id.dart';
@@ -90,9 +91,18 @@ void main() {
     );
     expect(SelectBox.currentSelect.selectResult.strokes, hasLength(2));
 
-    // The pencil tab makes them pencil strokes, still selected, with the
-    // pencil's options open.
-    await tapTab(t.editor.pens.pencil);
+    // The pen's tab, then Pencil in it, makes them pencil strokes, still
+    // selected, with the pencil's options open.
+    await tapTab(ToolTabs.pen.name);
+    final undoneToPen = List.of(strokes());
+    final pencilButton = find.descendant(
+      of: find.byType(PenModal),
+      matching: find.byTooltip(t.editor.pens.pencil),
+    );
+    await tester.ensureVisible(pencilButton);
+    await tester.pumpAndSettle();
+    await tester.tap(pencilButton);
+    await tester.pumpAndSettle();
     expect(strokes().map((s) => s.toolId), everyElement(ToolId.pencil));
     expect(
       strokes().map((s) => s.options.size),
@@ -108,6 +118,8 @@ void main() {
       matching: find.byType(CustomPaint),
     );
     final sizeBefore = strokes().first.options.size;
+    await tester.ensureVisible(slider.last);
+    await tester.pumpAndSettle();
     await tester.drag(slider.last, const Offset(60, 0));
     await tester.pumpAndSettle();
     expect(strokes().first.options.size, isNot(sizeBefore));
@@ -119,10 +131,10 @@ void main() {
     expect(strokes().first.options.size, sizeBefore);
     state.undo();
     await tester.pumpAndSettle();
-    expect(strokes(), originals);
+    expect(strokes(), undoneToPen);
 
-    // Tapping the tab again (after restyling) closes it and draws with it.
-    await tapTab(t.editor.pens.pencil);
+    // Tapping the tab again (after restyling) closes it and draws with what
+    // was picked in it.
     await tapTab(t.editor.pens.pencil);
     expect(state.currentTool, Pencil.currentPencil);
     await tester.pump(const Duration(seconds: 10));

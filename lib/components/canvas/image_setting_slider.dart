@@ -75,11 +75,17 @@ class _ImageSettingSliderState extends State<ImageSettingSlider> {
   );
 }
 
-/// [ImageSetting]s of [images], each labelled with its value, one under
-/// the other in [ImageSetting]'s order.
+/// [settings] of [images], each labelled with its value, one under the
+/// other.
 class ImageSettingSliders extends StatefulWidget {
-  const new({super.key, required this.images, required this.redraw});
+  const new({
+    super.key,
+    this.settings = ImageSetting.values,
+    required this.images,
+    required this.redraw,
+  });
 
+  final List<ImageSetting> settings;
   final List<EditorImage> images;
   final VoidCallback redraw;
 
@@ -93,7 +99,7 @@ class _ImageSettingSlidersState extends State<ImageSettingSliders> {
     mainAxisSize: .min,
     crossAxisAlignment: .stretch,
     children: [
-      for (final setting in ImageSetting.values) ...[
+      for (final setting in widget.settings) ...[
         Text(
           ImageSettingSlider.labelFor(setting, widget.images),
           textAlign: .center,

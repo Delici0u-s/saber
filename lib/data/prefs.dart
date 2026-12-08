@@ -23,7 +23,7 @@ import 'package:saber/data/tools/line_style.dart';
 import 'package:saber/data/tools/pen.dart';
 import 'package:saber/data/tools/scribble_erase.dart';
 import 'package:saber/data/tools/shape_placer.dart';
-import 'package:saber/data/tools/tape.dart';
+import 'package:saber/data/tools/tool_tabs.dart';
 import 'package:saber/pages/editor/side_by_side.dart';
 import 'package:sbn/canvas_background_pattern.dart';
 import 'package:sbn/tool_id.dart';
@@ -273,11 +273,27 @@ class Stows {
     volatile: !_isOnMainIsolate,
   );
 
-  /// Whether tape (rather than the highlighter) was picked last in the
-  /// highlighter's tab, see [Tape.highlighterTab].
-  final lastHighlighterTabIsTape = PlainStow(
-    'lastHighlighterTabIsTape',
+  /// What was picked last in the highlighter's tab ([MarkerKind.name]),
+  /// see [ToolTabs.marker].
+  final lastMarkerTab = PlainStow(
+    'lastMarkerTab',
+    MarkerKind.highlighter.name,
+    volatile: !_isOnMainIsolate,
+  );
+
+  /// Whether the pencil (rather than the fountain pen or ballpoint) was
+  /// picked last in the pen's tab, see [ToolTabs.pen].
+  final lastPenTabIsPencil = PlainStow(
+    'lastPenTabIsPencil',
     false,
+    volatile: !_isOnMainIsolate,
+  );
+
+  /// Whether the pencil's size follows the pressure, like the fountain
+  /// pen's, or stays the same, like the ballpoint's.
+  final lastPencilPressure = PlainStow(
+    'lastPencilPressure',
+    true,
     volatile: !_isOnMainIsolate,
   );
 

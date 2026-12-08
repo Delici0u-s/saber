@@ -108,10 +108,15 @@ void main() {
       matching: find.byType(Slider),
     );
     expect(sliders, findsNWidgets(ImageSetting.values.length));
-    final slider = sliders.at(ImageSetting.opacity.index);
-    // Across most of its tile.
+    // In its own cell, after the buttons (and before the wide one).
+    final slider = sliders.first;
+    expect(
+      find.ancestor(of: slider, matching: find.byType(InkWell)),
+      findsWidgets,
+    );
+    // Across most of its cell.
     final cell = tester.getRect(
-      find.ancestor(of: slider, matching: find.byType(Material)).first,
+      find.ancestor(of: slider, matching: find.byType(InkWell)).first,
     );
     final sliderRect = tester.getRect(slider);
     expect(sliderRect.width, greaterThan(cell.width * 0.75));

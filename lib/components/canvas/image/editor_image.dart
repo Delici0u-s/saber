@@ -370,6 +370,9 @@ enum ImageSetting {
   /// [EditorImage.opacity].
   opacity;
 
+  /// What's drawn on top of the picture, in the wide cell of its options.
+  static const layering = [patternAbove];
+
   double of(EditorImage image) => switch (this) {
     patternAbove => image.patternAbove,
     opacity => image.opacity,

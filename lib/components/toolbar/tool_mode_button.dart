@@ -14,7 +14,9 @@ class ToolModeButton extends StatelessWidget {
   final bool selected;
   final Widget icon;
   final String tooltip;
-  final VoidCallback onPressed;
+
+  /// Null while it can't be picked.
+  final VoidCallback? onPressed;
 
   /// The color for a mode's icon, depending on whether it's [selected].
   static Color iconColor(BuildContext context, {required bool selected}) {
