@@ -8,24 +8,21 @@ import 'package:sbn/canvas_background_pattern.dart';
 void main() {
   const divisions = CanvasBackgroundPainter.millimetreDivisions;
   const mediumEvery = CanvasBackgroundPainter.millimetreMediumEvery;
-  final fine = EditorPage.mmToExactUnits(
-    CanvasBackgroundPainter.millimetreFineMm,
-  );
-  final square = fine * divisions;
+
+  /// The spacing: 10 mm, so lines are 1, 5 and 10 mm apart.
+  final square = EditorPage.mmToExactUnits(10);
+  final fine = square / divisions;
   final margin = EditorPage.mmToExactUnits(
     CanvasBackgroundPainter.millimetreMarginMm,
   );
 
-  List<PatternElement> paper(
-    Size size, {
-    PatternLayout layout = .none,
-    int lineHeight = 40,
-  }) => CanvasBackgroundPainter.getPatternElements(
-    pattern: .millimetre,
-    size: size,
-    lineHeight: lineHeight,
-    layout: layout,
-  ).toList();
+  List<PatternElement> paper(Size size, {PatternLayout? layout}) =>
+      CanvasBackgroundPainter.getPatternElements(
+        pattern: .millimetre,
+        size: size,
+        lineHeight: square.round(),
+        layout: layout ?? PatternLayout(spacing: square),
+      ).toList();
 
   /// Where the grid is: around all its lines.
   Rect gridOf(List<PatternElement> elements) => elements
@@ -44,7 +41,7 @@ void main() {
     const Size(1400, 1000),
     const Size(300, 5000),
   ]) {
-    test('$size: 1, 5 and 10 mm lines in whole centimetres, centred, '
+    test('$size: fine, medium and bold lines in whole squares, centred, '
         'with a margin', () {
       final elements = paper(size);
       final grid = gridOf(elements);
@@ -82,14 +79,19 @@ void main() {
     });
   }
 
-  test('the same whatever the spacing (which is for typed text)', () {
-    final usual = paper(EditorPage.defaultSize);
-    for (final lineHeight in [10, 40, 200]) {
-      final elements = paper(EditorPage.defaultSize, lineHeight: lineHeight);
-      expect(
-        elements.map((e) => (e.start, e.end)),
-        usual.map((e) => (e.start, e.end)),
+  test('the spacing sets the squares', () {
+    for (final spacing in [square / 2, square * 2]) {
+      final elements = paper(
+        EditorPage.defaultSize,
+        layout: PatternLayout(spacing: spacing),
       );
+      final bold =
+          rows(elements).entries
+              .where((e) => e.value == 'bold')
+              .map((e) => e.key)
+              .toList()
+            ..sort();
+      expect(bold[1] - bold[0], moreOrLessEquals(spacing));
     }
   });
 
@@ -98,7 +100,7 @@ void main() {
     final grid = gridOf(
       paper(
         EditorPage.defaultSize,
-        layout: const PatternLayout(padding: padding),
+        layout: PatternLayout(spacing: square, padding: padding),
       ),
     );
     final inside = padding.deflateRect(Offset.zero & EditorPage.defaultSize);

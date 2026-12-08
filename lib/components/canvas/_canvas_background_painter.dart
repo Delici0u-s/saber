@@ -148,10 +148,7 @@ class CanvasBackgroundPainter extends CustomPainter {
     if (area.isEmpty) return;
     var fromTopLeft = layout.startFor(spacing);
     if (pattern == .millimetre) {
-      // Real millimetres, whatever the note's spacing, in whole squares.
-      spacing = EditorPage.mmToExactUnits(
-        millimetreFineMm * millimetreDivisions,
-      );
+      // Whole big squares (the spacing), centred, like the printed paper.
       area = _millimetreGrid(area, size, layout, spacing);
       if (area.isEmpty) return;
       fromTopLeft = Offset.zero;
@@ -319,10 +316,6 @@ class CanvasBackgroundPainter extends CustomPainter {
   /// How many fine squares [CanvasBackgroundPattern.millimetre] paper has
   /// across a big one, and every how many a medium line is.
   static const millimetreDivisions = 10, millimetreMediumEvery = 5;
-
-  /// How wide [CanvasBackgroundPattern.millimetre] paper's fine squares are,
-  /// in millimetres, like the printed paper (so big squares are 1 cm).
-  static const millimetreFineMm = 1.0;
 
   /// The least space [CanvasBackgroundPattern.millimetre] paper leaves
   /// along each edge of the page, in millimetres, unless the pattern's own
