@@ -214,12 +214,25 @@ void main() {
         await settle(() => false);
         final previewed = shown();
         expect(Pen.currentPen.color, before);
+        // Also in a circle above the pointer, so it isn't hidden by it.
+        final loupe = find.byKey(const ValueKey('eyedropperLoupe'));
+        expect(loupe, findsOneWidget);
+        final pointerAt = onScreen(onPage);
+        final circle = tester.getRect(loupe);
+        expect(circle.contains(pointerAt), isFalse);
+        expect(circle.center.dy, lessThan(pointerAt.dy));
+        expect(
+          (tester.widget<DecoratedBox>(loupe).decoration as BoxDecoration)
+              .color,
+          previewed,
+        );
         await tester.sendEventToBinding(
           pointer.up(timeStamp: tapTime + const Duration(milliseconds: 50)),
         );
         await tester.pumpAndSettle();
-        // Taken, and the button empty again.
+        // Taken, and the button and circle gone again.
         expect(Pen.currentPen.color, previewed);
+        expect(loupe, findsNothing);
         expect(shown(), isNot(previewed));
         return Pen.currentPen.color;
       }

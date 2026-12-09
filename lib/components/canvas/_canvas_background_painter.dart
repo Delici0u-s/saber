@@ -18,6 +18,7 @@ class CanvasBackgroundPainter extends CustomPainter {
     this.primaryColor = Colors.blue,
     this.secondaryColor = Colors.red,
     this.preview = false,
+    this.pixelsPerUnit,
   });
 
   final bool invert;
@@ -44,6 +45,28 @@ class CanvasBackgroundPainter extends CustomPainter {
 
   /// Whether to draw the background pattern in a preview mode (more opaque).
   final bool preview;
+
+  /// How many device pixels a page unit is drawn as on screen, or null to
+  /// draw the pattern exactly (e.g. exports). On screen, lines thinner than
+  /// a pixel are drawn a pixel wide and paler instead (so they don't come
+  /// and go between pixels), and millimetre paper's finer lines fade out
+  /// as they get too close together (see [fadeFromPixels]).
+  final double? pixelsPerUnit;
+
+  /// How many device pixels apart millimetre paper's fine (and medium)
+  /// lines are shown fully, and from how close they're hidden; faded in
+  /// between, so zooming out doesn't show an uneven blur of lines.
+  static const fadeFromPixels = 6.0, hideBelowPixels = 2.0;
+
+  /// How much of a line [apart] page units from the next one is shown
+  /// (see [fadeFromPixels]): from 0 (hidden) to 1.
+  double _shownApart(double apart) {
+    final pixels = pixelsPerUnit;
+    if (pixels == null) return 1;
+    return ((apart * pixels - hideBelowPixels) /
+            (fadeFromPixels - hideBelowPixels))
+        .clamp(0.0, 1.0);
+  }
 
   /// The pattern's lines and dots on a page of [size], each with the colour
   /// and width it's drawn in (also for exports, see [EditorExporter]).
@@ -98,7 +121,38 @@ class CanvasBackgroundPainter extends CustomPainter {
       canvas.clipRect(canvasRect);
     }
 
-    for (final (:element, :color, :width) in styledElements(size)) {
+    final background = backgroundColor.withInversion(invert);
+    // Millimetre paper's fine and medium lines, how far apart.
+    final fine =
+        patternLayout.spacingFor(lineHeight) *
+        patternLayout.printMagnify /
+        millimetreDivisions;
+    final shownFine = backgroundPattern == .millimetre
+        ? _shownApart(fine)
+        : 1.0;
+    final shownMedium = backgroundPattern == .millimetre
+        ? _shownApart(fine * millimetreMediumEvery)
+        : 1.0;
+    for (var (:element, :color, :width) in styledElements(size)) {
+      final shown = element.isFine
+          ? shownFine
+          : element.isMedium
+          ? shownMedium
+          : 1.0;
+      if (shown == 0) continue;
+      // At least a pixel wide, as pale as it's thinner.
+      final pixels = pixelsPerUnit;
+      if (pixels != null && width * pixels < 1) {
+        color = color.withValues(alpha: color.a * width * pixels);
+        width = 1 / pixels;
+      }
+      if (shown < 1) {
+        // Millimetre paper's lines are solid (see [styledElements]): faded
+        // into the paper, so crossings stay even.
+        color = background.a == 1
+            ? Color.lerp(background, color, shown)!
+            : color.withValues(alpha: color.a * shown);
+      }
       paint
         ..color = color
         ..strokeWidth = width;
@@ -123,7 +177,15 @@ class CanvasBackgroundPainter extends CustomPainter {
       oldDelegate.lineHeight != lineHeight ||
       oldDelegate.patternLayout != patternLayout ||
       oldDelegate.primaryColor != primaryColor ||
-      oldDelegate.secondaryColor != secondaryColor;
+      oldDelegate.secondaryColor != secondaryColor ||
+      _zoomStep(oldDelegate.pixelsPerUnit) != _zoomStep(pixelsPerUnit);
+
+  /// [pixelsPerUnit] in steps of [_zoomStepRatio], so the pattern is only
+  /// drawn again (e.g. while pinching) when that changes enough to show.
+  static int? _zoomStep(double? pixelsPerUnit) => pixelsPerUnit == null
+      ? null
+      : (log(pixelsPerUnit) / log(_zoomStepRatio)).round();
+  static const _zoomStepRatio = 1.1;
 
   /// The lines and dots of [pattern] on a page of [size], [lineHeight]
   /// apart, laid out by [layout]: lined, college, grid and dot patterns

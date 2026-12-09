@@ -64,11 +64,15 @@ class InnerCanvas extends StatefulWidget {
 
   /// Paints [page]'s background: its colour and [coreInfo]'s pattern, or
   /// white under a background image.
+  /// With [screenScale] (how many logical pixels a page unit is shown as),
+  /// the pattern is drawn for the screen (see
+  /// [CanvasBackgroundPainter.pixelsPerUnit]).
   static CanvasBackgroundPainter backgroundPainter(
     BuildContext context,
     EditorCoreInfo coreInfo,
-    EditorPage page,
-  ) {
+    EditorPage page, {
+    double? screenScale,
+  }) {
     final colorScheme = ColorScheme.of(context);
     return backgroundPainterWith(
       coreInfo,
@@ -76,6 +80,9 @@ class InnerCanvas extends StatefulWidget {
       invert: invertIn(context),
       primaryColor: pageColorIn(context, colorScheme.primary),
       secondaryColor: pageColorIn(context, colorScheme.secondary),
+      pixelsPerUnit: screenScale == null
+          ? null
+          : screenScale * MediaQuery.devicePixelRatioOf(context),
     );
   }
 
@@ -89,6 +96,7 @@ class InnerCanvas extends StatefulWidget {
     required Color primaryColor,
     required Color secondaryColor,
     bool patternOnly = false,
+    double? pixelsPerUnit,
   }) {
     final hasImage = page.backgroundImage != null;
     final pattern = coreInfo.patternOf(page);
@@ -107,6 +115,7 @@ class InnerCanvas extends StatefulWidget {
       patternLayout: pattern.layout,
       primaryColor: primaryColor,
       secondaryColor: secondaryColor,
+      pixelsPerUnit: pixelsPerUnit,
     );
   }
 
@@ -189,7 +198,12 @@ class _InnerCanvasState extends State<InnerCanvas> {
 
     return RepaintBoundary(
       child: CustomPaint(
-        painter: InnerCanvas.backgroundPainter(context, widget.coreInfo, page),
+        painter: InnerCanvas.backgroundPainter(
+          context,
+          widget.coreInfo,
+          page,
+          screenScale: widget.screenScale,
+        ),
         foregroundPainter: CanvasPainter(
           repaint: widget.redrawPageListenable,
           invert: invert,

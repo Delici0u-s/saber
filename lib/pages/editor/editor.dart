@@ -7,7 +7,7 @@ import 'dart:typed_data';
 import 'package:collapsible/collapsible.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/foundation.dart' show ValueListenable, kDebugMode;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -1059,6 +1059,7 @@ class EditorState extends State<Editor> {
     final page = coreInfo.pages[dragPageIndex!];
     if (_colorPick case final pick?) {
       pick.position = page.renderBox!.globalToLocal(details.focalPoint);
+      _pickPointer.value = details.focalPoint;
       _previewPickedColor();
       return;
     }
@@ -3210,6 +3211,9 @@ class EditorState extends State<Editor> {
   /// The colour pick in progress, between [onDrawStart] and [onDrawEnd].
   _ColorPick? _colorPick;
 
+  /// Where the pointer picking a colour is (global), for [_Loupe].
+  final _pickPointer = ValueNotifier<Offset?>(null);
+
   /// Starts picking a colour on [page] at [focalPoint] (global): draws the
   /// page once to read its pixels from, and previews the colour there.
   void _startColorPick(
@@ -3217,6 +3221,7 @@ class EditorState extends State<Editor> {
     Offset focalPoint,
     PointerDeviceKind? kind,
   ) {
+    _pickPointer.value = focalPoint;
     final pick = _colorPick = _ColorPick(
       page: page,
       position: page.renderBox!.globalToLocal(focalPoint),
@@ -3248,6 +3253,7 @@ class EditorState extends State<Editor> {
     final color = _pickedColor.value;
     _colorPick = null;
     _pickedColor.value = null;
+    _pickPointer.value = null;
     _pickingColor.value = false;
     dragPageIndex = null;
     if (color != null) _setColor(color);
@@ -3741,7 +3747,7 @@ class EditorState extends State<Editor> {
         stows.editorToolbarAlignment.value == .left ||
         stows.editorToolbarAlignment.value == .right;
 
-    final Widget canvas = CanvasGestureDetector(
+    final Widget canvasAlone = CanvasGestureDetector(
       key: _canvasGestureDetectorKey,
       filePath: coreInfo.filePath,
       isDrawGesture: isDrawGesture,
@@ -3781,6 +3787,21 @@ class EditorState extends State<Editor> {
       lockPosition: widget.embedding?.lockPosition ?? false,
       onTap: _onTap,
       onDoubleTap: _onDoubleTap,
+    );
+    // The colour under the eyedropper, beside the pointer while picking.
+    final Widget canvas = Stack(
+      children: [
+        canvasAlone,
+        Positioned.fill(
+          child: IgnorePointer(
+            child: _Loupe(
+              pointer: _pickPointer,
+              color: _pickedColor,
+              invert: InnerCanvas.invertIn(context),
+            ),
+          ),
+        ),
+      ],
     );
     if (widget.embedding != null) return canvas;
 
@@ -4841,6 +4862,72 @@ class _DrawnPixels {
       bytes.getUint8(i),
       bytes.getUint8(i + 1),
       bytes.getUint8(i + 2),
+    );
+  }
+}
+
+/// A circle filled with [color] beside (above) [pointer], while both are
+/// set: the colour under the eyedropper, which a finger or the cursor would
+/// otherwise hide. Inside the area it's given.
+class _Loupe extends StatelessWidget {
+  const new({required this.pointer, required this.color, required this.invert});
+
+  /// Where the pointer is, globally.
+  final ValueListenable<Offset?> pointer;
+
+  /// The colour picked (as saved, see [invert]).
+  final ValueListenable<Color?> color;
+
+  /// Whether pages are drawn inverted, as the colour is shown.
+  final bool invert;
+
+  /// How big the circle is: as big as something to touch, so it shows
+  /// past a finger.
+  static const diameter = kMinInteractiveDimension;
+
+  /// How thick its ring is.
+  static const ring = 3.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = ColorScheme.of(context);
+    return ListenableBuilder(
+      listenable: Listenable.merge([pointer, color]),
+      builder: (context, _) {
+        final at = pointer.value, picked = color.value;
+        final box = context.findRenderObject() as RenderBox?;
+        if (at == null || picked == null || box == null || !box.hasSize) {
+          return const SizedBox.shrink();
+        }
+        final local = box.globalToLocal(at);
+        // Above the pointer, by a circle's height, inside the area.
+        final center = Offset(
+          local.dx.clamp(
+            diameter / 2,
+            max(diameter / 2, box.size.width - diameter / 2),
+          ),
+          (local.dy - diameter).clamp(
+            diameter / 2,
+            max(diameter / 2, box.size.height - diameter / 2),
+          ),
+        );
+        return Stack(
+          children: [
+            Positioned.fromRect(
+              rect: Rect.fromCircle(center: center, radius: diameter / 2),
+              child: DecoratedBox(
+                key: const ValueKey('eyedropperLoupe'),
+                decoration: BoxDecoration(
+                  color: picked.withInversion(invert),
+                  shape: .circle,
+                  border: Border.all(color: colorScheme.onSurface, width: ring),
+                  boxShadow: kElevationToShadow[4],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

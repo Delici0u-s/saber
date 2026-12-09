@@ -139,4 +139,101 @@ void main() {
     );
     expect(CanvasBackgroundPattern.millimetre.name, 'millimetre');
   });
+
+  group('on screen', () {
+    /// The lines [CanvasBackgroundPainter.paint] draws on a page of
+    /// [EditorPage.defaultSize] at [pixelsPerUnit], by the kind of line.
+    Map<String, List<({Color color, double width})>> drawn(
+      double? pixelsPerUnit,
+    ) {
+      final canvas = _LinesCanvas();
+      final painter = CanvasBackgroundPainter(
+        invert: false,
+        backgroundColor: Colors.white,
+        backgroundPattern: .millimetre,
+        lineHeight: square.round(),
+        lineThickness: 3,
+        patternLayout: PatternLayout(spacing: square),
+        pixelsPerUnit: pixelsPerUnit,
+      );
+      painter.paint(canvas, EditorPage.defaultSize);
+      final elements = {
+        for (final e in painter.styledElements(EditorPage.defaultSize))
+          (e.element.start, e.element.end): kindOf(e.element),
+      };
+      final byKind = <String, List<({Color color, double width})>>{};
+      for (final line in canvas.lines) {
+        byKind.putIfAbsent(elements[(line.from, line.to)]!, () => []).add((
+          color: line.color,
+          width: line.width,
+        ));
+      }
+      return byKind;
+    }
+
+    const fadeFrom = CanvasBackgroundPainter.fadeFromPixels;
+    const hideBelow = CanvasBackgroundPainter.hideBelowPixels;
+    // How many device pixels a unit is for fine lines [pixelsApart] apart.
+    double at(double pixelsApart) => pixelsApart / fine;
+
+    test('exactly as in exports without a screen scale', () {
+      final exact = drawn(null);
+      final styled = drawn(at(fadeFrom * 10));
+      expect(exact.keys, containsAll(['fine', 'medium', 'bold']));
+      expect(styled['fine']!.length, exact['fine']!.length);
+    });
+
+    for (final pixelsApart in [
+      hideBelow / 2,
+      hideBelow,
+      (hideBelow + fadeFrom) / 2,
+      fadeFrom,
+      fadeFrom * 4,
+    ]) {
+      test('fine lines $pixelsApart px apart', () {
+        final lines = drawn(at(pixelsApart));
+        final pixels = at(pixelsApart);
+        final fineLines = lines['fine'] ?? const [];
+        if (pixelsApart <= hideBelow) {
+          expect(fineLines, isEmpty, reason: 'hidden when crowded');
+        } else {
+          expect(fineLines, isNotEmpty);
+        }
+        // All at least a pixel wide, and the same: none come and go.
+        for (final kind in lines.values) {
+          for (final line in kind) {
+            // (Paint keeps widths as 32-bit floats.)
+            expect(line.width * pixels, greaterThanOrEqualTo(1 - 1e-6));
+          }
+          expect(kind.map((l) => (l.color, l.width)).toSet(), hasLength(1));
+        }
+        // Fainter (closer to the paper) while fading.
+        if (fineLines.isNotEmpty && pixelsApart < fadeFrom) {
+          final full = drawn(at(fadeFrom))['fine']!.first.color;
+          expect(
+            fineLines.first.color.computeLuminance(),
+            greaterThan(full.computeLuminance()),
+          );
+        }
+        // The bold lines are always there.
+        expect(lines['bold'], isNotEmpty);
+      });
+    }
+  });
+}
+
+/// Records the lines drawn on it.
+class _LinesCanvas implements Canvas {
+  final lines = <({Offset from, Offset to, Color color, double width})>[];
+
+  @override
+  void drawLine(Offset p1, Offset p2, Paint paint) => lines.add((
+    from: p1,
+    to: p2,
+    color: paint.color,
+    width: paint.strokeWidth,
+  ));
+
+  @override
+  void noSuchMethod(Invocation invocation) {}
 }
