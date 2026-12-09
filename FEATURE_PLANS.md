@@ -1193,7 +1193,7 @@ long-press it → *Smooth*.
   and curved parts stay arcs (19d), so it can still be edited.
 - Needs 19d first. With 19a, crossed shapes can already be *filled* in parts without this.
 
-### 19f. Fewer toolbar buttons (decided)
+### 19f. Fewer toolbar buttons (built 2026-12-09, laser pointer in the highlighter's tab too)
 
 The writing group goes from 7 buttons to 5:
 - **Fill joins the highlighter's button:** its tab holds highlighter, tape and fill, and the button
@@ -1211,7 +1211,7 @@ The writing group goes from 7 buttons to 5:
 - The tools in 19h add no toolbar buttons: the eraser filter goes in the eraser tab, the eyedropper
   in the colour bar, insert space in the select tab, the compass in the ruler's picker.
 
-### 19g. Shapes in grids (decided: category buttons, like painting apps)
+### 19g. Shapes in grids (built 2026-12-09 without the arc shapes; named *Lines · Closed shapes · Graphs*)
 
 The shapes bar becomes: **Auto · Lines · Shapes · Graphs**, then size, line style and opacity.
 - Each category button shows the shape last picked in it. A tap picks that shape; a tap on the

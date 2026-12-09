@@ -494,6 +494,10 @@ editor:
     star: Star
     axes: Axes
     corners: Corners
+    categories:
+      lines: Lines
+      closed: Closed shapes
+      graphs: Graphs
   menu:
     clearPage: Clear page $page/$totalPages
     clearAllPages: Clear all pages

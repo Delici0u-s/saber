@@ -299,6 +299,13 @@ class Stows {
 
   /// [ShapeSample.name] of the shape placed last, and how many corners a
   /// polygon or star gets (see [ShapePlacer]).
+  /// [ShapeSample.name]s of the shape picked last in each
+  /// [ShapeCategory], see [ShapePlacer.lastIn].
+  final lastShapeInCategories = PlainStow(
+    'lastShapeInCategories',
+    <String>[],
+    volatile: !_isOnMainIsolate,
+  );
   final lastShapeSample = PlainStow(
         'lastShapeSample',
         'rectangle',

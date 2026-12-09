@@ -117,6 +117,8 @@
 >   Best) and *PDF+* in the export bar for one export's own values.
 > - **Finer ruler marks when zoomed in:** half and tenth millimetres (1/32 and 1/64 inch), and
 >   small labels (.1 to .9) between the cm labels.
+> - **Shapes in grids:** *Insert → Shapes* has *Auto*, *Lines*, *Closed shapes* and *Graphs*; tap a
+>   group again for a grid of its shapes.
 > - **Fewer toolbar buttons:** the pencil is in the pen's tab (*Ink · Pencil*, beside *size follows
 >   the pressure · same size*, so the pencil can keep one size too); fill and the laser pointer are in
 >   the highlighter's tab with tape. Each button picks what was picked last in its tab.

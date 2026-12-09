@@ -41,6 +41,13 @@ enum ShapeSample {
     axes => t.editor.shapes.axes,
   };
 
+  /// The group it's picked from in the shapes bar.
+  ShapeCategory get category => switch (this) {
+    line || arrow || doubleArrow => .lines,
+    axes => .graphs,
+    _ => .closed,
+  };
+
   /// Whether it has [corners] to choose (see [Stows.lastShapeCorners]).
   bool get hasCorners => this == polygon || this == star;
 
@@ -146,6 +153,25 @@ enum ShapeSample {
   static const _snapAngle = pi / 12;
 }
 
+/// A group of [ShapeSample]s, one button in the shapes bar, which opens
+/// a grid of them.
+enum ShapeCategory {
+  lines,
+  closed,
+  graphs;
+
+  List<ShapeSample> get samples => [
+    for (final sample in ShapeSample.values)
+      if (sample.category == this) sample,
+  ];
+
+  String get label => switch (this) {
+    lines => t.editor.shapes.categories.lines,
+    closed => t.editor.shapes.categories.closed,
+    graphs => t.editor.shapes.categories.graphs,
+  };
+}
+
 /// Places a [ShapeSample] by dragging it out, or in [auto] recognises the
 /// shape drawn roughly (see [Stroke.detectShape]), with the colour, size,
 /// line style and opacity of the pen used last ([Pen.currentPen]).
@@ -174,7 +200,25 @@ class ShapePlacer extends Pen {
 
   /// The shape placed, unless [auto].
   ShapeSample get sample => .fromJson(stows.lastShapeSample.value);
-  set sample(ShapeSample sample) => stows.lastShapeSample.value = sample.name;
+  set sample(ShapeSample sample) {
+    stows.lastShapeSample.value = sample.name;
+    stows.lastShapeInCategories.value = [
+      for (final name in stows.lastShapeInCategories.value)
+        if (ShapeSample.values.asNameMap()[name]?.category != sample.category)
+          name,
+      sample.name,
+    ];
+  }
+
+  /// The shape picked last in [category] (its first if none was).
+  ShapeSample lastIn(ShapeCategory category) {
+    if (!auto && sample.category == category) return sample;
+    for (final name in stows.lastShapeInCategories.value) {
+      final picked = ShapeSample.values.asNameMap()[name];
+      if (picked?.category == category) return picked!;
+    }
+    return category.samples.first;
+  }
 
   /// Whether shapes are drawn roughly and recognised (the row's *Auto*)
   /// instead of dragged out.

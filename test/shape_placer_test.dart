@@ -107,14 +107,31 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    /// Picks [sample] from its category's grid: the category's button
+    /// picks the shape shown on it, then opens the grid.
+    Future<void> pick(ShapeSample sample) async {
+      final category = find.byTooltip(sample.category.label);
+      if (stows.lastShapeSample.value == sample.name) return;
+      if (ShapePlacer.currentPlacer.auto ||
+          ShapePlacer.currentPlacer.sample.category != sample.category) {
+        await tester.tap(category);
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(category);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(sample.label));
+      await tester.pumpAndSettle();
+      // Closed once picked.
+      expect(find.byTooltip(sample.label), findsNothing);
+    }
+
     // The Shapes button picks the placer and shows the shapes.
     await tester.tap(find.byTooltip(t.editor.toolbar.shapes).first);
     await tester.pumpAndSettle();
     expect(state.currentTool, same(ShapePlacer.currentPlacer));
     // Notes still open with the pen, not the shape pen.
     expect(stows.lastTool.value, isNot(ToolId.shapePen));
-    await tester.tap(find.byTooltip(t.editor.shapes.ellipse));
-    await tester.pumpAndSettle();
+    await pick(ShapeSample.ellipse);
     expect(stows.lastShapeSample.value, ShapeSample.ellipse.name);
 
     await drag(const Offset(200, 200), const Offset(500, 400));
@@ -123,8 +140,10 @@ void main() {
     expect(ellipse.center.dy, closeTo(300, 1e-6));
 
     // Another shape; a tap places nothing.
-    await tester.tap(find.byTooltip(t.editor.shapes.arrow));
-    await tester.pumpAndSettle();
+    await pick(ShapeSample.arrow);
+    // The lines' button shows the arrow now, the closed shapes' the ellipse.
+    expect(ShapePlacer.currentPlacer.lastIn(.closed), ShapeSample.ellipse);
+    expect(ShapePlacer.currentPlacer.lastIn(.lines), ShapeSample.arrow);
     await drag(const Offset(200, 450), const Offset(600, 480));
     expect(page.strokes, hasLength(2));
     expect((page.strokes.last.shape! as PathShape).endHead, isTrue);
@@ -135,6 +154,24 @@ void main() {
     state.undo();
     await tester.pump();
     expect(page.strokes, hasLength(1));
+
+    // A polygon: the grid stays open for its corners.
+    final cornersBefore = ShapePlacer.currentPlacer.corners;
+    addTearDown(() => ShapePlacer.currentPlacer.corners = cornersBefore);
+    await tester.tap(find.byTooltip(ShapeCategory.closed.label));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(ShapeCategory.closed.label));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(t.editor.shapes.polygon));
+    await tester.pumpAndSettle();
+    expect(stows.lastShapeSample.value, ShapeSample.polygon.name);
+    await tester.tap(find.byIcon(Icons.add).last);
+    await tester.pumpAndSettle();
+    expect(ShapePlacer.currentPlacer.corners, cornersBefore + 1);
+    // The category's button closes it.
+    await tester.tap(find.byTooltip(ShapeCategory.closed.label));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip(t.editor.shapes.polygon), findsNothing);
 
     // Auto: drawn roughly, recognised on lifting the pen.
     await tester.tap(find.byTooltip(t.editor.shapes.auto));

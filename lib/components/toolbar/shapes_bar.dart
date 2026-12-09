@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/toolbar/line_style_picker.dart';
 import 'package:saber/components/toolbar/opacity_picker.dart';
@@ -10,8 +12,9 @@ import 'package:saber/data/tools/shape_placer.dart';
 import 'package:saber/i18n/strings.g.dart';
 
 /// The options of [ShapePlacer]: *Auto* (drawn roughly and recognised) or
-/// which shape (each shown as itself), how many corners a polygon or star has, and the size, line style and
-/// opacity of the pen it draws with.
+/// a shape from one of the [ShapeCategory] buttons (each showing the shape
+/// picked last in it, a grid of them when tapped again), and the size,
+/// line style and opacity of the pen it draws with.
 class ShapesBar extends StatefulWidget {
   const new({super.key});
 
@@ -42,28 +45,15 @@ class _ShapesBarState extends State<ShapesBar> {
             color: ToolModeButton.iconColor(context, selected: auto),
           ),
         ),
-        for (final option in ShapeSample.values)
-          ToolModeButton(
-            selected: option == sample,
-            tooltip: option.label,
-            onPressed: () => setState(() => _placer.sample = option),
-            icon: _ShapeIcon(
-              sample: option,
-              corners: _placer.corners,
-              color: ToolModeButton.iconColor(
-                context,
-                selected: option == sample,
-              ),
-            ),
-          ),
-        if (sample?.hasCorners ?? false) ...[
-          const SizedBox.square(dimension: 8),
-          _CornersPicker(
-            axis: axis,
+        for (final category in ShapeCategory.values)
+          _CategoryButton(
+            category: category,
+            shown: _placer.lastIn(category),
+            selected: sample?.category == category,
             corners: _placer.corners,
-            onChanged: (corners) => setState(() => _placer.corners = corners),
+            onPicked: (picked) => setState(() => _placer.sample = picked),
+            onCorners: (corners) => setState(() => _placer.corners = corners),
           ),
-        ],
         const SizedBox.square(dimension: 8),
         SizePicker(axis: axis, pen: pen),
         if (pen.lineStyleStow != null) ...[
@@ -77,6 +67,106 @@ class _ShapesBarState extends State<ShapesBar> {
       ],
     );
   }
+}
+
+/// A [ShapeCategory]'s button, showing [shown] (the shape picked last in
+/// it): a tap picks that shape; once picked ([selected]), a tap opens a
+/// grid of the category's shapes (with the corners of a polygon or star).
+class _CategoryButton extends StatefulWidget {
+  const new({
+    required this.category,
+    required this.shown,
+    required this.selected,
+    required this.corners,
+    required this.onPicked,
+    required this.onCorners,
+  });
+
+  final ShapeCategory category;
+  final ShapeSample shown;
+  final bool selected;
+  final int corners;
+  final ValueChanged<ShapeSample> onPicked;
+  final ValueChanged<int> onCorners;
+
+  @override
+  State<_CategoryButton> createState() => _CategoryButtonState();
+}
+
+class _CategoryButtonState extends State<_CategoryButton> {
+  final _menu = MenuController();
+
+  @override
+  Widget build(BuildContext context) {
+    final samples = widget.category.samples;
+    // About square: as many columns as rows.
+    final columns = sqrt(samples.length).ceil();
+    return MenuAnchor(
+      controller: _menu,
+      menuChildren: [
+        Padding(
+          padding: const .all(_gridPadding),
+          child: Column(
+            mainAxisSize: .min,
+            children: [
+              for (var row = 0; row * columns < samples.length; row++)
+                Row(
+                  mainAxisSize: .min,
+                  children: [
+                    for (final sample
+                        in samples.skip(row * columns).take(columns))
+                      ToolModeButton(
+                        selected: widget.selected && sample == widget.shown,
+                        tooltip: sample.label,
+                        onPressed: () {
+                          widget.onPicked(sample);
+                          // Open on, to set the corners.
+                          if (!sample.hasCorners) _menu.close();
+                        },
+                        icon: _ShapeIcon(
+                          sample: sample,
+                          corners: widget.corners,
+                          color: ToolModeButton.iconColor(
+                            context,
+                            selected: widget.selected && sample == widget.shown,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              if (widget.selected && widget.shown.hasCorners)
+                _CornersPicker(
+                  axis: .horizontal,
+                  corners: widget.corners,
+                  onChanged: widget.onCorners,
+                ),
+            ],
+          ),
+        ),
+      ],
+      builder: (context, menu, _) => ToolModeButton(
+        selected: widget.selected,
+        tooltip: widget.category.label,
+        onPressed: () {
+          if (menu.isOpen) {
+            menu.close();
+          } else if (widget.selected && samples.length > 1) {
+            menu.open();
+          } else {
+            widget.onPicked(widget.shown);
+          }
+        },
+        icon: _ShapeIcon(
+          sample: widget.shown,
+          corners: widget.corners,
+          color: ToolModeButton.iconColor(context, selected: widget.selected),
+        ),
+      ),
+    );
+  }
+
+  /// Around the grid of shapes.
+  static const _gridPadding = 4.0;
 }
 
 /// [sample] drawn as an icon: the shape itself, as it's placed.

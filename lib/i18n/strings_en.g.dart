@@ -1788,6 +1788,8 @@ class Translations$editor$shapes$en {
 
 	/// en: 'Corners'
 	String get corners => 'Corners';
+
+	late final Translations$editor$shapes$categories$en categories = Translations$editor$shapes$categories$en.internal(_root);
 }
 
 // Path: editor.menu
@@ -2207,6 +2209,24 @@ class Translations$editor$penOptions$lineStyles$en {
 
 	/// en: 'Dash-dot line'
 	String get dashDot => 'Dash-dot line';
+}
+
+// Path: editor.shapes.categories
+class Translations$editor$shapes$categories$en {
+	Translations$editor$shapes$categories$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Lines'
+	String get lines => 'Lines';
+
+	/// en: 'Closed shapes'
+	String get closed => 'Closed shapes';
+
+	/// en: 'Graphs'
+	String get graphs => 'Graphs';
 }
 
 // Path: editor.menu.patternLayout
