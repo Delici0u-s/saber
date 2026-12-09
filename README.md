@@ -121,8 +121,8 @@
 >   group again for a grid of its shapes.
 > - **Eraser filter:** erase everything, only pens, only highlighter and tape, or only fills; inside a
 >   filled shape the eraser takes away just the fill.
-> - **Eyedropper:** at the end of the colour bar; tap it, then tap ink, a fill or a picture to take its
->   colour.
+> - **Eyedropper:** at the end of the colour bar; tap it, then press the page: the colour under your
+>   finger shows while you hold, and is taken when you lift it (ink, fills, pictures, paper).
 > - **Fewer toolbar buttons:** the pencil is a toggle in the pen's tab (beside *size follows the
 >   pressure · same size*, so the pencil can keep one size too), as is the *shape pen*, which turns each
 >   stroke into the shape it's recognised as; fill and the laser pointer are in the highlighter's tab

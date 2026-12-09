@@ -951,13 +951,9 @@ class EditorState extends State<Editor> {
     Pen.onHeldStill = _showHeldStill;
     final page = coreInfo.pages[dragPageIndex!];
     if (_pickingColor.value) {
-      // Takes the colour; draws nothing.
-      _pickColorAt(
-        page,
-        page.renderBox!.globalToLocal(details.focalPoint),
-        details.kind,
-      );
-      dragPageIndex = null;
+      // Previews the colour under the pointer, taken when it's lifted
+      // (see [onDrawEnd]); draws nothing.
+      _startColorPick(page, details.focalPoint, details.kind);
       return;
     }
     _rulerSnap = currentTool is Pen && !_drawingInZoomWindow
@@ -1061,6 +1057,11 @@ class EditorState extends State<Editor> {
       return;
     }
     final page = coreInfo.pages[dragPageIndex!];
+    if (_colorPick case final pick?) {
+      pick.position = page.renderBox!.globalToLocal(details.focalPoint);
+      _previewPickedColor();
+      return;
+    }
     if (currentTool is Pen && !_drawingInZoomWindow) {
       _rulerSnap = ruler.snapFor(details.focalPoint, current: _rulerSnap);
     }
@@ -2450,6 +2451,10 @@ class EditorState extends State<Editor> {
 
   void onDrawEnd(ScaleEndDetails details) {
     _rulerSnap = null;
+    if (_colorPick != null) {
+      _finishColorPick();
+      return;
+    }
     if (dragPageIndex == null) {
       return;
     }
@@ -3194,29 +3199,81 @@ class EditorState extends State<Editor> {
   }
 
   /// Whether the next tap on a page takes the colour there (the colour
-  /// bar's eyedropper), see [_pickColorAt].
+  /// bar's eyedropper), see [_startColorPick].
   final _pickingColor = ValueNotifier(false);
 
-  /// Makes the colour at [position] on [page] the current one: a stroke's
-  /// (within a touch's reach of [kind]), else a fill's, else a picture's
-  /// pixel as drawn. Nothing changes elsewhere.
-  Future<void> _pickColorAt(
+  /// The colour under the pointer while picking one, shown by the colour
+  /// bar's eyedropper and taken when the pointer is lifted (null when
+  /// there's none yet).
+  final _pickedColor = ValueNotifier<Color?>(null);
+
+  /// The colour pick in progress, between [onDrawStart] and [onDrawEnd].
+  _ColorPick? _colorPick;
+
+  /// Starts picking a colour on [page] at [focalPoint] (global): draws the
+  /// page once to read its pixels from, and previews the colour there.
+  void _startColorPick(
     EditorPage page,
-    Offset position,
+    Offset focalPoint,
     PointerDeviceKind? kind,
-  ) async {
+  ) {
+    final pick = _colorPick = _ColorPick(
+      page: page,
+      position: page.renderBox!.globalToLocal(focalPoint),
+      reach:
+          computeHitSlop(
+            kind ?? .touch,
+            MediaQuery.maybeGestureSettingsOf(context),
+          ) /
+          _screenScaleOf(page),
+      invert: InnerCanvas.invertIn(context),
+    );
+    _previewPickedColor();
+    _drawnPixels(page).then((pixels) {
+      if (!identical(_colorPick, pick)) return;
+      pick.pixels = pixels;
+      _previewPickedColor();
+    });
+  }
+
+  /// Shows the colour under the pointer (see [_ColorPick.color]).
+  void _previewPickedColor() {
+    if (_colorPick case final pick?) {
+      _pickedColor.value = pick.color ?? _pickedColor.value;
+    }
+  }
+
+  /// Takes the colour last under the pointer, if any, and ends picking.
+  void _finishColorPick() {
+    final color = _pickedColor.value;
+    _colorPick = null;
+    _pickedColor.value = null;
     _pickingColor.value = false;
-    final reach =
-        computeHitSlop(
-          kind ?? .touch,
-          MediaQuery.maybeGestureSettingsOf(context),
-        ) /
-        _screenScaleOf(page);
-    final color =
-        _strokeColorAt(page, position, reach) ??
-        await _pictureColorAt(page, position);
-    if (color == null || !mounted) return;
-    _setColor(color);
+    dragPageIndex = null;
+    if (color != null) _setColor(color);
+  }
+
+  /// [page] as it's drawn (pictures, its background, pattern, ink), in
+  /// page units; null if it can't be read.
+  Future<_DrawnPixels?> _drawnPixels(EditorPage page) async {
+    final canvas = page.renderBox;
+    if (canvas is! RenderRepaintBoundary) {
+      log.warning('Eyedropper: the page canvas is a ${canvas.runtimeType}');
+      return null;
+    }
+    try {
+      final drawn = await canvas.toImage();
+      try {
+        final bytes = await drawn.toByteData(format: .rawStraightRgba);
+        if (bytes == null) return null;
+        return _DrawnPixels(bytes, drawn.width, drawn.height);
+      } finally {
+        drawn.dispose();
+      }
+    } catch (e, stackTrace) {
+      log.warning('Eyedropper: reading the page failed', e, stackTrace);
+      return null;
+    }
   }
 
   /// The colour of the ink at [position] (within [reach]), topmost first,
@@ -3256,35 +3313,6 @@ class EditorState extends State<Editor> {
       nearest = min(nearest, (from + along * t - position).distance);
     }
     return nearest;
-  }
-
-  /// The pixel of a picture at [position] on [page] as it's drawn, or null
-  /// if there's no picture there.
-  Future<Color?> _pictureColorAt(EditorPage page, Offset position) async {
-    final onPicture = [
-      ?page.backgroundImage,
-      ...page.images,
-    ].any((image) => image.dstRect.contains(position));
-    final canvas = page.renderBox;
-    if (!onPicture || canvas is! RenderRepaintBoundary) return null;
-    final invert = InnerCanvas.invertIn(context);
-    // In page units, like [position].
-    final drawn = await canvas.toImage();
-    try {
-      final bytes = await drawn.toByteData(format: .rawStraightRgba);
-      if (bytes == null) return null;
-      final x = position.dx.floor().clamp(0, drawn.width - 1);
-      final y = position.dy.floor().clamp(0, drawn.height - 1);
-      final i = (y * drawn.width + x) * 4;
-      return Color.fromARGB(
-        255,
-        bytes.getUint8(i),
-        bytes.getUint8(i + 1),
-        bytes.getUint8(i + 2),
-      ).withInversion(invert);
-    } finally {
-      drawn.dispose();
-    }
   }
 
   /// Prompts the user to pick photos from their device.
@@ -3809,6 +3837,7 @@ class EditorState extends State<Editor> {
           ),
           setColor: _setColor,
           pickingColor: _pickingColor,
+          pickedColor: _pickedColor,
           quillFocus: quillFocus,
           textEditing: currentTool == Tool.textEditing,
           toggleTextEditing: () => setState(() {
@@ -4760,5 +4789,58 @@ class _RenderReportSize extends RenderProxyBox {
   void performLayout() {
     super.performLayout();
     onLayout(size);
+  }
+}
+
+/// A colour being picked with the eyedropper (see
+/// [EditorState._startColorPick]).
+class _ColorPick {
+  new({
+    required this.page,
+    required this.position,
+    required this.reach,
+    required this.invert,
+  });
+
+  final EditorPage page;
+
+  /// Where the pointer is on [page].
+  Offset position;
+
+  /// How far from ink a touch still takes its colour, in page units.
+  final double reach;
+
+  /// Whether the page is drawn with inverted colours (dark mode), which
+  /// [pixels] are undone from.
+  final bool invert;
+
+  /// [page] as drawn, once read.
+  _DrawnPixels? pixels;
+
+  /// The colour at [position]: the ink's (within [reach]), else the fill's,
+  /// else the pixel drawn there; null until the page is read.
+  Color? get color =>
+      EditorState._strokeColorAt(page, position, reach) ??
+      pixels?.at(position)?.withInversion(invert);
+}
+
+/// A drawn page's pixels, one per page unit.
+class _DrawnPixels {
+  new(this.bytes, this.width, this.height);
+
+  final ByteData bytes;
+  final int width, height;
+
+  /// The opaque colour at [position], or null outside.
+  Color? at(Offset position) {
+    final x = position.dx.floor(), y = position.dy.floor();
+    if (x < 0 || y < 0 || x >= width || y >= height) return null;
+    final i = (y * width + x) * 4;
+    return Color.fromARGB(
+      255,
+      bytes.getUint8(i),
+      bytes.getUint8(i + 1),
+      bytes.getUint8(i + 2),
+    );
   }
 }

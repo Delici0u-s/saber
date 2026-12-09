@@ -7,6 +7,7 @@ import 'package:perfect_freehand/perfect_freehand.dart';
 import 'package:saber/components/canvas/_asset_cache.dart';
 import 'package:saber/components/canvas/_stroke.dart';
 import 'package:saber/components/canvas/image/editor_image.dart';
+import 'package:saber/components/canvas/inner_canvas.dart';
 import 'package:saber/components/canvas/stroke_shape.dart';
 import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/editor/selection_clipboard.dart';
@@ -146,36 +147,87 @@ void main() {
       await tester.pumpAndSettle();
 
       var tapTime = Duration.zero;
-      Future<Color> pick(Offset onPage) async {
-        final eyedropper = find.byTooltip(t.editor.colors.eyedropper);
-        await tester.ensureVisible(eyedropper);
-        await tester.tap(eyedropper);
-        await tester.pumpAndSettle();
-        // Taps on the page a second apart, as a person would: the test's
-        // taps all happen at time zero otherwise, which makes a double tap
-        // (switching to the eraser).
-        tapTime += const Duration(seconds: 1);
-        final pointer = TestPointer(1, .touch);
-        final at = page.renderBox!.localToGlobal(onPage);
-        await tester.sendEventToBinding(pointer.down(at, timeStamp: tapTime));
-        await tester.sendEventToBinding(
-          pointer.up(timeStamp: tapTime + const Duration(milliseconds: 50)),
-        );
-        await tester.pump();
-        // The picture's pixel is read from what's drawn, which takes a moment.
-        final before = Pen.currentPen.color;
-        for (
-          var wait = 0;
-          wait < 20 && Pen.currentPen.color == before;
-          wait++
-        ) {
+      final eyedropper = find.byTooltip(t.editor.colors.eyedropper);
+
+      /// The colour the eyedropper's button shows.
+      Color? shown() =>
+          (tester
+                      .widget<DecoratedBox>(
+                        find
+                            .descendant(
+                              of: eyedropper,
+                              matching: find.byType(DecoratedBox),
+                            )
+                            // Inside the option's ring.
+                            .last,
+                      )
+                      .decoration
+                  as BoxDecoration)
+              .color;
+
+      /// Lets the page be read (from what's drawn, which takes a moment)
+      /// until [done].
+      Future<void> settle(bool Function() done) async {
+        for (var wait = 0; wait < 20 && !done(); wait++) {
           await tester.runAsync(
             () => Future.delayed(const Duration(milliseconds: 50)),
           );
           await tester.pump();
         }
         await tester.pumpAndSettle();
+      }
+
+      /// Presses the page at [onPage] with the eyedropper (after [via], if
+      /// given, held there first), and lifts it: the pen's colour after.
+      Future<Color> pick(Offset onPage, {Offset? via}) async {
+        await tester.ensureVisible(eyedropper);
+        await tester.tap(eyedropper);
+        await tester.pumpAndSettle();
+        // A second apart, as a person would: the test's pointer events all
+        // happen at time zero otherwise, which makes a double tap
+        // (switching to the eraser).
+        tapTime += const Duration(seconds: 1);
+        final pointer = TestPointer(1, .touch);
+        Offset onScreen(Offset onPage) => page.renderBox!.localToGlobal(onPage);
+        final before = Pen.currentPen.color;
+        await tester.sendEventToBinding(
+          pointer.down(onScreen(via ?? onPage), timeStamp: tapTime),
+        );
+        await tester.pump();
+        if (via != null) {
+          final previewing = shown();
+          await settle(() => shown() != previewing);
+          // Shown while held, not taken yet.
+          expect(Pen.currentPen.color, before);
+          for (var step = 1; step <= 5; step++) {
+            tapTime += const Duration(milliseconds: 16);
+            await tester.sendEventToBinding(
+              pointer.move(
+                onScreen(Offset.lerp(via, onPage, step / 5)!),
+                timeStamp: tapTime,
+              ),
+            );
+            await tester.pump();
+          }
+        }
+        // Held where it's lifted: what it shows there.
+        await settle(() => false);
+        final previewed = shown();
+        expect(Pen.currentPen.color, before);
+        await tester.sendEventToBinding(
+          pointer.up(timeStamp: tapTime + const Duration(milliseconds: 50)),
+        );
+        await tester.pumpAndSettle();
+        // Taken, and the button empty again.
+        expect(Pen.currentPen.color, previewed);
+        expect(shown(), isNot(previewed));
         return Pen.currentPen.color;
+      }
+
+      void expectPictureColor(Color color) {
+        expect(color.r, closeTo(pictureColor.r, 0.02));
+        expect(color.g, closeTo(pictureColor.g, 0.02));
+        expect(color.b, closeTo(pictureColor.b, 0.02));
       }
 
       // Near the line, within a finger's reach.
@@ -189,14 +241,28 @@ void main() {
       );
       expect(await pick(square.center), fillColor);
       expect(await pick(square.topCenter), inkColor);
-      final fromPicture = await pick(page.images.single.dstRect.center);
-      expect(fromPicture.r, closeTo(pictureColor.r, 0.02));
-      expect(fromPicture.g, closeTo(pictureColor.g, 0.02));
-      expect(fromPicture.b, closeTo(pictureColor.b, 0.02));
+      final picture = page.images.single;
+      expectPictureColor(await pick(picture.dstRect.center));
+      // Held on the fill, moved onto the picture: the picture's.
+      expectPictureColor(
+        await pick(picture.dstRect.center, via: square.center),
+      );
 
-      // Empty paper: nothing changes, and the eyedropper is off again.
-      Pen.currentPen.color = Colors.black;
-      expect(await pick(const Offset(700, 1200)), Colors.black);
+      // The paper: its colour (not inverted here).
+      const paper = Offset(700, 1200);
+      expect(
+        await pick(paper),
+        state.coreInfo.backgroundColor ?? InnerCanvas.defaultBackgroundColor,
+      );
+
+      // A background picture.
+      page.images.remove(picture);
+      page.backgroundImage = picture;
+      tester.element(find.byType(Editor)).markNeedsBuild();
+      await tester.pumpAndSettle();
+      await tester.runAsync(() => Future.delayed(const Duration(seconds: 1)));
+      await tester.pumpAndSettle();
+      expectPictureColor(await pick(picture.dstRect.center));
       // Nothing was drawn.
       expect(page.strokes, hasLength(strokesBefore));
 

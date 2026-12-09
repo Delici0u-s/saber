@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:collapsible/collapsible.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -48,6 +49,7 @@ class Toolbar extends StatefulWidget {
     required this.currentTool,
     required this.setColor,
     required this.pickingColor,
+    required this.pickedColor,
     required this.quillFocus,
     required this.textEditing,
     required this.toggleTextEditing,
@@ -88,6 +90,9 @@ class Toolbar extends StatefulWidget {
   /// Whether the next tap on the page takes the colour there (the colour
   /// bar's eyedropper).
   final ValueNotifier<bool> pickingColor;
+
+  /// The colour under the eyedropper while it's held, see [ColorBar].
+  final ValueListenable<Color?> pickedColor;
 
   final ValueNotifier<QuillStruct?> quillFocus;
   final bool textEditing;
@@ -839,6 +844,7 @@ class _ToolbarState extends State<Toolbar> {
           axis: isToolbarVertical ? .vertical : .horizontal,
           setColor: widget.setColor,
           pickingColor: widget.pickingColor,
+          pickedColor: widget.pickedColor,
           currentColor: currentColor,
           invert: invert,
         ),

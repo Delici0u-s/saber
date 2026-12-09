@@ -1,5 +1,6 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flex_color_picker/flex_color_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/theming/adaptive_alert_dialog.dart';
@@ -16,6 +17,7 @@ class ColorBar extends StatefulWidget {
     required this.axis,
     required this.setColor,
     this.pickingColor,
+    this.pickedColor,
     required this.currentColor,
     required this.invert,
   });
@@ -26,6 +28,10 @@ class ColorBar extends StatefulWidget {
   /// The eyedropper: on, the next tap on the page takes the colour there.
   /// No eyedropper without it.
   final ValueNotifier<bool>? pickingColor;
+
+  /// The colour under the eyedropper while it's held: shown as the current
+  /// colour until it's lifted.
+  final ValueListenable<Color?>? pickedColor;
   final Color? currentColor;
   final bool invert;
 
@@ -172,8 +178,34 @@ class _ColorBarState extends State<ColorBar> {
   static var pickedColor = const Color.fromRGBO(255, 0, 0, 1);
 
   @override
+  void initState() {
+    super.initState();
+    widget.pickedColor?.addListener(_redraw);
+  }
+
+  @override
+  void didUpdateWidget(ColorBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.pickedColor != widget.pickedColor) {
+      oldWidget.pickedColor?.removeListener(_redraw);
+      widget.pickedColor?.addListener(_redraw);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.pickedColor?.removeListener(_redraw);
+    super.dispose();
+  }
+
+  void _redraw() => setState(() {});
+
+  @override
   Widget build(BuildContext context) {
     final colorScheme = ColorScheme.of(context);
+    // While the eyedropper is held, the colour under it.
+    final eyedropped = widget.pickedColor?.value;
+    final currentColor = eyedropped ?? widget.currentColor;
 
     final children = <Widget>[
       // pinned colors
@@ -182,9 +214,9 @@ class _ColorBarState extends State<ColorBar> {
         for (final colorString in stows.pinnedColors.value)
           ColorOption(
             isSelected:
-                widget.currentColor?.withAlpha(255).toARGB32() ==
+                currentColor?.withAlpha(255).toARGB32() ==
                 int.parse(colorString),
-            enabled: widget.currentColor != null,
+            enabled: currentColor != null,
             onTap: () => widget.setColor(Color(int.parse(colorString))),
             onLongPress: () =>
                 setState(() => ColorBar.toggleColorPinned(colorString)),
@@ -209,9 +241,8 @@ class _ColorBarState extends State<ColorBar> {
       for (final colorString in stows.recentColorsPositioned.value.reversed)
         ColorOption(
           isSelected:
-              widget.currentColor?.withAlpha(255).toARGB32() ==
-              int.parse(colorString),
-          enabled: widget.currentColor != null,
+              currentColor?.withAlpha(255).toARGB32() == int.parse(colorString),
+          enabled: currentColor != null,
           onTap: () => widget.setColor(Color(int.parse(colorString))),
           onLongPress: () =>
               setState(() => ColorBar.toggleColorPinned(colorString)),
@@ -237,7 +268,7 @@ class _ColorBarState extends State<ColorBar> {
       )
         ColorOption(
           isSelected: false,
-          enabled: widget.currentColor != null,
+          enabled: currentColor != null,
           onTap: null,
           tooltip: null,
           child: DecoratedBox(
@@ -257,8 +288,7 @@ class _ColorBarState extends State<ColorBar> {
       // custom color
       ColorOption(
         isSelected:
-            widget.currentColor?.withAlpha(255).toARGB32() ==
-            pickedColor.toARGB32(),
+            currentColor?.withAlpha(255).toARGB32() == pickedColor.toARGB32(),
         enabled: true,
         onTap: () => openColorPicker(context),
         tooltip: t.editor.colors.colorPicker,
@@ -272,9 +302,9 @@ class _ColorBarState extends State<ColorBar> {
       for (final namedColor in ColorBar.colorPresets)
         ColorOption(
           isSelected:
-              widget.currentColor?.withAlpha(255).toARGB32() ==
+              currentColor?.withAlpha(255).toARGB32() ==
               namedColor.color.toARGB32(),
-          enabled: widget.currentColor != null,
+          enabled: currentColor != null,
           onTap: () => widget.setColor(namedColor.color),
           tooltip: namedColor.name,
           child: DecoratedBox(
@@ -295,15 +325,33 @@ class _ColorBarState extends State<ColorBar> {
           valueListenable: picking,
           builder: (context, picking, _) => ColorOption(
             isSelected: picking,
-            enabled: widget.currentColor != null,
+            enabled: currentColor != null,
             onTap: () => widget.pickingColor!.value = !picking,
             tooltip: t.editor.colors.eyedropper,
-            child: const DecoratedBox(
+            child: DecoratedBox(
               decoration: BoxDecoration(
-                color: Colors.transparent,
+                color:
+                    eyedropped?.withInversion(widget.invert) ??
+                    Colors.transparent,
                 shape: .circle,
               ),
-              child: Center(child: Icon(Icons.colorize, size: 18)),
+              child: Center(
+                child: Icon(
+                  Icons.colorize,
+                  size: 18,
+                  // Readable on the colour under it.
+                  color: switch (eyedropped) {
+                    null => null,
+                    final color =>
+                      ThemeData.estimateBrightnessForColor(
+                                color.withInversion(widget.invert),
+                              ) ==
+                              .dark
+                          ? Colors.white
+                          : Colors.black,
+                  },
+                ),
+              ),
             ),
           ),
         ),
