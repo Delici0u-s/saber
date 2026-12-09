@@ -1476,6 +1476,9 @@ class Translations$editor$colors$en {
 	/// en: 'Color picker'
 	String get colorPicker => 'Color picker';
 
+	/// en: 'Take a color from the page'
+	String get eyedropper => 'Take a color from the page';
+
 	/// en: 'Custom $b $h'
 	String customBrightnessHue({required Object b, required Object h}) => 'Custom ${b} ${h}';
 

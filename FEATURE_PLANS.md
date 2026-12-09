@@ -1226,7 +1226,7 @@ The shapes bar becomes: **Auto · Lines · Shapes · Graphs**, then size, line s
   Tests: every shape reachable within two taps, the grid inside the window at phone and desktop
   sizes and with the toolbar on each side.
 
-### 19h. More tools (first the most useful, each built and tested on its own)
+### 19h. More tools (eraser filter and eyedropper built 2026-12-09)
 
 1. **Eraser filter:** a choice in the eraser tab: *Everything* · *Pens* · *Highlighter & tape* ·
    *Fills*. It's remembered, and applies to both eraser modes. Scribble-to-erase and double-tap

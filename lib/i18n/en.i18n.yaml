@@ -404,6 +404,7 @@ editor:
     boxSelect: Box select
   colors:
     colorPicker: Color picker
+    eyedropper: Take a color from the page
     customBrightnessHue: Custom $b $h
     customHue: Custom $h
     dark: dark

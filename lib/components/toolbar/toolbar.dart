@@ -47,6 +47,7 @@ class Toolbar extends StatefulWidget {
     required this.setTool,
     required this.currentTool,
     required this.setColor,
+    required this.pickingColor,
     required this.quillFocus,
     required this.textEditing,
     required this.toggleTextEditing,
@@ -83,6 +84,10 @@ class Toolbar extends StatefulWidget {
   final ValueChanged<Tool> setTool;
   final Tool currentTool;
   final ValueChanged<Color> setColor;
+
+  /// Whether the next tap on the page takes the colour there (the colour
+  /// bar's eyedropper).
+  final ValueNotifier<bool> pickingColor;
 
   final ValueNotifier<QuillStruct?> quillFocus;
   final bool textEditing;
@@ -833,6 +838,7 @@ class _ToolbarState extends State<Toolbar> {
         child: ColorBar(
           axis: isToolbarVertical ? .vertical : .horizontal,
           setColor: widget.setColor,
+          pickingColor: widget.pickingColor,
           currentColor: currentColor,
           invert: invert,
         ),

@@ -23,6 +23,7 @@ import 'package:saber/components/canvas/canvas_gesture_detector.dart';
 import 'package:saber/components/canvas/canvas_image.dart';
 import 'package:saber/components/canvas/image/editor_image.dart';
 import 'package:saber/components/canvas/image_setting_slider.dart';
+import 'package:saber/components/canvas/inner_canvas.dart';
 import 'package:saber/components/canvas/ruler.dart';
 import 'package:saber/components/canvas/save_indicator.dart';
 import 'package:saber/components/canvas/select_result.dart';
@@ -50,6 +51,7 @@ import 'package:saber/data/editor/printer_setup.dart';
 import 'package:saber/data/editor/selection_clipboard.dart';
 import 'package:saber/data/editor/selection_transform.dart';
 import 'package:saber/data/editor/shape_handles.dart';
+import 'package:saber/data/extensions/color_extensions.dart';
 import 'package:saber/data/extensions/matrix4_extensions.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/nextcloud/saber_syncer.dart';
@@ -873,6 +875,12 @@ class EditorState extends State<Editor> {
       _historyBeforeStroke = history.lastChange;
     }
 
+    if (_pickingColor.value) {
+      // Any pointer picks a colour, also a finger that doesn't draw.
+      dragPageIndex = pageForGestureAt(details.focalPoint);
+      return dragPageIndex != null;
+    }
+
     if (currentTool == Tool.textEditing) return false;
 
     if (!stows.editorFingerDrawing.value &&
@@ -942,6 +950,16 @@ class EditorState extends State<Editor> {
     Pen.onDetectedShapeChanged = _setState;
     Pen.onHeldStill = _showHeldStill;
     final page = coreInfo.pages[dragPageIndex!];
+    if (_pickingColor.value) {
+      // Takes the colour; draws nothing.
+      _pickColorAt(
+        page,
+        page.renderBox!.globalToLocal(details.focalPoint),
+        details.kind,
+      );
+      dragPageIndex = null;
+      return;
+    }
     _rulerSnap = currentTool is Pen && !_drawingInZoomWindow
         ? ruler.snapFor(details.focalPoint)
         : null;
@@ -3157,6 +3175,118 @@ class EditorState extends State<Editor> {
     }
   }
 
+  /// Makes [color] the current tool's colour (or the selection's), and a
+  /// recent colour.
+  void _setColor(Color color) {
+    setState(() {
+      updateColorBar(color);
+
+      if (currentTool is Highlighter) {
+        (currentTool as Highlighter).color = color.withAlpha(Highlighter.alpha);
+      } else if (currentTool is Pen) {
+        (currentTool as Pen).color = color;
+      } else if (currentTool case final Fill fill) {
+        fill.color = color;
+      } else if (currentTool is SelectLasso || currentTool is SelectBox) {
+        _selectionOwner._recolorSelection(color);
+      }
+    });
+  }
+
+  /// Whether the next tap on a page takes the colour there (the colour
+  /// bar's eyedropper), see [_pickColorAt].
+  final _pickingColor = ValueNotifier(false);
+
+  /// Makes the colour at [position] on [page] the current one: a stroke's
+  /// (within a touch's reach of [kind]), else a fill's, else a picture's
+  /// pixel as drawn. Nothing changes elsewhere.
+  Future<void> _pickColorAt(
+    EditorPage page,
+    Offset position,
+    PointerDeviceKind? kind,
+  ) async {
+    _pickingColor.value = false;
+    final reach =
+        computeHitSlop(
+          kind ?? .touch,
+          MediaQuery.maybeGestureSettingsOf(context),
+        ) /
+        _screenScaleOf(page);
+    final color =
+        _strokeColorAt(page, position, reach) ??
+        await _pictureColorAt(page, position);
+    if (color == null || !mounted) return;
+    _setColor(color);
+  }
+
+  /// The colour of the ink at [position] (within [reach]), topmost first,
+  /// else of the fill there (fills are under all ink); opaque.
+  static Color? _strokeColorAt(EditorPage page, Offset position, double reach) {
+    for (final stroke in page.strokes.reversed) {
+      final line = [
+        for (final point in stroke.pointVectors) Offset(point.x, point.y),
+      ];
+      if (_distanceToLine(line, position) <= reach + stroke.options.size / 2) {
+        return stroke.color.withAlpha(255);
+      }
+    }
+    for (final stroke in page.strokes.reversed) {
+      if (stroke.fill case final fill?
+          when stroke.fillPath?.contains(position) ?? false) {
+        return fill.withAlpha(255);
+      }
+    }
+    return null;
+  }
+
+  /// How far [position] is from the line through [points] (infinite if
+  /// there are none).
+  static double _distanceToLine(List<Offset> points, Offset position) {
+    if (points.isEmpty) return double.infinity;
+    var nearest = (points.first - position).distance;
+    for (var i = 1; i < points.length; i++) {
+      final from = points[i - 1], along = points[i] - from;
+      final lengthSquared = along.distanceSquared;
+      final t = lengthSquared == 0
+          ? 0.0
+          : (((position - from).dx * along.dx +
+                        (position - from).dy * along.dy) /
+                    lengthSquared)
+                .clamp(0.0, 1.0);
+      nearest = min(nearest, (from + along * t - position).distance);
+    }
+    return nearest;
+  }
+
+  /// The pixel of a picture at [position] on [page] as it's drawn, or null
+  /// if there's no picture there.
+  Future<Color?> _pictureColorAt(EditorPage page, Offset position) async {
+    final onPicture = [
+      ?page.backgroundImage,
+      ...page.images,
+    ].any((image) => image.dstRect.contains(position));
+    final canvas = page.renderBox;
+    if (!onPicture || canvas is! RenderRepaintBoundary) return null;
+    final invert = InnerCanvas.invertIn(context);
+    // In page units, like [position].
+    final drawn = await canvas.toImage();
+    try {
+      final bytes = await drawn.toByteData(format: .rawStraightRgba);
+      if (bytes == null) return null;
+      final x = position.dx.floor().clamp(0, drawn.width - 1);
+      final y = position.dy.floor().clamp(0, drawn.height - 1);
+      final i = (y * drawn.width + x) * 4;
+      return Color.fromARGB(
+        255,
+        bytes.getUint8(i),
+        bytes.getUint8(i + 1),
+        bytes.getUint8(i + 2),
+      ).withInversion(invert);
+    } finally {
+      drawn.dispose();
+    }
+  }
+
   /// Prompts the user to pick photos from their device.
   /// Returns the number of photos picked.
   ///
@@ -3677,24 +3807,8 @@ class EditorState extends State<Editor> {
             previewRepeat: _selectionOwner._selectionAdditions.previewRepeat,
             finish: _selectionOwner._selectionAdditions.finish,
           ),
-          setColor: (color) {
-            setState(() {
-              updateColorBar(color);
-
-              if (currentTool is Highlighter) {
-                (currentTool as Highlighter).color = color.withAlpha(
-                  Highlighter.alpha,
-                );
-              } else if (currentTool is Pen) {
-                (currentTool as Pen).color = color;
-              } else if (currentTool case final Fill fill) {
-                fill.color = color;
-              } else if (currentTool is SelectLasso ||
-                  currentTool is SelectBox) {
-                _selectionOwner._recolorSelection(color);
-              }
-            });
-          },
+          setColor: _setColor,
+          pickingColor: _pickingColor,
           quillFocus: quillFocus,
           textEditing: currentTool == Tool.textEditing,
           toggleTextEditing: () => setState(() {

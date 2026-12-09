@@ -15,12 +15,17 @@ class ColorBar extends StatefulWidget {
     super.key,
     required this.axis,
     required this.setColor,
+    this.pickingColor,
     required this.currentColor,
     required this.invert,
   });
 
   final Axis axis;
   final ValueChanged<Color> setColor;
+
+  /// The eyedropper: on, the next tap on the page takes the colour there.
+  /// No eyedropper without it.
+  final ValueNotifier<bool>? pickingColor;
   final Color? currentColor;
   final bool invert;
 
@@ -280,6 +285,25 @@ class _ColorBarState extends State<ColorBar> {
                 color: colorScheme.onSurface.withValues(alpha: 0.2),
                 width: 1,
               ),
+            ),
+          ),
+        ),
+
+      // eyedropper
+      if (widget.pickingColor case final picking?)
+        ValueListenableBuilder(
+          valueListenable: picking,
+          builder: (context, picking, _) => ColorOption(
+            isSelected: picking,
+            enabled: widget.currentColor != null,
+            onTap: () => widget.pickingColor!.value = !picking,
+            tooltip: t.editor.colors.eyedropper,
+            child: const DecoratedBox(
+              decoration: BoxDecoration(
+                color: Colors.transparent,
+                shape: .circle,
+              ),
+              child: Center(child: Icon(Icons.colorize, size: 18)),
             ),
           ),
         ),
