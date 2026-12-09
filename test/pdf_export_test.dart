@@ -166,7 +166,14 @@ void main() {
           stroke(.highlighter, squiggle.map((p) => p.translate(5, 205))),
         ],
       );
-      expect(await imagesOf(tester, note), isEmpty);
+      // No pixels but millimetre paper's (see below).
+      expect(
+        (await imagesOf(
+          tester,
+          note,
+        )).where((image) => image.params['/Interpolate'] == null),
+        isEmpty,
+      );
     });
   }
 
@@ -255,13 +262,51 @@ void main() {
   ) async {
     await setUp(tester);
     final pdf = (await tester.runAsync(() async {
-      final document = await EditorExporter.generatePdf(
-        noteWith(pattern: .millimetre),
-        context,
-      );
+      final document = await EditorExporter.generatePdf(noteWith(), context);
       return document.save();
     }))!;
     expect(String.fromCharCodes(pdf), contains('/SA true'));
+  });
+
+  group('millimetre paper as a picture', () {
+    testWidgets('smoothly scaled, at the quality\'s resolution, '
+        'one for all pages alike', (tester) async {
+      await setUp(tester);
+      final note = noteWith(pattern: .millimetre)
+        ..pages.insert(1, EditorPage());
+      for (final quality in [PdfQuality.smallest, PdfQuality.best]) {
+        final images = await imagesOf(tester, note, quality: quality);
+        final paper = images.single;
+        final size = note.pages.first.size;
+        expect(paper.width, (size.width * quality.pixelRatio).ceil());
+        expect(paper.height, (size.height * quality.pixelRatio).ceil());
+        expect(paper.params['/Interpolate'].toString(), contains('true'));
+      }
+    });
+
+    testWidgets('other patterns stay lines', (tester) async {
+      await setUp(tester);
+      expect(await imagesOf(tester, noteWith()), isEmpty);
+    });
+
+    testWidgets('on top of a picture: just the pattern, see-through', (
+      tester,
+    ) async {
+      await setUp(tester);
+      const natural = Size(300, 225);
+      const at = Rect.fromLTWH(100, 100, 300, 225);
+      final bytes = jpeg(natural.width.toInt(), natural.height.toInt());
+      final note = noteWith(
+        pattern: .millimetre,
+        images: [picture(bytes, natural, at)..patternAbove = 0.5],
+      );
+      final images = await imagesOf(tester, note);
+      // The paper, the picture, and the pattern on top with its mask.
+      final patterns = images.where(
+        (image) => image.params['/Interpolate'] != null,
+      );
+      expect(patterns, hasLength(3));
+    });
   });
 
   testWidgets('a JPEG made smaller, or kept as it is for best quality', (

@@ -13,7 +13,7 @@ import 'package:pdf/pdf.dart';
 // The PDF's own value types, to add a setting the package doesn't offer
 // (see [_StrokeAdjusted]).
 // ignore: implementation_imports
-import 'package:pdf/src/priv.dart' show PdfBool, PdfDict;
+import 'package:pdf/src/priv.dart' show PdfBool, PdfDict, PdfIndirect;
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pool/pool.dart';
 import 'package:saber/components/canvas/_canvas_background_painter.dart';
@@ -110,6 +110,9 @@ abstract class EditorExporter {
     final magnify = coreInfo.printingOn?.pageMagnify ?? 1;
     final theme = EditorExporterTheme.theme.colorScheme;
     final pdf = pw.Document();
+    // Millimetre paper as pictures (see [_paperPicture]), each made once for
+    // all the pages it's alike on.
+    final paperPictures = <Object, Future<PdfImage>>{};
 
     for (final (pageIndex, part) in parts.indexed) {
       final page = coreInfo.pages[pageIndex];
@@ -136,6 +139,37 @@ abstract class EditorExporter {
         secondaryColor: theme.secondary,
         patternOnly: true,
       );
+      final patternOfPage = coreInfo.patternOf(page);
+      final paper = background.backgroundPattern == .millimetre
+          ? await paperPictures.putIfAbsent(
+              (pageSize, patternOfPage, backgroundColor, 'paper'),
+              () => _paperPicture(
+                pdf.document,
+                background,
+                pageSize,
+                quality!.pixelRatio,
+                opaque: true,
+              ),
+            )
+          : null;
+      final patternAbovePictures =
+          pattern.backgroundPattern == .millimetre &&
+              [
+                ?page.backgroundImage,
+                ...page.images,
+              ].any((image) => image.patternAbove > 0)
+          ? await paperPictures.putIfAbsent(
+              (pageSize, patternOfPage, 'pattern only'),
+              () => _paperPicture(
+                pdf.document,
+                pattern,
+                pageSize,
+                quality!.pixelRatio,
+                opaque: false,
+              ),
+            )
+          : null;
+
       // The pattern on top of [images] that ask for it, each inside its box
       // ([wholePage] for a background).
       pw.Widget patternOn(
@@ -159,6 +193,7 @@ abstract class EditorExporter {
                       ]
                     : _corners(image.dstRect, image.rotation),
                 image.patternAbove,
+                picture: patternAbovePictures,
               );
             }
           },
@@ -199,12 +234,20 @@ abstract class EditorExporter {
                 children: [
                   pw.Positioned.fill(
                     child: pw.CustomPaint(
-                      painter: (graphics, size) => _paintBackground(
-                        graphics,
-                        pageSize,
-                        background,
-                        backgroundColor,
-                      ),
+                      painter: (graphics, size) => paper != null
+                          ? graphics.drawImage(
+                              paper,
+                              0,
+                              0,
+                              pageSize.width,
+                              pageSize.height,
+                            )
+                          : _paintBackground(
+                              graphics,
+                              pageSize,
+                              background,
+                              backgroundColor,
+                            ),
                     ),
                   ),
                   if (part.under case final under?)
@@ -530,6 +573,67 @@ abstract class EditorExporter {
     );
   }
 
+  /// [painter]'s paper (and pattern) on a page of [pageSize], as a picture
+  /// of [pixelRatio] pixels per page unit: [opaque], or just the pattern,
+  /// see-through. For millimetre paper, whose lines are thinner than a
+  /// viewer's pixel or a printer's dot at most sizes: drawn as lines, each
+  /// would be shown a whole pixel or dot wide, too heavy and unevenly
+  /// placed; a picture keeps every line as strong as it is at any size.
+  /// Smoothly scaled, so no viewer or printer leaves out a line.
+  static Future<PdfImage> _paperPicture(
+    PdfDocument document,
+    CanvasBackgroundPainter painter,
+    Size pageSize,
+    double pixelRatio, {
+    required bool opaque,
+  }) async {
+    final width = (pageSize.width * pixelRatio).ceil();
+    final height = (pageSize.height * pixelRatio).ceil();
+    final recorder = ui.PictureRecorder();
+    painter.paint(
+      Canvas(recorder)..scale(width / pageSize.width, height / pageSize.height),
+      pageSize,
+    );
+    final picture = recorder.endRecording();
+    final drawn = await picture.toImage(width, height);
+    picture.dispose();
+    final rgba = (await drawn.toByteData(format: .rawStraightRgba))!;
+    drawn.dispose();
+    final pixels = opaque
+        ? await Isolate.run(() => _withoutAlpha(rgba))
+        : rgba.buffer.asUint8List(rgba.offsetInBytes, rgba.lengthInBytes);
+    final image = PdfImage(
+      document,
+      image: pixels,
+      width: width,
+      height: height,
+      alpha: !opaque,
+    );
+    final mask = image.params['/SMask'];
+    for (final object in [
+      image,
+      if (mask is PdfIndirect)
+        ...document.objects.whereType<PdfImage>().where(
+          (object) => object.objser == mask.ser,
+        ),
+    ]) {
+      object.params['/Interpolate'] = const PdfBool(true);
+    }
+    return image;
+  }
+
+  /// [rgba]'s pixels without their alpha, as RGB.
+  static Uint8List _withoutAlpha(ByteData rgba) {
+    final pixels = rgba.lengthInBytes ~/ 4;
+    final rgb = Uint8List(pixels * 3);
+    for (var i = 0; i < pixels; ++i) {
+      rgb[i * 3] = rgba.getUint8(i * 4);
+      rgb[i * 3 + 1] = rgba.getUint8(i * 4 + 1);
+      rgb[i * 3 + 2] = rgba.getUint8(i * 4 + 2);
+    }
+    return rgb;
+  }
+
   /// [background]'s colour and pattern on a page of [pageSize], as shapes.
   static void _paintBackground(
     PdfGraphics graphics,
@@ -600,8 +704,9 @@ abstract class EditorExporter {
     Size pageSize,
     CanvasBackgroundPainter pattern,
     List<Offset> area,
-    double strength,
-  ) {
+    double strength, {
+    PdfImage? picture,
+  }) {
     double y(double onPage) => pageSize.height - onPage;
     graphics
       ..saveContext()
@@ -612,6 +717,14 @@ abstract class EditorExporter {
     graphics
       ..closePath()
       ..clipPath();
+    // As a picture (see [_paperPicture]), as strongly as asked.
+    if (picture != null) {
+      graphics
+        ..setGraphicState(PdfGraphicState(fillOpacity: strength))
+        ..drawImage(picture, 0, 0, pageSize.width, pageSize.height)
+        ..restoreContext();
+      return;
+    }
     for (final (:element, :color, :width) in pattern.styledElements(pageSize)) {
       final pdfColor = PdfColor.fromInt(color.withValues(alpha: 1).toARGB32());
       final opacity = color.a * strength;
