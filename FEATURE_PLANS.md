@@ -1151,7 +1151,7 @@ strokes and halves of a crossed shape can't.
   handwriting (for speed). The resolution and gap closing are constants in one place. PDF export
   draws both kinds as vector shapes (as fills are now).
 
-### 19b. Erasing fills
+### 19b. Erasing fills (built 2026-12-09 with the eraser filter; holes in fills not yet)
 
 - The eraser (either mode) touching a fill inside its outline removes only the fill; touching the
   outline erases as before. Each is one undo step.

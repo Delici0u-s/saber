@@ -1,10 +1,12 @@
 import 'dart:math';
-import 'dart:ui';
 
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:perfect_freehand/perfect_freehand.dart';
 import 'package:saber/components/canvas/_stroke.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/data/tools/_tool.dart';
+import 'package:saber/i18n/strings.g.dart';
 import 'package:sbn/tool_id.dart';
 
 double square(double x) => x * x;
@@ -16,6 +18,47 @@ double sqrDistanceBetween(Offset p1, Offset p2) =>
 // Uses squared distances to avoid unnecessary `sqrt` calls for speed.
 bool _isPointInsideEraser(Offset point, Offset eraserPos, double sqrSize) {
   return sqrDistanceBetween(point, eraserPos) <= sqrSize;
+}
+
+/// What the eraser erases (see [Stows.lastEraserFilter]): a fill goes on
+/// its own when the eraser is inside it, away from its outline.
+enum EraserFilter {
+  everything,
+  pens,
+  markers,
+  fills;
+
+  static EraserFilter get current =>
+      values.asNameMap()[stows.lastEraserFilter.value] ?? everything;
+  static set current(EraserFilter filter) =>
+      stows.lastEraserFilter.value = filter.name;
+
+  /// Whether [stroke]'s ink (not its fill) is erased.
+  bool erasesInk(Stroke stroke) => switch (this) {
+    everything => true,
+    pens => !_isMarker(stroke),
+    markers => _isMarker(stroke),
+    fills => false,
+  };
+
+  bool get erasesFills => this == everything || this == fills;
+
+  static bool _isMarker(Stroke stroke) =>
+      stroke.isTape || stroke.toolId == .highlighter;
+
+  String get label => switch (this) {
+    everything => t.editor.eraserOptions.filters.everything,
+    pens => t.editor.eraserOptions.filters.pens,
+    markers => t.editor.eraserOptions.filters.markers,
+    fills => t.editor.eraserOptions.filters.fills,
+  };
+
+  Object get icon => switch (this) {
+    everything => Icons.select_all,
+    pens => FontAwesomeIcons.penFancy,
+    markers => FontAwesomeIcons.highlighter,
+    fills => Icons.format_color_fill,
+  };
 }
 
 class Eraser extends Tool {
@@ -101,13 +144,27 @@ class Eraser extends Tool {
     // During a drag this method also updates internal replacement lists for
     // partial erases so the caller can apply point-replacements afterwards.
     final List<Stroke> erased = [];
+    final filter = EraserFilter.current;
     for (int i = 0; i < strokes.length; i++) {
       final stroke = strokes[i];
-      if (!_shouldStrokeBeErased(eraserPos, stroke, sqrSize)) continue;
+      if (!filter.erasesInk(stroke) ||
+          !_shouldStrokeBeErased(eraserPos, stroke, sqrSize)) {
+        // Inside a fill, away from the outline: the fill alone.
+        if (filter.erasesFills &&
+            stroke.fill != null &&
+            (stroke.fillPath?.contains(eraserPos) ?? false)) {
+          _trackPartialEraseStroke(stroke);
+          stroke.fill = null;
+          _trackReplacementStroke(stroke);
+        }
+        continue;
+      }
 
       if (!areaEraser) {
         // Stroke (normal) eraser: mark and return stroke for removal.
         _trackErasedStroke(stroke);
+        // Erased whole after its fill was: nothing of it to put back.
+        _removeReplacementStroke(stroke);
         erased.add(stroke);
         continue;
       }
@@ -147,6 +204,8 @@ class Eraser extends Tool {
           lineStyleOffset: strokeOffset + segment.start,
         );
         strokes.insert(i + 1, replacement);
+        // New in this drag: undo removes it, there's nothing to put back.
+        _processedStrokes.add(replacement);
         _trackReplacementStroke(replacement);
       }
     }

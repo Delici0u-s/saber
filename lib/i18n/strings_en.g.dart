@@ -1446,6 +1446,8 @@ class Translations$editor$eraserOptions$en {
 
 	/// en: 'Area eraser'
 	String get areaEraser => 'Area eraser';
+
+	late final Translations$editor$eraserOptions$filters$en filters = Translations$editor$eraserOptions$filters$en.internal(_root);
 }
 
 // Path: editor.selectOptions
@@ -2206,6 +2208,27 @@ class Translations$editor$penOptions$lineStyles$en {
 
 	/// en: 'Dash-dot line'
 	String get dashDot => 'Dash-dot line';
+}
+
+// Path: editor.eraserOptions.filters
+class Translations$editor$eraserOptions$filters$en {
+	Translations$editor$eraserOptions$filters$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Erase everything'
+	String get everything => 'Erase everything';
+
+	/// en: 'Erase only pens'
+	String get pens => 'Erase only pens';
+
+	/// en: 'Erase only highlighter and tape'
+	String get markers => 'Erase only highlighter and tape';
+
+	/// en: 'Erase only fills'
+	String get fills => 'Erase only fills';
 }
 
 // Path: editor.shapes.categories

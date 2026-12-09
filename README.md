@@ -119,6 +119,8 @@
 >   small labels (.1 to .9) between the cm labels.
 > - **Shapes in grids:** *Insert → Shapes* has *Auto*, *Lines*, *Closed shapes* and *Graphs*; tap a
 >   group again for a grid of its shapes.
+> - **Eraser filter:** erase everything, only pens, only highlighter and tape, or only fills; inside a
+>   filled shape the eraser takes away just the fill.
 > - **Fewer toolbar buttons:** the pencil is a toggle in the pen's tab (beside *size follows the
 >   pressure · same size*, so the pencil can keep one size too), as is the *shape pen*, which turns each
 >   stroke into the shape it's recognised as; fill and the laser pointer are in the highlighter's tab

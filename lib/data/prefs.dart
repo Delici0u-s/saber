@@ -400,6 +400,13 @@ class Stows {
     false,
     volatile: !_isOnMainIsolate,
   );
+
+  /// What the eraser erases, an [EraserFilter.name].
+  final lastEraserFilter = PlainStow(
+    'lastEraserFilter',
+    'everything',
+    volatile: !_isOnMainIsolate,
+  );
   final lastSelectBoxMode = PlainStow(
     'lastSelectBoxMode',
     false,

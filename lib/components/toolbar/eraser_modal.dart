@@ -1,5 +1,6 @@
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/components/theming/uni_icon.dart';
 import 'package:saber/components/toolbar/tool_mode_button.dart';
 import 'package:saber/data/extensions/axis_extensions.dart';
 import 'package:saber/data/prefs.dart';
@@ -94,6 +95,25 @@ class _EraserModalState extends State<EraserModal> {
                   ),
                 ),
               ),
+            ],
+          ),
+          SizedBox(
+            width: axis == Axis.horizontal ? 8 : 0,
+            height: axis == Axis.vertical ? 8 : 0,
+          ),
+          // What it erases.
+          Flex(
+            direction: axis,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (final filter in EraserFilter.values)
+                ToolModeButton(
+                  selected: EraserFilter.current == filter,
+                  tooltip: filter.label,
+                  onPressed: () =>
+                      setState(() => EraserFilter.current = filter),
+                  icon: UniIcon(filter.icon),
+                ),
             ],
           ),
         ],

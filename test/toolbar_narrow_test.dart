@@ -59,10 +59,7 @@ void main() {
       ),
       (
         t.editor.toolbar.tools,
-        [
-          t.editor.toolbar.ruler,
-          t.editor.zoomWindow.title,
-        ],
+        [t.editor.toolbar.ruler, t.editor.zoomWindow.title],
       ),
     ]) {
       await tester.tap(find.byTooltip(group));

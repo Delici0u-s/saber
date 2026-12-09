@@ -394,6 +394,11 @@ editor:
   eraserOptions:
     strokeEraser: Stroke eraser
     areaEraser: Area eraser
+    filters:
+      everything: Erase everything
+      pens: Erase only pens
+      markers: Erase only highlighter and tape
+      fills: Erase only fills
   selectOptions:
     lassoSelect: Lasso select
     boxSelect: Box select
