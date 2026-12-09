@@ -543,9 +543,21 @@ abstract class EditorExporter {
     graphics
       ..drawRect(0, 0, pageSize.width, pageSize.height)
       ..clipPath();
-    for (final (:element, :color, :width) in background.styledElements(
-      pageSize,
-    )) {
+    final thinnest = EditorPage.mmToExactUnits(
+      CanvasBackgroundPainter.thinnestExportedLineMm,
+    );
+    final paper = Color(backgroundColor.toInt());
+    for (final styled in background.styledElements(pageSize)) {
+      final element = styled.element;
+      // Thin lines drawn wider and paler, so viewers show them evenly.
+      final widened = CanvasBackgroundPainter.atLeast(
+        thinnest,
+        color: styled.color,
+        width: styled.width,
+        background: paper,
+      );
+      if (widened == null) continue;
+      final (:color, :width) = widened;
       final pdfColor = PdfColor.fromInt(color.toARGB32())
           .flatten(background: backgroundColor);
       if (element.isLine) {

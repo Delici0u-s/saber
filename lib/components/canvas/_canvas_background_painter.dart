@@ -80,6 +80,33 @@ class CanvasBackgroundPainter extends CustomPainter {
         .clamp(0.0, 1.0);
   }
 
+  /// The thinnest line exports draw, in mm (the finest common technical
+  /// pen): thinner pattern lines are drawn this wide and paler instead (see
+  /// [atLeast]), so viewers and printers show them all alike.
+  static const thinnestExportedLineMm = 0.1;
+
+  /// A line [width] wide in [color] on [background], drawn at least
+  /// [thinnest] wide: as much paler as it's widened, so it looks as strong.
+  /// Solid colours are faded into an opaque [background], so crossings
+  /// aren't darker than the lines. Null if it'd be too faint to see.
+  static ({Color color, double width})? atLeast(
+    double thinnest, {
+    required Color color,
+    required double width,
+    required Color background,
+  }) {
+    if (width >= thinnest) return (color: color, width: width);
+    final strength = width / thinnest;
+    final paler = color.a == 1 && background.a == 1
+        ? Color.lerp(background, color, strength)!
+        : color.withValues(alpha: color.a * strength);
+    if (paler.a < _faintest ||
+        (paler.a == 1 && paler == background && color != background)) {
+      return null;
+    }
+    return (color: paler, width: thinnest);
+  }
+
   /// The pattern's lines and dots on a page of [size], each with the colour
   /// and width it's drawn in (also for exports, see [EditorExporter]).
   Iterable<({PatternElement element, Color color, double width})>
@@ -188,11 +215,16 @@ class CanvasBackgroundPainter extends CustomPainter {
           : 1.0;
       if (shown == 0) continue;
       // At least a pixel wide, as pale as it's thinner.
-      if (pixels != null && width * pixels < 1) {
-        color = color.withValues(alpha: color.a * width * pixels);
+      if (pixels != null) {
+        final widened = atLeast(
+          1 / pixels,
+          color: color,
+          width: width,
+          background: background,
+        );
         // Too faint to see (e.g. zoomed far out): not drawn.
-        if (color.a < _faintest) continue;
-        width = 1 / pixels;
+        if (widened == null) continue;
+        (:color, :width) = widened;
       }
       if (shown < 1) {
         // Millimetre paper's lines are solid (see [styledElements]): faded

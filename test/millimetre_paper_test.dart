@@ -249,6 +249,52 @@ void main() {
       });
     }
   });
+
+  group('exports: thin lines widened', () {
+    const paper = Colors.white;
+    const ink = CanvasBackgroundPainter.millimetreColor;
+    test('a thin line: as wide as the thinnest, as much paler', () {
+      final widened = CanvasBackgroundPainter.atLeast(
+        2,
+        color: ink,
+        width: 0.5,
+        background: paper,
+      )!;
+      expect(widened.width, 2);
+      expect(widened.color, Color.lerp(paper, ink, 0.25));
+    });
+    test('a wide enough line: as it is', () {
+      expect(
+        CanvasBackgroundPainter.atLeast(
+          2,
+          color: ink,
+          width: 3,
+          background: paper,
+        ),
+        (color: ink, width: 3.0),
+      );
+    });
+    test('translucent: fainter instead', () {
+      final widened = CanvasBackgroundPainter.atLeast(
+        2,
+        color: ink.withValues(alpha: 0.5),
+        width: 1,
+        background: paper,
+      )!;
+      expect(widened.color.a, closeTo(0.25, 1e-3));
+    });
+    test('too faint to see: left out', () {
+      expect(
+        CanvasBackgroundPainter.atLeast(
+          1,
+          color: ink.withValues(alpha: 0.5),
+          width: 1e-4,
+          background: paper,
+        ),
+        isNull,
+      );
+    });
+  });
 }
 
 /// Records the lines drawn on it.
