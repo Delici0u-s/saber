@@ -10,6 +10,7 @@ import 'package:saber/components/canvas/select_result.dart';
 import 'package:saber/components/canvas/stroke_shape.dart';
 import 'package:saber/data/editor/editor_core_info.dart';
 import 'package:saber/data/editor/page.dart';
+import 'package:saber/data/editor/printer_setup.dart';
 import 'package:saber/data/extensions/color_extensions.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/i18n/strings.g.dart';
@@ -34,6 +35,7 @@ class InnerCanvas extends StatefulWidget {
     required this.currentToolIsSelect,
     required this.currentScale,
     this.screenScale,
+    this.view,
   });
 
   final int pageIndex;
@@ -56,6 +58,11 @@ class InnerCanvas extends StatefulWidget {
   /// See [CanvasPainter.screenScale].
   final double? screenScale;
 
+  /// Notifies when the page moves or zooms on screen (e.g. the view's
+  /// transformation), so the pattern is lined up with the screen's pixels
+  /// again (see [CanvasBackgroundPainter.onScreen]); null to draw it as is.
+  final Listenable? view;
+
   static const defaultBackgroundColor = Color(0xFFFCFCFC);
 
   /// Whether pages are drawn inverted (dark) in [context].
@@ -72,6 +79,8 @@ class InnerCanvas extends StatefulWidget {
     EditorCoreInfo coreInfo,
     EditorPage page, {
     double? screenScale,
+    ({double scale, Offset origin})? Function()? onScreen,
+    Listenable? repaint,
   }) {
     final colorScheme = ColorScheme.of(context);
     return backgroundPainterWith(
@@ -83,6 +92,8 @@ class InnerCanvas extends StatefulWidget {
       pixelsPerUnit: screenScale == null
           ? null
           : screenScale * MediaQuery.devicePixelRatioOf(context),
+      onScreen: onScreen,
+      repaint: repaint,
     );
   }
 
@@ -97,6 +108,8 @@ class InnerCanvas extends StatefulWidget {
     required Color secondaryColor,
     bool patternOnly = false,
     double? pixelsPerUnit,
+    ({double scale, Offset origin})? Function()? onScreen,
+    Listenable? repaint,
   }) {
     final hasImage = page.backgroundImage != null;
     final pattern = coreInfo.patternOf(page);
@@ -116,6 +129,31 @@ class InnerCanvas extends StatefulWidget {
       primaryColor: primaryColor,
       secondaryColor: secondaryColor,
       pixelsPerUnit: pixelsPerUnit,
+      onScreen: onScreen,
+      repaint: repaint,
+    );
+  }
+
+  /// Where [box] is on screen in device pixels (see
+  /// [CanvasBackgroundPainter.onScreen]): null if it isn't laid out, or is
+  /// turned or stretched.
+  static ({double scale, Offset origin})? onScreenOf(
+    RenderBox? box,
+    double devicePixelRatio,
+  ) {
+    if (box == null || !box.attached || !box.hasSize) return null;
+    final transform = box.getTransformTo(null);
+    final scale = transform.entry(0, 0);
+    if (transform.entry(0, 1) != 0 ||
+        transform.entry(1, 0) != 0 ||
+        transform.entry(1, 1) != scale) {
+      return null;
+    }
+    return (
+      scale: scale * devicePixelRatio,
+      origin:
+          Offset(transform.entry(0, 3), transform.entry(1, 3)) *
+          devicePixelRatio,
     );
   }
 
@@ -196,14 +234,9 @@ class _InnerCanvasState extends State<InnerCanvas> {
           )
         : null;
 
+    final devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
     return RepaintBoundary(
       child: CustomPaint(
-        painter: InnerCanvas.backgroundPainter(
-          context,
-          widget.coreInfo,
-          page,
-          screenScale: widget.screenScale,
-        ),
         foregroundPainter: CanvasPainter(
           repaint: widget.redrawPageListenable,
           invert: invert,
@@ -214,6 +247,10 @@ class _InnerCanvasState extends State<InnerCanvas> {
           primaryColor: primaryColor,
           page: page,
           showPageIndicator: widget.showPageIndicator,
+          printedPart:
+              (widget.coreInfo.printingOn ??
+                      PrinterSetup.decode(stows.printerSetup.value))
+                  .printedPart(page.size, EditorPage.mmToExactUnits),
           pageIndex: widget.pageIndex,
           totalPages: widget.coreInfo.pages.length,
           currentScale: widget.currentScale,
@@ -228,6 +265,30 @@ class _InnerCanvasState extends State<InnerCanvas> {
           child: DeferredPointerHandler(
             child: Stack(
               children: [
+                // The paper and pattern, on their own layer: drawn again
+                // as the view moves (to stay on whole pixels) without
+                // drawing the ink again.
+                Positioned.fill(
+                  child: RepaintBoundary(
+                    child: Builder(
+                      builder: (paper) => CustomPaint(
+                        painter: InnerCanvas.backgroundPainter(
+                          context,
+                          widget.coreInfo,
+                          page,
+                          screenScale: widget.screenScale,
+                          onScreen: widget.view == null
+                              ? null
+                              : () => InnerCanvas.onScreenOf(
+                                  paper.findRenderObject() as RenderBox?,
+                                  devicePixelRatio,
+                                ),
+                          repaint: widget.view,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
                 if (page.backgroundImage != null)
                   CanvasImage(
                     filePath: widget.coreInfo.filePath,

@@ -171,6 +171,35 @@ void main() {
       return byKind;
     }
 
+    for (final pixelsApart in [3.0, 4.3, 6.4, 12.7])
+      for (final origin in const [Offset.zero, Offset(0.37, 0.81)])
+        test('on whole pixels: $pixelsApart px apart, page at $origin', () {
+          final scale = pixelsApart / fine;
+          final canvas = _LinesCanvas();
+          CanvasBackgroundPainter(
+            invert: false,
+            backgroundColor: Colors.white,
+            backgroundPattern: .millimetre,
+            lineHeight: square.round(),
+            lineThickness: 3,
+            patternLayout: PatternLayout(spacing: square),
+            onScreen: () => (scale: scale, origin: origin),
+          ).paint(canvas, EditorPage.defaultSize);
+          expect(canvas.lines, isNotEmpty);
+          for (final line in canvas.lines) {
+            // A whole number of pixels wide…
+            final pixels = line.width * scale;
+            expect(pixels, closeTo(pixels.roundToDouble(), 1e-3));
+            expect(pixels.round(), greaterThanOrEqualTo(1));
+            // …with its edges on the pixels' edges.
+            final across = line.from.dx == line.to.dx
+                ? origin.dx + line.from.dx * scale
+                : origin.dy + line.from.dy * scale;
+            final edge = across - pixels / 2;
+            expect(edge, closeTo(edge.roundToDouble(), 1e-3));
+          }
+        });
+
     const fadeFrom = CanvasBackgroundPainter.fadeFromPixels;
     const hideBelow = CanvasBackgroundPainter.hideBelowPixels;
     // How many device pixels a unit is for fine lines [pixelsApart] apart.

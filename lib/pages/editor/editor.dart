@@ -4219,6 +4219,7 @@ class EditorState extends State<Editor> {
       setAsBackground: (image) => _setAsBackground(page, image),
       currentTool: currentTool,
       currentScale: _transformationController.value.approxScale,
+      view: _transformationController,
       overlay: zoomWindow.visible && zoomWindow.pageIndex == pageIndex
           ? (screenScale) =>
                 ZoomWindowBox(zoomWindow: zoomWindow, scale: screenScale)

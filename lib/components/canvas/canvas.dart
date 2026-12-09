@@ -31,6 +31,7 @@ class Canvas extends StatelessWidget {
     required this.setAsBackground,
     required this.currentTool,
     required this.currentScale,
+    this.view,
     this.placeholder = false,
     this.overlay,
   });
@@ -49,6 +50,9 @@ class Canvas extends StatelessWidget {
 
   final Tool currentTool;
   final double currentScale;
+
+  /// See [InnerCanvas.view].
+  final Listenable? view;
   final bool placeholder;
 
   /// Builds what's shown over the page, in its coordinates (e.g. a
@@ -160,6 +164,7 @@ class Canvas extends StatelessWidget {
                               currentTool.toolId == ToolId.select,
                           currentScale: currentScale,
                           screenScale: screenScale,
+                          view: view,
                         ),
                         Positioned.fill(
                           child: PrinterStrip(pageSize: page.size),

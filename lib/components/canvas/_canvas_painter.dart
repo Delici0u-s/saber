@@ -27,6 +27,7 @@ class CanvasPainter extends CustomPainter {
     required this.primaryColor,
     required this.page,
     required this.showPageIndicator,
+    this.printedPart,
     required this.pageIndex,
     required this.totalPages,
     required this.currentScale,
@@ -42,6 +43,11 @@ class CanvasPainter extends CustomPainter {
   final Color primaryColor;
   final EditorPage page;
   final bool showPageIndicator;
+
+  /// The part of the page a printer prints (see [PrinterSetup.printedPart]),
+  /// or null if all of it: the page number goes in its corner, so it isn't
+  /// lost with the page's edges.
+  final Rect? printedPart;
   final int pageIndex;
   final int totalPages;
 
@@ -103,6 +109,7 @@ class CanvasPainter extends CustomPainter {
         primaryColor != oldDelegate.primaryColor ||
         page != oldDelegate.page ||
         showPageIndicator != oldDelegate.showPageIndicator ||
+        printedPart != oldDelegate.printedPart ||
         pageIndex != oldDelegate.pageIndex ||
         totalPages != oldDelegate.totalPages ||
         currentScale != oldDelegate.currentScale ||
@@ -594,18 +601,20 @@ class CanvasPainter extends CustomPainter {
       )
       ..addText('${pageIndex + 1} / $totalPages');
 
+    final page = Offset.zero & pageSize;
+    final area = printedPart?.intersect(page) ?? page;
     final paragraph = builder.build();
     paragraph.layout(
       ui.ParagraphConstraints(
-        width: pageSize.width - 2 * _pageIndicatorPadding,
+        width: max(0, area.width - 2 * _pageIndicatorPadding),
       ),
     );
 
     canvas.drawParagraph(
       paragraph,
       Offset(
-        _pageIndicatorPadding,
-        pageSize.height - _pageIndicatorPadding - _pageIndicatorFontSize * 1.2,
+        area.left + _pageIndicatorPadding,
+        area.bottom - _pageIndicatorPadding - paragraph.height,
       ),
     );
   }

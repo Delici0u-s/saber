@@ -19,6 +19,8 @@ class CanvasBackgroundPainter extends CustomPainter {
     this.secondaryColor = Colors.red,
     this.preview = false,
     this.pixelsPerUnit,
+    this.onScreen,
+    super.repaint,
   });
 
   final bool invert;
@@ -53,6 +55,14 @@ class CanvasBackgroundPainter extends CustomPainter {
   /// as they get too close together (see [fadeFromPixels]).
   final double? pixelsPerUnit;
 
+  /// Where the page is on screen, in device pixels, when it's painted: a
+  /// page point p is at `origin + p * scale`; null if unknown or turned.
+  /// Lines are then put on whole pixels, so they all look alike instead of
+  /// some falling between two pixels (fainter and wider). Repainted with
+  /// [CustomPainter.repaint], e.g. as the view moves. Its scale is used
+  /// instead of [pixelsPerUnit].
+  final ({double scale, Offset origin})? Function()? onScreen;
+
   /// How many device pixels apart millimetre paper's fine (and medium)
   /// lines are shown fully, and from how close they're hidden; faded in
   /// between, so zooming out doesn't show an uneven blur of lines.
@@ -63,8 +73,7 @@ class CanvasBackgroundPainter extends CustomPainter {
 
   /// How much of a line [apart] page units from the next one is shown
   /// (see [fadeFromPixels]): from 0 (hidden) to 1.
-  double _shownApart(double apart) {
-    final pixels = pixelsPerUnit;
+  static double _shownApart(double apart, double? pixels) {
     if (pixels == null) return 1;
     return ((apart * pixels - hideBelowPixels) /
             (fadeFromPixels - hideBelowPixels))
@@ -108,6 +117,39 @@ class CanvasBackgroundPainter extends CustomPainter {
     }
   }
 
+  /// A line from [start] to [end], [width] wide, moved (if it's level or
+  /// upright) and thickened or thinned to cover whole device pixels on
+  /// [screen] (see [onScreen]).
+  static (Offset, Offset, double) _onWholePixels(
+    Offset start,
+    Offset end,
+    double width,
+    ({double scale, Offset origin}) screen,
+  ) {
+    final scale = screen.scale;
+    final pixels = max(1, (width * scale).round());
+    // Its middle on a pixel's middle if it's an odd number of pixels wide,
+    // else between two pixels.
+    double snap(double at, double origin) {
+      final onScreen = origin + at * scale;
+      final snapped = pixels.isOdd
+          ? onScreen.floorToDouble() + 0.5
+          : onScreen.roundToDouble();
+      return (snapped - origin) / scale;
+    }
+
+    if (start.dx == end.dx) {
+      final x = snap(start.dx, screen.origin.dx);
+      (start, end) = (Offset(x, start.dy), Offset(x, end.dy));
+    } else if (start.dy == end.dy) {
+      final y = snap(start.dy, screen.origin.dy);
+      (start, end) = (Offset(start.dx, y), Offset(end.dx, y));
+    } else {
+      return (start, end, width);
+    }
+    return (start, end, pixels / scale);
+  }
+
   /// The radius of a dot drawn [width] wide.
   static double dotRadius(double width) => width * 4 / 3;
 
@@ -125,16 +167,18 @@ class CanvasBackgroundPainter extends CustomPainter {
     }
 
     final background = backgroundColor.withInversion(invert);
+    final screen = onScreen?.call();
+    final pixels = screen?.scale ?? pixelsPerUnit;
     // Millimetre paper's fine and medium lines, how far apart.
     final fine =
         patternLayout.spacingFor(lineHeight) *
         patternLayout.printMagnify /
         millimetreDivisions;
     final shownFine = backgroundPattern == .millimetre
-        ? _shownApart(fine)
+        ? _shownApart(fine, pixels)
         : 1.0;
     final shownMedium = backgroundPattern == .millimetre
-        ? _shownApart(fine * millimetreMediumEvery)
+        ? _shownApart(fine * millimetreMediumEvery, pixels)
         : 1.0;
     for (var (:element, :color, :width) in styledElements(size)) {
       final shown = element.isFine
@@ -144,7 +188,6 @@ class CanvasBackgroundPainter extends CustomPainter {
           : 1.0;
       if (shown == 0) continue;
       // At least a pixel wide, as pale as it's thinner.
-      final pixels = pixelsPerUnit;
       if (pixels != null && width * pixels < 1) {
         color = color.withValues(alpha: color.a * width * pixels);
         // Too faint to see (e.g. zoomed far out): not drawn.
@@ -158,11 +201,15 @@ class CanvasBackgroundPainter extends CustomPainter {
             ? Color.lerp(background, color, shown)!
             : color.withValues(alpha: color.a * shown);
       }
+      var (start, end) = (element.start, element.end);
+      if (screen != null && element.isLine) {
+        (start, end, width) = _onWholePixels(start, end, width, screen);
+      }
       paint
         ..color = color
         ..strokeWidth = width;
       if (element.isLine) {
-        canvas.drawLine(element.start, element.end, paint);
+        canvas.drawLine(start, end, paint);
       } else {
         canvas.drawCircle(element.start, dotRadius(width), paint);
       }
