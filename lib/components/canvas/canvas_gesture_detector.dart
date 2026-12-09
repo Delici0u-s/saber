@@ -143,6 +143,25 @@ class CanvasGestureDetector extends StatefulWidget {
       min(EditorPage.defaultWidth, oldWidth) /
       min(EditorPage.defaultWidth, newWidth);
 
+  /// How much every page is scaled at 1×: by the same, so pages of any size
+  /// or orientation show their contents (ink, patterns, real size) alike,
+  /// with a default-width page as wide as [containerWidth] (and never
+  /// enlarged). Wider pages (e.g. landscape) are wider than the container.
+  static double pageScaleIn(double containerWidth) =>
+      min(1.0, containerWidth / EditorPage.defaultWidth);
+
+  /// How big [pageSize] is laid out at 1× in a container [containerWidth]
+  /// wide, see [pageScaleIn].
+  static Size laidOutSize(Size pageSize, double containerWidth) =>
+      pageSize * pageScaleIn(containerWidth);
+
+  /// How wide the pages' column is: the container, or the widest page if
+  /// it's wider (see [laidOutSize]).
+  static double columnWidth(List<EditorPage> pages, double containerWidth) =>
+      pages
+          .map((page) => laidOutSize(page.size, containerWidth).width)
+          .fold(containerWidth, max);
+
   static double getTopOfPage({
     required int pageIndex,
     required List<EditorPage> pages,
@@ -153,14 +172,8 @@ class CanvasGestureDetector extends StatefulWidget {
     double top = 0;
 
     for (int i = 0; i < pageIndex && i < pages.length; i++) {
-      final pageSize = pages[i].size;
-
-      /// Since we use a FittedBox, the actual width of the page
-      /// is the minimum of the page width and the screen width.
-      final pageWidthFitted = min(pageSize.width, screenWidth);
-
       top += Editor.gapBetweenPages;
-      top += pageSize.height * (pageWidthFitted / pageSize.width);
+      top += laidOutSize(pages[i].size, screenWidth).height;
     }
 
     return top;
@@ -175,8 +188,7 @@ class CanvasGestureDetector extends StatefulWidget {
     // Two gaps above the first page and one below each page, plus one.
     var height = Editor.gapBetweenPages * 3;
     for (final page in pages) {
-      final width = min(page.size.width, containerWidth);
-      height += width / page.size.width * page.size.height;
+      height += laidOutSize(page.size, containerWidth).height;
       height += Editor.gapBetweenPages;
     }
     return height;
@@ -188,16 +200,19 @@ class CanvasGestureDetector extends StatefulWidget {
   /// [sidewaysOverscrollAt]).
   static const overscrollFraction = 0.5;
 
-  /// The zoom from which the view may go [overscrollFraction] past the
-  /// sides of the pages.
-  static const overscrollFullAt = 2.0;
+  /// How many times as wide as the view the widest page is from which the
+  /// view may go [overscrollFraction] past the sides of the pages.
+  static const overscrollFullAt = 1.5;
 
-  /// How far past the sides of the pages the view may go at [scale]:
-  /// [overscrollFraction], growing from none at 1× so scrolling down a note
-  /// at 1× doesn't drift sideways.
-  static double sidewaysOverscrollAt(double scale) =>
+  /// How far past the sides of the pages the view may go when the widest
+  /// page is [widthInViews] times as wide as the view: [overscrollFraction],
+  /// growing from none while it just fits (e.g. a portrait page at 1×), so
+  /// scrolling down a note doesn't drift sideways. By how much the page is
+  /// wider than the view, not the zoom: a landscape page is already wider
+  /// at 1×.
+  static double sidewaysOverscrollAt(double widthInViews) =>
       overscrollFraction *
-      ((scale - 1) / (overscrollFullAt - 1)).clamp(0.0, 1.0);
+      ((widthInViews - 1) / (overscrollFullAt - 1)).clamp(0.0, 1.0);
 
   static void scrollToPage({
     required int pageIndex,
@@ -228,14 +243,8 @@ class CanvasGestureDetector extends StatefulWidget {
     double top = 0;
 
     for (int i = 0; i < pages.length; i++) {
-      final pageSize = pages[i].size;
-
-      /// Since we use a FittedBox, the actual width of the page
-      /// is the minimum of the page width and the screen width.
-      final pageWidthFitted = min(pageSize.width, screenWidth);
-
       top += Editor.gapBetweenPages;
-      top += pageSize.height * (pageWidthFitted / pageSize.width);
+      top += laidOutSize(pages[i].size, screenWidth).height;
 
       if (top > scrollY) return i;
     }
@@ -479,24 +488,33 @@ class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
 
     final view = containerBounds.biggest;
     if (!view.isFinite) return;
-    final roomX =
-        view.width * CanvasGestureDetector.sidewaysOverscrollAt(scale);
-    final roomY = view.height * CanvasGestureDetector.overscrollFraction;
 
     /// [value] within the range between [a] and [b] (either way round).
     double clampBetween(double value, double a, double b) =>
         value.clamp(min(a, b), max(a, b));
 
-    // The widest page, centred in the pages' column (as wide as the view).
+    // The widest page, centred in the pages' column (see
+    // [CanvasGestureDetector.columnWidth]).
     final pageWidth =
         widget.pages
-            .map((page) => min(page.size.width, view.width))
+            .map(
+              (page) => CanvasGestureDetector.laidOutSize(
+                page.size,
+                view.width,
+              ).width,
+            )
             .fold(0.0, max) *
         scale;
-    final pageInColumn = (view.width * scale - pageWidth) / 2;
+    final column =
+        CanvasGestureDetector.columnWidth(widget.pages, view.width) * scale;
+    final pageInColumn = (column - pageWidth) / 2;
+    final roomX =
+        view.width *
+        CanvasGestureDetector.sidewaysOverscrollAt(pageWidth / view.width);
+    final roomY = view.height * CanvasGestureDetector.overscrollFraction;
     final x = pageWidth <= view.width
         // centred across while the pages fit (e.g. zoomed out)
-        ? view.width * (1 - scale) / 2
+        ? (view.width - column) / 2
         // their left edge no further right than [roomX] into the view, their
         // right edge no further left than [roomX] from its right
         : clampBetween(
@@ -923,12 +941,8 @@ class _PagesBuilder extends StatelessWidget {
     double topOfPage = Editor.gapBetweenPages * 2;
     for (int pageIndex = 0; pageIndex < pages.length; pageIndex++) {
       final page = pages[pageIndex];
-      final pageWidth = min(
-        page.size.width,
-        containerWidth,
-      ); // because of FittedBox
-      final pageHeight = pageWidth / page.size.width * page.size.height;
-      final bottomOfPage = topOfPage + pageHeight;
+      final size = CanvasGestureDetector.laidOutSize(page.size, containerWidth);
+      final bottomOfPage = topOfPage + size.height;
 
       final isFocused = page.quill.focusNode.hasFocus;
       final isInViewport =
@@ -937,9 +951,12 @@ class _PagesBuilder extends StatelessWidget {
 
       page.isRendered = shouldRender;
       children.add(
-        shouldRender
-            ? pageBuilder(context, pageIndex)
-            : placeholderPageBuilder(context, pageIndex),
+        SizedBox.fromSize(
+          size: size,
+          child: shouldRender
+              ? pageBuilder(context, pageIndex)
+              : placeholderPageBuilder(context, pageIndex),
+        ),
       );
 
       children.add(const SizedBox.square(dimension: Editor.gapBetweenPages));
@@ -948,7 +965,11 @@ class _PagesBuilder extends StatelessWidget {
     }
 
     children.add(const SizedBox.square(dimension: Editor.gapBetweenPages));
-    return Column(children: children);
+    // As wide as the widest page, so all of it can be drawn on.
+    return SizedBox(
+      width: CanvasGestureDetector.columnWidth(pages, containerWidth),
+      child: Column(children: children),
+    );
   }
 }
 

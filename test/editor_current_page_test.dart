@@ -4,6 +4,8 @@ import 'package:saber/data/editor/page.dart';
 import 'package:saber/pages/editor/editor.dart';
 
 void main() {
+  // In a window a default page fits, pages are laid out at their own size
+  // (see CanvasGestureDetector.pageScaleIn).
   group('getPageIndexFromScrollPosition', () {
     final pages = <EditorPage>[
       EditorPage(size: const Size(100, 100)),
@@ -15,7 +17,7 @@ void main() {
       expect(
         EditorState.getPageIndexFromScrollPosition(
           scrollY: 0,
-          screenWidth: 100,
+          screenWidth: EditorPage.defaultWidth,
           pages: pages,
         ),
         0,
@@ -26,7 +28,7 @@ void main() {
       expect(
         EditorState.getPageIndexFromScrollPosition(
           scrollY: -100000,
-          screenWidth: 100,
+          screenWidth: EditorPage.defaultWidth,
           pages: pages,
         ),
         0,
@@ -37,7 +39,7 @@ void main() {
       expect(
         EditorState.getPageIndexFromScrollPosition(
           scrollY: 50, // middle of first page
-          screenWidth: 100,
+          screenWidth: EditorPage.defaultWidth,
           pages: pages,
         ),
         0,
@@ -48,7 +50,7 @@ void main() {
       expect(
         EditorState.getPageIndexFromScrollPosition(
           scrollY: 150, // middle of second page
-          screenWidth: 100,
+          screenWidth: EditorPage.defaultWidth,
           pages: pages,
         ),
         1,
@@ -59,7 +61,7 @@ void main() {
       expect(
         EditorState.getPageIndexFromScrollPosition(
           scrollY: 350, // middle of third page
-          screenWidth: 100,
+          screenWidth: EditorPage.defaultWidth,
           pages: pages,
         ),
         2,
@@ -72,7 +74,7 @@ void main() {
         expect(
           EditorState.getPageIndexFromScrollPosition(
             scrollY: 100000,
-            screenWidth: 100,
+            screenWidth: EditorPage.defaultWidth,
             pages: pages,
           ),
           2,

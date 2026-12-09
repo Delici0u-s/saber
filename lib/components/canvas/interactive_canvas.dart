@@ -1202,7 +1202,8 @@ class _InteractiveCanvasViewerBuilt extends StatelessWidget {
         alignment: .topLeft,
         minWidth: 0,
         minHeight: 0,
-        // maxWidth: double.infinity,
+        // Pages may be wider than the view (e.g. landscape ones).
+        maxWidth: double.infinity,
         maxHeight: double.infinity,
         child: child,
       );
