@@ -36,7 +36,8 @@ class _PenModalState extends State<PenModal> {
   /// The scribbles showing how the size follows the pressure.
   static const _scribbleWidth = 32.0, _scribbleAspect = 374 / 508;
 
-  static const _inkIcon = Icons.water_drop_outlined;
+  /// The shape pen's toggle (see [ToolTabs.drawsShapes]).
+  static const shapePenIcon = Icons.interests_outlined;
 
   /// Picks the pen's tab's pen: [pencil] or ink (the fountain pen if
   /// [dynamicSize], else the ballpoint), keeping what's set for each.
@@ -119,18 +120,27 @@ class _PenModalState extends State<PenModal> {
               ),
             ),
           const SizedBox.square(dimension: 8),
-          for (final pencil in [false, true])
-            ToolModeButton(
-              selected: (currentPen is Pencil) == pencil,
-              tooltip: pencil ? t.editor.pens.pencil : t.editor.penOptions.ink,
-              onPressed: () => setState(
-                () => _pick(
-                  pencil: pencil,
-                  dynamicSize: currentPen.pressureEnabled,
-                ),
+          // On: the pencil; off: ink.
+          ToolModeButton(
+            selected: currentPen is Pencil,
+            tooltip: t.editor.pens.pencil,
+            onPressed: () => setState(
+              () => _pick(
+                pencil: currentPen is! Pencil,
+                dynamicSize: currentPen.pressureEnabled,
               ),
-              icon: UniIcon(pencil ? Pencil.pencilIcon : _inkIcon),
             ),
+            icon: const UniIcon(Pencil.pencilIcon),
+          ),
+          ToolModeButton(
+            selected: stows.lastPenTabShapes.value,
+            tooltip: t.editor.pens.shapePen,
+            onPressed: () => setState(
+              () =>
+                  stows.lastPenTabShapes.value = !stows.lastPenTabShapes.value,
+            ),
+            icon: const Icon(shapePenIcon),
+          ),
         ],
       ],
     );

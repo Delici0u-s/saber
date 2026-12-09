@@ -7,6 +7,7 @@ import 'package:saber/components/canvas/stroke_shape.dart';
 import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/flavor_config.dart';
 import 'package:saber/data/prefs.dart';
+import 'package:saber/data/tools/highlighter.dart';
 import 'package:saber/data/tools/line_style.dart';
 import 'package:saber/data/tools/pen.dart';
 import 'package:saber/data/tools/shape_placer.dart';
@@ -162,5 +163,43 @@ void main() {
     placer.chooseAuto();
     final stroke = draw(placer, _circle(), afterDrawing: (_) {});
     expect(stroke?.shape, isA<EllipseShape>());
+  });
+
+  group('shape pen (the pen tab\'s toggle)', () {
+    late bool shapes;
+    setUp(() => shapes = stows.lastPenTabShapes.value);
+    tearDown(() {
+      stows.lastPenTabShapes.value = shapes;
+      Pen.detectedShape = null;
+    });
+
+    for (final on in [true, false]) {
+      test('${on ? 'on' : 'off'}: a circle lifted right away '
+          '${on ? 'becomes a shape' : 'stays ink'}', () {
+        stows.lastPenTabShapes.value = on;
+        for (final pen in [Pen.fountainPen(), Pen.ballpointPen()]) {
+          final stroke = draw(pen, _circle(), afterDrawing: (_) {});
+          expect(stroke?.shape, on ? isA<EllipseShape>() : isNull);
+          // The stroke as drawn, for undo.
+          expect(Pen.drawnStroke, on ? isNotNull : isNull);
+        }
+      });
+    }
+
+    test('only for the pen tab: not the highlighter', () {
+      stows.lastPenTabShapes.value = true;
+      final stroke = draw(Highlighter(), _circle(), afterDrawing: (_) {});
+      expect(stroke?.shape, isNull);
+    });
+
+    test('a scribble stays ink', () {
+      stows.lastPenTabShapes.value = true;
+      final scribble = [
+        for (var i = 0; i <= 12; i++)
+          Offset(100 + (i.isEven ? 0 : 300), 100 + i * 4.0),
+      ];
+      final stroke = draw(Pen.fountainPen(), scribble, afterDrawing: (_) {});
+      if (stows.scribbleToErase.value) expect(stroke?.shape, isNull);
+    });
   });
 }

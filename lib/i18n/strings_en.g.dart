@@ -1418,9 +1418,6 @@ class Translations$editor$penOptions$en {
 	/// en: 'Size'
 	String get size => 'Size';
 
-	/// en: 'Ink'
-	String get ink => 'Ink';
-
 	/// en: 'Size follows the pressure'
 	String get dynamicSize => 'Size follows the pressure';
 

@@ -13,6 +13,7 @@ import 'package:saber/data/tools/highlighter.dart';
 import 'package:saber/data/tools/line_style.dart';
 import 'package:saber/data/tools/pencil.dart';
 import 'package:saber/data/tools/scribble_erase.dart';
+import 'package:saber/data/tools/tool_tabs.dart';
 import 'package:saber/i18n/strings.g.dart';
 import 'package:sbn/tool_id.dart';
 import 'package:stow_plain/stow_plain.dart';
@@ -281,6 +282,13 @@ class Pen extends Tool {
 
   Stroke? onDragEnd() {
     _stopWatchingForHold();
+    // As a shape pen: the shape it's recognised as, unless held into one
+    // already or scribbled out.
+    if (detectedShape == null && ToolTabs.drawsShapes(this)) {
+      if (currentStroke case final stroke? when !_isScribbling(stroke)) {
+        detectedShape = stroke.detectShape();
+      }
+    }
     final shape = detectedShape;
     detectedShape = null;
 

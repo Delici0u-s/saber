@@ -59,6 +59,11 @@ abstract final class ToolTabs {
   static Pen get pen =>
       stows.lastPenTabIsPencil.value ? Pencil.currentPencil : Pen.currentPen;
 
+  /// Whether [tool] draws as a shape pen: one of the pen's tab with
+  /// [Stows.lastPenTabShapes] on.
+  static bool drawsShapes(Tool tool) =>
+      stows.lastPenTabShapes.value && inPenTab(tool);
+
   /// Whether [tool] is one of the pen's tab.
   static bool inPenTab(Tool tool) =>
       tool is Pencil ||

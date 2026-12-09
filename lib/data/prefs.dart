@@ -289,6 +289,14 @@ class Stows {
     volatile: !_isOnMainIsolate,
   );
 
+  /// Whether the pen's tab draws as a shape pen: each stroke becomes the
+  /// shape it's recognised as when lifted, see [ToolTabs.drawsShapes].
+  final lastPenTabShapes = PlainStow(
+    'lastPenTabShapes',
+    false,
+    volatile: !_isOnMainIsolate,
+  );
+
   /// Whether the pencil's size follows the pressure, like the fountain
   /// pen's, or stays the same, like the ballpoint's.
   final lastPencilPressure = PlainStow(

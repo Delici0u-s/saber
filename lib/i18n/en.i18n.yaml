@@ -382,7 +382,6 @@ editor:
     hide: Hide the ruler
   penOptions:
     size: Size
-    ink: Ink
     dynamicSize: Size follows the pressure
     consistentSize: Same size throughout
     opacity: Opacity
