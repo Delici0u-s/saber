@@ -58,6 +58,9 @@ class CanvasBackgroundPainter extends CustomPainter {
   /// between, so zooming out doesn't show an uneven blur of lines.
   static const fadeFromPixels = 6.0, hideBelowPixels = 2.0;
 
+  /// The least opacity worth drawing: one step of an 8-bit channel.
+  static const _faintest = 1 / 255;
+
   /// How much of a line [apart] page units from the next one is shown
   /// (see [fadeFromPixels]): from 0 (hidden) to 1.
   double _shownApart(double apart) {
@@ -144,6 +147,8 @@ class CanvasBackgroundPainter extends CustomPainter {
       final pixels = pixelsPerUnit;
       if (pixels != null && width * pixels < 1) {
         color = color.withValues(alpha: color.a * width * pixels);
+        // Too faint to see (e.g. zoomed far out): not drawn.
+        if (color.a < _faintest) continue;
         width = 1 / pixels;
       }
       if (shown < 1) {
