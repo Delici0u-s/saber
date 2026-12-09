@@ -10,6 +10,10 @@ import 'package:image/image.dart' as im;
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf/pdf.dart';
+// The PDF's own value types, to add a setting the package doesn't offer
+// (see [_StrokeAdjusted]).
+// ignore: implementation_imports
+import 'package:pdf/src/priv.dart' show PdfBool, PdfDict;
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pool/pool.dart';
 import 'package:saber/components/canvas/_canvas_background_painter.dart';
@@ -543,21 +547,12 @@ abstract class EditorExporter {
     graphics
       ..drawRect(0, 0, pageSize.width, pageSize.height)
       ..clipPath();
-    final thinnest = EditorPage.mmToExactUnits(
-      CanvasBackgroundPainter.thinnestExportedLineMm,
-    );
-    final paper = Color(backgroundColor.toInt());
-    for (final styled in background.styledElements(pageSize)) {
-      final element = styled.element;
-      // Thin lines drawn wider and paler, so viewers show them evenly.
-      final widened = CanvasBackgroundPainter.atLeast(
-        thinnest,
-        color: styled.color,
-        width: styled.width,
-        background: paper,
-      );
-      if (widened == null) continue;
-      final (:color, :width) = widened;
+    // Each line kind printed equally wide wherever it falls on the
+    // printer's dots (see [_StrokeAdjusted]).
+    graphics.setGraphicState(const _StrokeAdjusted());
+    for (final (:element, :color, :width) in background.styledElements(
+      pageSize,
+    )) {
       final pdfColor = PdfColor.fromInt(color.toARGB32())
           .flatten(background: backgroundColor);
       if (element.isLine) {
@@ -900,4 +895,22 @@ class EditorExporterTheme extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A graphics state with automatic stroke adjustment (the PDF's `/SA`):
+/// renderers that honour it (e.g. Ghostscript, which CUPS uses to turn a
+/// PDF into a printer's dots) draw each line a whole number of dots wide,
+/// the same for lines of the same width. Otherwise a 1 mm grid, not a whole
+/// number of dots apart, prints its lines 1 dot wide here and 2 there.
+class _StrokeAdjusted extends PdfGraphicState {
+  const new();
+
+  @override
+  PdfDict output() => super.output()..['/SA'] = const PdfBool(true);
+
+  @override
+  bool operator ==(Object other) => other is _StrokeAdjusted;
+
+  @override
+  int get hashCode => runtimeType.hashCode;
 }

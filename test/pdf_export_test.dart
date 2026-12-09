@@ -250,6 +250,20 @@ void main() {
     expect(await pdfWith(0.5), contains('/CA 0.1'));
   });
 
+  testWidgets('the pattern with stroke adjustment, so it prints evenly', (
+    tester,
+  ) async {
+    await setUp(tester);
+    final pdf = (await tester.runAsync(() async {
+      final document = await EditorExporter.generatePdf(
+        noteWith(pattern: .millimetre),
+        context,
+      );
+      return document.save();
+    }))!;
+    expect(String.fromCharCodes(pdf), contains('/SA true'));
+  });
+
   testWidgets('a JPEG made smaller, or kept as it is for best quality', (
     tester,
   ) async {

@@ -80,11 +80,6 @@ class CanvasBackgroundPainter extends CustomPainter {
         .clamp(0.0, 1.0);
   }
 
-  /// The thinnest line exports draw, in mm (the finest common technical
-  /// pen): thinner pattern lines are drawn this wide and paler instead (see
-  /// [atLeast]), so viewers and printers show them all alike.
-  static const thinnestExportedLineMm = 0.1;
-
   /// A line [width] wide in [color] on [background], drawn at least
   /// [thinnest] wide: as much paler as it's widened, so it looks as strong.
   /// Solid colours are faded into an opaque [background], so crossings
