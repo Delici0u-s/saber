@@ -311,4 +311,55 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(minutes: 1));
   });
+
+  testWidgets('setting a picture as background is one undo step', (
+    tester,
+  ) async {
+    setupMockPathProvider();
+    await tester.runAsync(
+      () => FileManager.init(shouldWatchRootDirectory: false),
+    );
+    tester.view.physicalSize = const Size(1200, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      TranslationProvider(child: MaterialApp(home: Editor())),
+    );
+    final state = tester.state<EditorState>(find.byType(Editor));
+    addTearDown(state.cancelAutosaveAndMarkSaved);
+    await tester.pumpAndSettle();
+
+    final png = (await tester.runAsync(pngBytes))!;
+    SelectionClipboard.current = await tester.runAsync<SelectionClipboard?>(
+      () => SelectionClipboard.of(const [], [picture(png)]),
+    );
+    addTearDown(() => SelectionClipboard.current = null);
+    state.currentTool = Select.current;
+    state.pasteSelection();
+    await tester.pumpAndSettle();
+    final page = state.coreInfo.pages.first;
+    final image = page.images.single;
+
+    await tester.tap(find.byTooltip(t.editor.imageOptions.title));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(t.editor.imageOptions.setAsBackground));
+    await tester.pumpAndSettle();
+    expect(page.backgroundImage, same(image));
+    expect(page.images, isEmpty);
+
+    state.undo();
+    await tester.pumpAndSettle();
+    expect(page.backgroundImage, isNull);
+    expect(page.images, [same(image)]);
+
+    state.redo();
+    await tester.pumpAndSettle();
+    expect(page.backgroundImage, same(image));
+    expect(page.images, isEmpty);
+    // Let the editor's timers, and the pictures' unloading, run out.
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(minutes: 1));
+  });
 }

@@ -651,6 +651,9 @@ class EditorState extends State<Editor> {
           // The page itself, wherever it has moved to since.
           item.page!.pattern = item.pagePatternChange!.previous;
 
+        case .backgroundImage:
+          _swapBackground(item.page!, item.backgroundImageChange!.previous);
+
         case .replaceImage:
           for (var i = 0; i < item.images.length; ++i) {
             _swapImage(item.replacementImages[i], item.images[i]);
@@ -745,6 +748,12 @@ class EditorState extends State<Editor> {
       case .pagePattern:
         undo(
           item.copyWith(pagePatternChange: item.pagePatternChange!.reverse()),
+        );
+      case .backgroundImage:
+        undo(
+          item.copyWith(
+            backgroundImageChange: item.backgroundImageChange!.reverse(),
+          ),
         );
       case .replaceImage:
         undo(
@@ -1622,19 +1631,35 @@ class EditorState extends State<Editor> {
 
   /// What the selection can be divided as (see [Divisible]), if it can.
   /// Makes [image] [page]'s background, the one before going back to being
-  /// a picture on it.
-  void _setAsBackground(EditorPage page, EditorImage image) {
-    setState(() {
-      if (page.backgroundImage case final previous?) page.images.add(previous);
-      page.images.remove(image);
-      page.backgroundImage = image;
-      // The background isn't moved as a selection.
-      if (currentTool case final Select select
-          when select.selectResult.images.contains(image)) {
-        select.unselect();
-      }
-    });
+  /// a picture on it: one undo step.
+  void _setAsBackground(EditorPage page, EditorImage? image) {
+    final previous = page.backgroundImage;
+    if (previous == image) return;
+    setState(() => _swapBackground(page, image));
+    history.recordChange(
+      EditorHistoryItem(
+        type: .backgroundImage,
+        pageIndex: coreInfo.pages.indexOf(page),
+        page: page,
+        backgroundImageChange: Change(previous: previous, current: image),
+        strokes: const [],
+        images: const [],
+      ),
+    );
     autosaveAfterDelay();
+  }
+
+  /// Makes [image] (a picture on [page], or null for none) [page]'s
+  /// background, and the one before a picture on it again.
+  void _swapBackground(EditorPage page, EditorImage? image) {
+    if (page.backgroundImage case final previous?) page.images.add(previous);
+    if (image != null) page.images.remove(image);
+    page.backgroundImage = image;
+    // The background isn't moved as a selection.
+    if (currentTool case final Select select
+        when select.selectResult.images.contains(image)) {
+      select.unselect();
+    }
   }
 
   /// Opens the options of the selected picture (see
@@ -3956,16 +3981,10 @@ class EditorState extends State<Editor> {
       }),
       setPagePattern: (pattern) =>
           setState(() => setPagePattern(currentPageIndex, pattern)),
-      removeBackgroundImage: () => setState(() {
+      removeBackgroundImage: () {
         if (coreInfo.readOnly) return;
-
-        final page = coreInfo.pages[currentPageIndex];
-        if (page.backgroundImage == null) return;
-        page.images.add(page.backgroundImage!);
-        page.backgroundImage = null;
-
-        autosaveAfterDelay();
-      }),
+        _setAsBackground(coreInfo.pages[currentPageIndex], null);
+      },
       redrawImage: () => setState(() {}),
       clearPage: () {
         clearPage(currentPageIndex);

@@ -169,6 +169,7 @@ class EditorHistoryItem {
     this.colorChange,
     this.backgroundPatternChange,
     this.pagePatternChange,
+    this.backgroundImageChange,
     this.imageRectChange,
     this.imageRotationChange,
     this.imageSetting,
@@ -210,6 +211,12 @@ class EditorHistoryItem {
        assert(
          type != .backgroundPattern || backgroundPatternChange != null,
          'Background pattern change must be provided for backgroundPattern',
+       ),
+       assert(
+         type != .backgroundImage ||
+             (page != null && backgroundImageChange != null),
+         'The page and its background change must be provided for '
+         'backgroundImage',
        ),
        assert(
          type != .pagePattern || pagePatternChange != null,
@@ -263,6 +270,11 @@ class EditorHistoryItem {
   /// pattern before and after (null: the note's).
   final Change<PagePattern?>? pagePatternChange;
 
+  /// For [EditorHistoryItemType.backgroundImage]: [page]'s background
+  /// picture before and after (null for none); a picture that stops being
+  /// the background goes back to being a picture on the page.
+  final Change<EditorImage?>? backgroundImageChange;
+
   /// For [EditorHistoryItemType.transform] and
   /// [EditorHistoryItemType.reshapePage]: where each of [images] was and
   /// went.
@@ -301,6 +313,7 @@ class EditorHistoryItem {
     Map<Stroke, Change<Color>>? colorChange,
     Change<CanvasBackgroundPattern>? backgroundPatternChange,
     Change<PagePattern?>? pagePatternChange,
+    Change<EditorImage?>? backgroundImageChange,
     Map<EditorImage, Change<Rect>>? imageRectChange,
     Map<EditorImage, Change<double>>? imageRotationChange,
     ImageSetting? imageSetting,
@@ -324,6 +337,8 @@ class EditorHistoryItem {
       backgroundPatternChange:
           backgroundPatternChange ?? this.backgroundPatternChange,
       pagePatternChange: pagePatternChange ?? this.pagePatternChange,
+      backgroundImageChange:
+          backgroundImageChange ?? this.backgroundImageChange,
       imageRectChange: imageRectChange ?? this.imageRectChange,
       imageRotationChange: imageRotationChange ?? this.imageRotationChange,
       imageSetting: imageSetting ?? this.imageSetting,
@@ -354,6 +369,11 @@ enum EditorHistoryItemType {
   /// Page [pageIndex] given its own pattern, or the note's again (see
   /// [EditorHistoryItem.pagePatternChange]).
   pagePattern,
+
+  /// A picture made [EditorHistoryItem.page]'s background, or the
+  /// background made a picture again (see
+  /// [EditorHistoryItem.backgroundImageChange]).
+  backgroundImage,
 
   /// A setting of [EditorHistoryItem.images] changed, e.g. how see-through
   /// they are (see [EditorHistoryItem.imageSettingChange]).
